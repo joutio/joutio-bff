@@ -1,0 +1,111 @@
+package com.joutio.bff.infrastructure.catalog;
+
+import com.joutio.bff.application.Matchmakings;
+import com.joutio.bff.application.RoomService;
+import com.joutio.bff.application.command.Command;
+import com.joutio.matchmaking.domain.command.MatchmakingCommand;
+import com.joutio.bff.application.query.Access;
+import com.joutio.bff.application.query.Query;
+import com.joutio.matchmaking.domain.command.RoomCommand;
+import com.joutio.matchmaking.domain.model.RoomCancelReason;
+import com.joutio.matchmaking.domain.model.RoomResponse;
+import com.joutio.matchmaking.domain.model.RoomsByPlayerEventResponse;
+import com.joutio.matchmaking.domain.model.RoomsByPlayerResponse;
+import com.joutio.matchmaking.domain.query.RoomQuery;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Salles et appariement (matchmaking) : la salle, les salles d'un joueur, et leurs commandes. Les créations sont
+ * préparées par {@link RoomService} et {@link Matchmakings} (sujet jouable, gardes, blocages) et renvoient l'id créé.
+ * Les invariants (invité seul à répondre, initiateur seul à annuler, cadence des relances) vivent dans l'agrégat.
+ */
+@Configuration(proxyBeanMethods = false)
+public class RoomCatalog {
+
+    /** Corps des commandes d'une salle. */
+    public record RoomCommandRequest(@NotBlank String roomId) {
+    }
+
+    /** Corps de {@code enter-matchmaking}. */
+    public record MatchmakingRequest(@NotBlank String topicId) {
+    }
+
+    /** Corps de {@code cancel-matchmaking}. */
+    public record TicketRequest(@NotBlank String ticketId) {
+    }
+
+    /** Tout joueur connecté : le lien de partage ouvre la salle au premier venu. */
+    @Bean
+    Query<RoomResponse, RoomResponse> room() {
+        return Query.of("room", RoomQuery.GetRoomQuery::new, RoomResponse.class, RoomResponse::version)
+                .access(Access.AUTHENTICATED);
+    }
+
+    @Bean
+    Query<RoomsByPlayerResponse, RoomsByPlayerEventResponse> roomsByPlayer() {
+        return Query.events("rooms-by-player", RoomQuery.GetRoomsByPlayerQuery::new, RoomsByPlayerResponse.class,
+                        RoomsByPlayerResponse::version, RoomsByPlayerEventResponse.class)
+                .access(Access.SELF);
+    }
+
+    @Bean
+    Command<RoomCommandRequest> acceptRoomInvitation() {
+        return Command.of("accept-room-invitation", RoomCommandRequest.class,
+                (user, body) -> new RoomCommand.AcceptRoomInvitationCommand(body.roomId(), user));
+    }
+
+    @Bean
+    Command<RoomCommandRequest> declineRoomInvitation() {
+        return Command.of("decline-room-invitation", RoomCommandRequest.class,
+                (user, body) -> new RoomCommand.DeclineRoomInvitationCommand(body.roomId(), user));
+    }
+
+    @Bean
+    Command<RoomCommandRequest> cancelRoom() {
+        return Command.of("cancel-room", RoomCommandRequest.class,
+                (user, body) -> new RoomCommand.CancelRoomCommand(body.roomId(), user,
+                        RoomCancelReason.PLAYER_CANCELLED));
+    }
+
+    /** Invitation renvoyée (10 min), ou adversaire absent appelé (10 s). */
+    @Bean
+    Command<RoomCommandRequest> remindRoom() {
+        return Command.of("remind-room", RoomCommandRequest.class,
+                (user, body) -> new RoomCommand.RemindRoomCommand(body.roomId(), user));
+    }
+
+    /** Défi ou revanche : la salle naît {@code INVITED} ; l'id de la salle est renvoyé. */
+    @Bean
+    Command<RoomService.ChallengeRequest> createChallenge(RoomService rooms) {
+        return Command.prepared("create-challenge", RoomService.ChallengeRequest.class, rooms::challenge);
+    }
+
+    /** Salon partagé par lien ; l'id de la salle est renvoyé. */
+    @Bean
+    Command<RoomService.RoomRequest> createRoom(RoomService rooms) {
+        return Command.prepared("create-room", RoomService.RoomRequest.class, rooms::room);
+    }
+
+    /** Salle contre le bot ; l'id de la salle est renvoyé. */
+    @Bean
+    Command<RoomService.BotRoomRequest> createBotRoom(RoomService rooms) {
+        return Command.prepared("create-bot-room", RoomService.BotRoomRequest.class, rooms::botRoom);
+    }
+
+    /** Entrée en recherche d'appariement public ; l'id du ticket est renvoyé, son flux suit. */
+    @Bean
+    Command<MatchmakingRequest> enterMatchmaking(Matchmakings matchmakings) {
+        return Command.prepared("enter-matchmaking", MatchmakingRequest.class,
+                (user, body) -> matchmakings.enter(user, body.topicId()));
+    }
+
+    /** « Annuler la recherche » : le joueur seul annule son ticket (agrégat). */
+    @Bean
+    Command<TicketRequest> cancelMatchmaking() {
+        return Command.of("cancel-matchmaking", TicketRequest.class,
+                (user, body) -> new MatchmakingCommand.CancelMatchmakingCommand(body.ticketId(), user,
+                        MatchmakingCommand.CancelMatchmakingCommand.PLAYER_CANCELLED));
+    }
+}

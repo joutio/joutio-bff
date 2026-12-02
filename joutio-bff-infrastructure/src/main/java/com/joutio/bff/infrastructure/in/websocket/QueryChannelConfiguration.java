@@ -1,0 +1,166 @@
+package com.joutio.bff.infrastructure.in.websocket;
+
+import com.joutio.bff.application.problem.BffError;
+import com.joutio.bff.application.query.Queries;
+import com.joutio.bff.application.query.Query;
+import com.joutio.microservice.core.domain.exception.BaseProblem;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageHandler;
+import org.springframework.messaging.MessageHeaders;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.broker.AbstractBrokerMessageHandler;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.messaging.simp.config.ChannelRegistration;
+import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.ExecutorChannelInterceptor;
+import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+
+import java.security.Principal;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Canal entrant STOMP des requêtes.
+ *
+ * <p>Avant le broker, le contrôle d'accès (le broker diffuse ensuite à tous les abonnés de la destination) :</p>
+ * <ul>
+ *   <li>{@code SUBSCRIBE} refusé (anonyme, requête inconnue sous {@code /topic/queries/}, règle de la requête) : la trame est
+ *   abandonnée, aucun abonnement n'existe, et le problème est poussé au joueur sur {@code /user/queue/queries}. La
+ *   connexion et ses autres abonnements restent ouverts.</li>
+ *   <li>{@code SEND} vers une requête : abandonné, seul le BFF y publie.</li>
+ * </ul>
+ *
+ * <p>Après le broker, le suivi des abonnements ({@code SUBSCRIBE}, {@code UNSUBSCRIBE}, {@code DISCONNECT}) par
+ * {@link QuerySubscriptions} : l'abonné est déjà inscrit quand le pont lui envoie la valeur courante.</p>
+ */
+@Configuration(proxyBeanMethods = false)
+public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigurer {
+
+    public static final String ERROR_QUEUE = "/queue/queries";
+
+    private final ObjectProvider<Queries> queries;
+    private final ObjectProvider<SimpMessagingTemplate> messagingTemplate;
+    private final ObjectProvider<QuerySubscriptions> subscriptions;
+
+    /** Fournisseurs paresseux : les configurers STOMP sont créés avant le bus de requêtes et le broker. */
+    public QueryChannelConfiguration(ObjectProvider<Queries> queries,
+                                        ObjectProvider<SimpMessagingTemplate> messagingTemplate,
+                                        ObjectProvider<QuerySubscriptions> subscriptions) {
+        this.queries = queries;
+        this.messagingTemplate = messagingTemplate;
+        this.subscriptions = subscriptions;
+    }
+
+    @Override
+    public void configureClientInboundChannel(ChannelRegistration registration) {
+        registration.interceptors(new QueryChannelInterceptor(queries, messagingTemplate),
+                new QueryBrokerTracker(subscriptions));
+    }
+
+    /** Suit les abonnements une fois traités par le broker, dans l'ordre où il les a vus. */
+    static final class QueryBrokerTracker implements ExecutorChannelInterceptor {
+
+        private final ObjectProvider<QuerySubscriptions> subscriptions;
+
+        QueryBrokerTracker(ObjectProvider<QuerySubscriptions> subscriptions) {
+            this.subscriptions = subscriptions;
+        }
+
+        @Override
+        public void afterMessageHandled(Message<?> message, MessageChannel channel, MessageHandler handler,
+                                        Exception failure) {
+            if (failure != null || !(handler instanceof AbstractBrokerMessageHandler)) {
+                return;
+            }
+            MessageHeaders headers = message.getHeaders();
+            SimpMessageType type = SimpMessageHeaderAccessor.getMessageType(headers);
+            String sessionId = SimpMessageHeaderAccessor.getSessionId(headers);
+            String subscriptionId = SimpMessageHeaderAccessor.getSubscriptionId(headers);
+            String destination = SimpMessageHeaderAccessor.getDestination(headers);
+            if (type == null || sessionId == null) {
+                return;
+            }
+            switch (type) {
+                case SUBSCRIBE -> {
+                    if (subscriptionId != null && destination != null) {
+                        subscriptions.getObject().subscribed(sessionId, subscriptionId, destination);
+                    }
+                }
+                case UNSUBSCRIBE -> {
+                    if (subscriptionId != null) {
+                        subscriptions.getObject().unsubscribed(sessionId, subscriptionId);
+                    }
+                }
+                case DISCONNECT -> subscriptions.getObject().disconnected(sessionId);
+                default -> {
+                }
+            }
+        }
+    }
+
+    static final class QueryChannelInterceptor implements ChannelInterceptor {
+
+        private static final Logger logger = LoggerFactory.getLogger(QueryChannelInterceptor.class);
+
+        private final ObjectProvider<Queries> queries;
+        private final ObjectProvider<SimpMessagingTemplate> messagingTemplate;
+
+        QueryChannelInterceptor(ObjectProvider<Queries> queries, ObjectProvider<SimpMessagingTemplate> messagingTemplate) {
+            this.queries = queries;
+            this.messagingTemplate = messagingTemplate;
+        }
+
+        @Override
+        public Message<?> preSend(Message<?> message, MessageChannel channel) {
+            StompHeaderAccessor frame = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+            if (frame == null || frame.getDestination() == null) {
+                return message;
+            }
+            String destination = frame.getDestination();
+            var target = queries.getObject().resolve(destination);
+            boolean served = target.isPresent() || destination.startsWith(Query.DESTINATION_PREFIX);
+            if (!served) {
+                return message;
+            }
+            if (StompCommand.SEND.equals(frame.getCommand())) {
+                return null;
+            }
+            if (!StompCommand.SUBSCRIBE.equals(frame.getCommand())) {
+                return message;
+            }
+            Principal user = frame.getUser();
+            BaseProblem refusal;
+            if (target.isEmpty()) {
+                refusal = BffError.UNKNOWN_QUERY.problem().with("query", destination);
+            } else if (user == null || !target.get().source().canSubscribe(user.getName(), target.get().key())) {
+                refusal = BffError.QUERY_FORBIDDEN.problem()
+                        .with("query", destination)
+                        .with("key", (target.get().key()));
+            } else {
+                return message;
+            }
+            logger.info("Query subscription refused: destination={}, userId={}, type={}",
+                    destination, user == null ? null : user.getName(), refusal.getType());
+            if (user != null) {
+                Map<String, Object> problem = new LinkedHashMap<>();
+                problem.put("type", refusal.getType());
+                problem.put("title", refusal.getTitle());
+                problem.put("detail", refusal.getDetail());
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("destination", destination);
+                payload.put("problem", problem);
+                messagingTemplate.getObject().convertAndSendToUser(user.getName(), ERROR_QUEUE, payload);
+            }
+            return null;
+        }
+    }
+}

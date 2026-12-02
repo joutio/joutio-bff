@@ -1,0 +1,23 @@
+name: Release
+on:
+  # Manuel : republier sur une image de base corrigée (commits en attente de release).
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '.github/workflows/**'
+      - '**.md'
+jobs:
+  release:
+    uses: joutio/joutio-reusable-workflows/.github/workflows/service-release.yml@main
+    with:
+      java-version: "25"
+      github-username: ${{ vars.JOUTIO_GITHUB_USERNAME }}
+      service-name: bff
+      # OpenAPI du catalogue (ADR 0002), lue par @joutio/client (npm run contract).
+      release-assets-command: >-
+        mvn -B -pl joutio-bff-infrastructure test -Dtest=CatalogContractTest
+        -Dsurefire.failIfNoSpecifiedTests=false -Dbff.version="$RELEASE_VERSION"
+      release-assets: joutio-bff-infrastructure/target/openapi.json
+    secrets:
+      GITHUB_PASSWORD: ${{ secrets.JOUTIO_GITHUB_TOKEN }}
