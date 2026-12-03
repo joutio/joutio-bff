@@ -7,10 +7,12 @@ import com.joutio.matchmaking.domain.command.MatchmakingCommand;
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.Query;
 import com.joutio.matchmaking.domain.command.RoomCommand;
+import com.joutio.matchmaking.domain.event.MatchmakingEvent;
+import com.joutio.matchmaking.domain.event.RoomEvent;
+import com.joutio.matchmaking.domain.model.Matchmaking;
+import com.joutio.matchmaking.domain.model.Room;
 import com.joutio.matchmaking.domain.model.RoomCancelReason;
-import com.joutio.matchmaking.domain.model.RoomResponse;
-import com.joutio.matchmaking.domain.model.RoomsByPlayerEventResponse;
-import com.joutio.matchmaking.domain.model.RoomsByPlayerResponse;
+import com.joutio.matchmaking.domain.query.MatchmakingQuery;
 import com.joutio.matchmaking.domain.query.RoomQuery;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.context.annotation.Bean;
@@ -36,18 +38,19 @@ public class RoomCatalog {
     public record TicketRequest(@NotBlank String ticketId) {
     }
 
-    /** Tout joueur connecté : le lien de partage ouvre la salle au premier venu. */
+    /** La salle, puis ses événements. Tout joueur connecté : le lien de partage ouvre la salle au premier venu. */
     @Bean
-    Query<RoomResponse, RoomResponse> room() {
-        return Query.of("room", RoomQuery.GetRoomQuery::new, RoomResponse.class, RoomResponse::version)
+    Query<Room, RoomEvent> room() {
+        return Query.events("room", RoomQuery.GetRoomQuery::new, Room.class, Room::version, RoomEvent.class)
                 .access(Access.AUTHENTICATED);
     }
 
+    /** Un ticket d'appariement, puis ses événements. */
     @Bean
-    Query<RoomsByPlayerResponse, RoomsByPlayerEventResponse> roomsByPlayer() {
-        return Query.events("rooms-by-player", RoomQuery.GetRoomsByPlayerQuery::new, RoomsByPlayerResponse.class,
-                        RoomsByPlayerResponse::version, RoomsByPlayerEventResponse.class)
-                .access(Access.SELF);
+    Query<Matchmaking, MatchmakingEvent> matchmaking() {
+        return Query.events("matchmaking", MatchmakingQuery.GetMatchmakingQuery::new, Matchmaking.class,
+                        Matchmaking::version, MatchmakingEvent.class)
+                .access(Access.AUTHENTICATED);
     }
 
     @Bean

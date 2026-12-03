@@ -132,7 +132,7 @@ class RoomServiceTest {
     }
 
     private void stubRoom() {
-        when(queryGateway.query(any(RoomQuery.GetRoomById.class), any(ResponseType.class)))
+        when(queryGateway.query(any(RoomQuery.GetRoomQuery.class), any(ResponseType.class)))
                 .thenReturn(
                         CompletableFuture.completedFuture(
                                 Room.builder()

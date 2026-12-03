@@ -2,7 +2,6 @@ package com.joutio.bff.infrastructure.in.websocket;
 
 import com.joutio.bff.application.query.TestQueries;
 import com.joutio.bff.application.query.Queries;
-import com.joutio.bff.application.query.TestQueries.MatchStream;
 import org.axonframework.queryhandling.QueryGateway;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -42,7 +41,7 @@ class QueryChannelConfigurationTest {
         ObjectProvider<SimpMessagingTemplate> provider = mock(ObjectProvider.class);
         when(provider.getObject()).thenReturn(messaging);
         ObjectProvider<Queries> queries = mock(ObjectProvider.class);
-        when(queries.getObject()).thenReturn(new Queries(List.of(TestQueries.score(), new MatchStream()),
+        when(queries.getObject()).thenReturn(new Queries(List.of(TestQueries.score()),
                 mock(QueryGateway.class)));
         interceptor = new QueryChannelConfiguration.QueryChannelInterceptor(queries, provider);
     }
@@ -50,12 +49,10 @@ class QueryChannelConfigurationTest {
     @Test
     void lets_through_allowed_subscriptions_and_other_destinations() {
         var own = frame(StompCommand.SUBSCRIBE, "/topic/queries/score/u1", "u1");
-        var stream = frame(StompCommand.SUBSCRIBE, "/topic/matches/m1", "u1");
         var other = frame(StompCommand.SUBSCRIBE, "/topic/games/g1", "u1");
         var unsubscribe = frame(StompCommand.UNSUBSCRIBE, "/topic/queries/score/u2", "u1");
 
         assertThat(interceptor.preSend(own, null)).isSameAs(own);
-        assertThat(interceptor.preSend(stream, null)).isSameAs(stream);
         assertThat(interceptor.preSend(other, null)).isSameAs(other);
         assertThat(interceptor.preSend(unsubscribe, null)).isSameAs(unsubscribe);
         verify(messaging, never()).convertAndSendToUser(anyString(), anyString(), any());
@@ -88,7 +85,6 @@ class QueryChannelConfigurationTest {
     void drops_anonymous_subscriptions_and_client_publication_silently() {
         assertThat(interceptor.preSend(frame(StompCommand.SUBSCRIBE, "/topic/queries/score/u1", null), null)).isNull();
         assertThat(interceptor.preSend(frame(StompCommand.SEND, "/topic/queries/score/u1", "u1"), null)).isNull();
-        assertThat(interceptor.preSend(frame(StompCommand.SEND, "/topic/matches/m1", "u1"), null)).isNull();
         verify(messaging, never()).convertAndSendToUser(anyString(), anyString(), any());
     }
 

@@ -1,10 +1,7 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
-import com.joutio.bff.application.query.AggregateStream;
 import com.joutio.bff.application.query.TestQueries;
-import com.joutio.bff.application.query.TestQueries.GetMatchEventsQuery;
 import com.joutio.bff.application.query.TestQueries.GetScoreQuery;
-import com.joutio.bff.application.query.TestQueries.MatchStream;
 import com.joutio.bff.application.query.TestQueries.ScoreEventResponse.PointsScored;
 import com.joutio.bff.application.query.TestQueries.ScoreResponse;
 import com.joutio.bff.application.query.QueryEvent;
@@ -43,8 +40,6 @@ import static org.mockito.Mockito.when;
 class QuerySubscriptionsTest {
 
     private static final String SCORE = "/topic/queries/score/u1";
-    private static final String MATCH = "/topic/matches/m1";
-    private static final String SLOW = "/topic/slow/m1";
     private static final Instant AT = Instant.parse("2026-11-26T10:00:00Z");
 
     private final List<Pod> pods = new ArrayList<>();
@@ -222,24 +217,6 @@ class QuerySubscriptionsTest {
     }
 
     @Test
-    void an_aggregate_stream_fills_the_gap_with_the_missed_events() {
-        Pod pod = pod();
-        pod.subscriptions.subscribed("s1", "sub-1", MATCH);
-        Opening lost = pod.openings.getFirst();
-        lost.initial(List.of(event(0, "Created"), event(1, "Started")));
-        lost.update(event(2, "RoundStarted"));
-
-        lost.fail(new QueryExecutionException("lost all its providers", null));
-        await(() -> pod.openings.size() == 2);
-        pod.openings.getLast().initial(List.of(event(0, "Created"), event(1, "Started"), event(2, "RoundStarted"),
-                event(3, "RoundClosed"), event(4, "Ended")));
-
-        await(() -> pod.broadcasts().size() >= 5);
-        assertThat(pod.broadcasts())
-                .containsExactly("Created", "Started", "RoundStarted", "RoundClosed", "Ended");
-    }
-
-    @Test
     void a_query_completed_by_its_provider_is_not_reopened() throws InterruptedException {
         Pod pod = pod();
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
@@ -263,27 +240,6 @@ class QuerySubscriptionsTest {
 
         assertThat(pod.openings).hasSize(1);
         assertThat(pod.broadcasts()).isEmpty();
-    }
-
-    @Test
-    void messages_prepared_out_of_order_are_sent_in_version_order_and_a_failed_one_is_skipped() {
-        Pod pod = pod();
-        pod.subscriptions.subscribed("s1", "sub-1", SLOW);
-        Opening opening = pod.openings.getFirst();
-
-        opening.initial(List.of());
-        opening.update(EventEnvelope.of("m1", 0, AT, "first"));
-        opening.update(EventEnvelope.of("m1", 1, AT, "second"));
-        opening.update(EventEnvelope.of("m1", 2, AT, "third"));
-        pod.slow.complete(1, "second");
-        pod.slow.fail(2);
-        assertThat(pod.broadcasts()).isEmpty();
-
-        pod.slow.complete(0, "first");
-        assertThat(pod.broadcasts()).containsExactly("first", "second");
-
-        pod.subscriptions.subscribed("s2", "sub-1", SLOW);
-        verify(pod.sender, never()).sendTo(anyString(), anyString(), anyString(), any());
     }
 
     private Pod pod() {
@@ -310,7 +266,6 @@ class QuerySubscriptionsTest {
         final QueryGateway gateway = mock(QueryGateway.class);
         final QuerySender sender = mock(QuerySender.class);
         final List<Opening> openings = new CopyOnWriteArrayList<>();
-        final SlowStream slow = new SlowStream();
         final QuerySubscriptions subscriptions;
 
         Pod() {
@@ -325,7 +280,7 @@ class QuerySubscriptionsTest {
                         openings.add(opening);
                         return opening.result();
                     });
-            Queries queries = new Queries(List.of(TestQueries.score(), new MatchStream(), slow), gateway);
+            Queries queries = new Queries(List.of(TestQueries.score()), gateway);
             subscriptions = new QuerySubscriptions(queries, gateway, sender, Duration.ofMillis(5),
                     Duration.ofMillis(20), linger);
         }
@@ -378,10 +333,6 @@ class QuerySubscriptionsTest {
         }
     }
 
-    private static EventEnvelope event(long sequence, String type) {
-        return new EventEnvelope("m1", sequence, Instant.EPOCH, type, null);
-    }
-
     private static void await(BooleanSupplier condition) {
         long deadline = System.currentTimeMillis() + 2_000;
         while (!condition.getAsBoolean()) {
@@ -389,43 +340,6 @@ class QuerySubscriptionsTest {
                 throw new AssertionError("condition not met within 2 s");
             }
             Thread.onSpinWait();
-        }
-    }
-
-    /** Flux dont chaque message attend que le test le termine : préparation asynchrone dans le désordre. */
-    private static final class SlowStream extends AggregateStream {
-
-        private final Map<Long, CompletableFuture<Object>> messages = new ConcurrentHashMap<>();
-
-        SlowStream() {
-            super("/topic/slow/");
-        }
-
-        @Override
-        public boolean canSubscribe(String userId, String key) {
-            return true;
-        }
-
-        @Override
-        public Object query(String key) {
-            return new GetMatchEventsQuery(key);
-        }
-
-        @Override
-        protected CompletableFuture<Object> message(String key, EventEnvelope event) {
-            return future(event.sequenceNumber());
-        }
-
-        void complete(long sequence, Object message) {
-            future(sequence).complete(message);
-        }
-
-        void fail(long sequence) {
-            future(sequence).completeExceptionally(new IllegalStateException("profile unavailable"));
-        }
-
-        private CompletableFuture<Object> future(long sequence) {
-            return messages.computeIfAbsent(sequence, _ -> new CompletableFuture<>());
         }
     }
 }

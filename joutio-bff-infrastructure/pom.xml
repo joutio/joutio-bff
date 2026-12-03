@@ -20,7 +20,7 @@
         <joutio.game-domain.version>0.1.0</joutio.game-domain.version>
         <joutio.player-domain.version>0.0.0</joutio.player-domain.version>
         <joutio.progression-domain.version>0.0.0</joutio.progression-domain.version>
-        <joutio.matchmaking-domain.version>0.0.0</joutio.matchmaking-domain.version>
+        <joutio.matchmaking-domain.version>0.1.0</joutio.matchmaking-domain.version>
         <joutio.leaderboard-domain.version>0.0.0</joutio.leaderboard-domain.version>
         <joutio.notification-domain.version>0.0.0</joutio.notification-domain.version>
         <!-- Web Push : JWT VAPID Nimbus + chiffrement BouncyCastle + HttpClient JDK. -->

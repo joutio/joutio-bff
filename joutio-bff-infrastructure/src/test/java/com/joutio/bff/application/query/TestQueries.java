@@ -1,10 +1,6 @@
 package com.joutio.bff.application.query;
 
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
-
-import java.util.concurrent.CompletableFuture;
-
-/** Sources de test : une ressource personnelle du catalogue et un flux d'agrégat public. */
+/** Sources de test : une ressource personnelle du catalogue. */
 public final class TestQueries {
 
     private TestQueries() {
@@ -27,36 +23,10 @@ public final class TestQueries {
         }
     }
 
-    public record GetMatchEventsQuery(String matchId) {
-    }
-
     /** {@code /topic/queries/score/{userId}}, réservée au joueur lui-même. */
     public static Query<ScoreResponse, ScoreEventResponse> score() {
         return Query.events("score", GetScoreQuery::new, ScoreResponse.class, ScoreResponse::version,
                         ScoreEventResponse.class)
                 .access(Access.SELF);
-    }
-
-    /** {@code /topic/matches/{matchId}}, publique ; message = type de l'événement. */
-    public static final class MatchStream extends AggregateStream {
-
-        public MatchStream() {
-            super("/topic/matches/");
-        }
-
-        @Override
-        public boolean canSubscribe(String userId, String key) {
-            return true;
-        }
-
-        @Override
-        public Object query(String key) {
-            return new GetMatchEventsQuery(key);
-        }
-
-        @Override
-        protected CompletableFuture<String> message(String key, EventEnvelope event) {
-            return CompletableFuture.completedFuture(event.eventType());
-        }
     }
 }

@@ -137,7 +137,7 @@ class DuelCreationGuardTest {
 
     private void stubRooms(Room... rooms) {
         when(queryGateway.query(
-                any(RoomQuery.GetMyOpenRooms.class),
+                any(RoomQuery.GetRoomsByPlayerQuery.class),
                 ArgumentMatchers.<ResponseType<List<Room>>>any()))
                 .thenReturn(CompletableFuture.completedFuture(List.of(rooms)));
     }

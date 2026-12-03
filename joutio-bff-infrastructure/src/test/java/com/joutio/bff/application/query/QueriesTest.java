@@ -2,7 +2,6 @@ package com.joutio.bff.application.query;
 
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.bff.application.query.TestQueries.GetScoreQuery;
-import com.joutio.bff.application.query.TestQueries.MatchStream;
 import com.joutio.bff.application.query.TestQueries.ScoreResponse;
 import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.QueryGateway;
@@ -24,7 +23,7 @@ import static org.mockito.Mockito.when;
 class QueriesTest {
 
     private final QueryGateway gateway = mock(QueryGateway.class);
-    private final Queries queries = new Queries(List.of(TestQueries.score(), new MatchStream()), gateway);
+    private final Queries queries = new Queries(List.of(TestQueries.score()), gateway);
 
     @Test
     void resolves_exact_destinations_only() {
@@ -34,7 +33,6 @@ class QueriesTest {
                     assertThat(target.key()).isEqualTo("u1");
                     assertThat(target.destination()).isEqualTo("/topic/queries/score/u1");
                 });
-        assertThat(queries.resolve("/topic/matches/m1")).isPresent();
         assertThat(queries.resolve("/topic/queries/score/")).isEmpty();
         assertThat(queries.resolve("/topic/queries/score/u1/more")).isEmpty();
         assertThat(queries.resolve("/topic/queries/unknown/u1")).isEmpty();

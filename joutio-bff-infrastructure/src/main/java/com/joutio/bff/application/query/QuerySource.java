@@ -5,16 +5,9 @@ import org.axonframework.messaging.responsetypes.ResponseType;
 import java.util.List;
 
 /**
- * Ce que le pont relaie en STOMP : une lecture d'un service dont la suite est poussée ({@code subscriptionQuery} côté
- * BFF, {@code QueryUpdateEmitter} côté projection).
- *
- * <p>Deux formes, une seule mécanique (le pont {@code QuerySubscriptions}) :</p>
- * <ul>
- *   <li>{@link Query} : une ressource du catalogue, sa valeur puis ses événements, sur
- *   {@code /topic/queries/<requête>/{clé}} ;</li>
- *   <li>{@link AggregateStream} : le flux d'un agrégat (duel, salle, ticket), l'historique puis chaque événement, sur
- *   la destination et dans le contrat existants.</li>
- * </ul>
+ * Ce que le pont ({@code QuerySubscriptions}) relaie en STOMP : une lecture d'un service dont la suite est poussée
+ * ({@code subscriptionQuery} côté BFF, {@code QueryUpdateEmitter} côté projection). Seule forme : {@link Query}, une
+ * ressource du catalogue, sa valeur puis ses événements, sur {@code /topic/queries/<requête>/{clé}}.
  *
  * @param <I> résultat initial de la requête
  * @param <U> update poussé par la projection

@@ -14,7 +14,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Garde de création des défis et salons : empêche le spam et applique les quotas, sur une seule lecture des salles
- * ouvertes du joueur ({@code GetMyOpenRooms}). L'échéance des salles est tenue par matchmaking : aucune salle n'est
+ * ouvertes du joueur ({@code GetRoomsByPlayerQuery}). L'échéance des salles est tenue par matchmaking : aucune salle n'est
  * filtrée ici sur l'heure.
  *
  * <ul>
@@ -91,7 +91,7 @@ public class DuelCreationGuard {
 
     private CompletableFuture<List<Room>> openRooms(String playerId) {
         return queryGateway.query(
-                new RoomQuery.GetMyOpenRooms(playerId), QueryResponseTypes.multipleInstancesOf(Room.class));
+                new RoomQuery.GetRoomsByPlayerQuery(playerId), QueryResponseTypes.multipleInstancesOf(Room.class));
     }
 
     private static boolean isPendingInvitation(Room room) {

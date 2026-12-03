@@ -1,7 +1,7 @@
 # AGENTS.md — joutio-bff
 
 **Seule surface REST + STOMP** des clients Joutio. Le BFF relaie les ressources du catalogue et les lectures REST
-(une requête chacune, sans composition ni cache), prépare et envoie les commandes, et pousse les flux d'agrégat aux
+(une requête chacune, sans composition ni cache), prépare et envoie les commandes, et pousse les ressources vivantes aux
 clients connectés ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md), appliquée). Il
 porte aussi les médias, le push, la télémétrie, l'administration et les liens universels. Package
 `com.joutio.bff`, base `joutio_bff`, port local 8092 (8080 en prod).
@@ -16,14 +16,15 @@ y est documentée dans le même commit.
   revanches ; `Matchmakings` : ticket, couverture linguistique, blocages ; `ProfileEdits` : droit à l'avatar et titre
   débloqué ; `QuestionReportService`, `UserReportService`, `TopicAuthoringService` : créations de sujet et de question,
   limites du plan, staff pour un administrateur ; `AccountDeletionService`) ; `GameService` (parties en cours du joueur
-  connecté, `found` : partie introuvable tant que game ne l'a pas projetée) ; `PlayerReads`, `TopicReads` et `AdminReads` (lectures REST non
+  connecté, `found` : partie introuvable tant que game ne l'a pas projetée), `RoomService.rooms` (salles du joueur
+  connecté, `GET /api/rooms`) ; `PlayerReads`, `TopicReads` et `AdminReads` (lectures REST non
   vivantes, chacune relais d'une seule requête) ; `Accounts` (compte des joueurs actifs, par `GetUserQuery`) ; règles
   `*Policy`/`*Guard` (`PremiumAccessPolicy`, qui interroge identity, `DuelLimitPolicy`, `DuelCreationGuard`,
   `TopicCreationLimitPolicy`, `AvatarEntitlementPolicy`) ; `TopicPlayability` (un départ exige un sujet publié) ;
   médias, push, partage, contenus illicites.
 - `application/query` : le catalogue des requêtes ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md)).
-  `QuerySource` (ce que relaie le pont : destination, règle d'accès locale, requête, messages `Outgoing` versionnés) et
-  ses deux formes :
+  `QuerySource` (ce que relaie le pont : destination, règle d'accès locale, requête, messages `Outgoing` versionnés),
+  dont la seule forme est :
   - `Query` : une ressource, déclarée en bean ([avenant du 2026-12-01](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-01)) :
     - ressource unitaire, `Query.of(nom, GetXQuery::new, XResponse.class, XResponse::version)` : `QueryValue` à
       l'ouverture et à chaque nouvelle valeur entière ;
@@ -31,10 +32,8 @@ y est documentée dans le même commit.
       sortie ;
     - agrégat servi tel quel ([avenant du 2026-12-03](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-03--le-record-du-domaine-et-ses-événements)),
       `Query.events("game", GetGameQuery::new, Game.class, Game::version, GameEvent.class)` : le record du domaine, puis
-      ses événements ;
-  - `AggregateStream` : flux d'agrégat, `RoomStream` (`/topic/rooms/{id}`) et
-    `TicketStream` (`/topic/matchmaking/tickets/{id}`, `MATCHED` porte l'id de l'adversaire).
-  
+      ses événements (`game`, `room`, `matchmaking`).
+
   `Queries` résout une destination et lit une valeur (`GET /api/queries/<requête>/{clé}`).
 - `application/command` : `Command.of(nom, Body.class, (user, body) -> commande)`, déclarée en bean, ou
   `Command.prepared(…)` quand la commande demande une donnée préparée sans bloquer (le Premium du demandeur dans le
@@ -56,7 +55,7 @@ y est documentée dans le même commit.
   après le dernier départ, rejeu de la valeur et des événements suivants au nouvel abonné, rouvert après la perte des
   fournisseurs) et `QuerySender` (diffusion, ou envoi à un seul abonnement).
 - `infrastructure/in/share` : pages `go.joutio.com`.
-- `infrastructure/out/messaging` : publishers temps réel, mappers événement → réponse BFF. Les handlers d’agrégat reçoivent le payload typé et les métadonnées utiles via les résolveurs Axon.
+- `infrastructure/out/messaging` : publishers temps réel (présence, déblocages, inbox, push) et purge à la suppression d'un compte.
 - `infrastructure/out/{media,push,persistence}` : MinIO, Web Push, Expo, tables propres.
 - `infrastructure/config` : chaînes de sécurité (`ShareSecurityConfiguration` @Order 1,
   `PublicApiSecurityConfiguration` @Order 2, `AdminSecurityConfiguration`), quotas, push, médias.

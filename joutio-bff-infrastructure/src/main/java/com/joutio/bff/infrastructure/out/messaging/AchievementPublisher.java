@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
  * célèbre (popup + jingle) où qu'il soit — hors écran immersif, où la célébration est reportée.
  *
  * <p>Aucune persistance, pas
- * d'inbox, pas d'`EventEnvelopeResponse` — le client n'a rien à replier, seulement à fêter.
+ * d'inbox, pas d'événement de ressource — le client n'a rien à replier, seulement à fêter.
  * Le groupe est <b>instance-scopé</b> : chaque pod sert ses propres clients STOMP.</p>
  */
 @Service

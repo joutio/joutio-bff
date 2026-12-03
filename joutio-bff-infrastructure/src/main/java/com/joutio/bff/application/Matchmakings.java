@@ -1,6 +1,7 @@
 package com.joutio.bff.application;
 
 import com.joutio.matchmaking.domain.command.MatchmakingCommand;
+import com.joutio.matchmaking.domain.exception.MatchmakingExceptions;
 import com.joutio.matchmaking.domain.model.Matchmaking;
 import com.joutio.matchmaking.domain.model.TopicLanguageCoverage;
 import com.joutio.matchmaking.domain.query.MatchmakingQuery;
@@ -60,18 +61,17 @@ public class Matchmakings {
      * ticket purgé (état terminal et rétention) répond 404 plutôt qu'une {@code AggregateDeletedException}.
      */
     public CompletableFuture<Void> cancel(String playerId, String ticketId, String reason) {
-        return queryGateway.query(new MatchmakingQuery.GetMatchmakingByIdQuery(ticketId),
+        return queryGateway.query(new MatchmakingQuery.GetMatchmakingQuery(ticketId),
                         QueryResponseTypes.instanceOf(Matchmaking.class))
-                .thenCompose(_ -> commandGateway.send(
-                        new MatchmakingCommand.CancelMatchmakingCommand(ticketId, playerId, reason)))
+                .thenCompose(ticket -> {
+                    if (ticket == null) {
+                        throw new MatchmakingExceptions.MatchmakingNotFoundProblem(ticketId);
+                    }
+                    return commandGateway.send(
+                            new MatchmakingCommand.CancelMatchmakingCommand(ticketId, playerId, reason));
+                })
                 .thenAccept(_ -> {
                 });
-    }
-
-    /** Événements du ticket, du plus ancien au plus récent : repli de l'écran à l'ouverture. */
-    public CompletableFuture<List<EventEnvelope>> events(String ticketId) {
-        return queryGateway.query(new MatchmakingQuery.GetMatchmakingEventsQuery(ticketId),
-                QueryResponseTypes.multipleInstancesOf(EventEnvelope.class));
     }
 
     private static int ratingOf(ProgressionResponse progress) {

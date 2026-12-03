@@ -44,6 +44,6 @@ class SharePageRoomTest {
 
     @SuppressWarnings("unchecked")
     private void stubRoom(CompletableFuture<Room> room) {
-        when(queryGateway.query(any(RoomQuery.GetRoomById.class), any(ResponseType.class))).thenReturn(room);
+        when(queryGateway.query(any(RoomQuery.GetRoomQuery.class), any(ResponseType.class))).thenReturn(room);
     }
 }

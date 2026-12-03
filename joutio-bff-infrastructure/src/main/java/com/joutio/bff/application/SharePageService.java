@@ -98,8 +98,8 @@ public class SharePageService {
      */
     public CompletableFuture<SharePage> room(String roomId) {
         return queryGateway
-                .query(new RoomQuery.GetRoomById(roomId), QueryResponseTypes.instanceOf(Room.class))
-                .thenApply(room -> room.status().isOpen())
+                .query(new RoomQuery.GetRoomQuery(roomId), QueryResponseTypes.instanceOf(Room.class))
+                .thenApply(room -> room != null && room.status().isOpen())
                 .exceptionally(_ -> false)
                 .thenApply(open -> open
                         ? new SharePage(Kind.ROOM, "Un défi t'attend sur Joutio",

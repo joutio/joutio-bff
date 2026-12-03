@@ -17,6 +17,7 @@ import com.joutio.game.domain.model.Game;
 import com.joutio.game.domain.model.GamePlayerType;
 import com.joutio.game.domain.query.GameQuery;
 import com.joutio.matchmaking.domain.command.RoomCommand;
+import com.joutio.matchmaking.domain.exception.RoomExceptions;
 import com.joutio.matchmaking.domain.model.Room;
 import com.joutio.matchmaking.domain.model.RoomLeaveReason;
 import com.joutio.matchmaking.domain.model.RoomOrigin;
@@ -160,7 +161,7 @@ public class RoomService {
      * ici, lu chez ses propriétaires, et porté par la commande : la salle ne fait aucun I/O.
      */
     public CompletableFuture<Void> join(String roomId, String playerId, String presenceId) {
-        return queryGateway.query(new RoomQuery.GetRoomById(roomId), QueryResponseTypes.instanceOf(Room.class))
+        return room(roomId)
                 .thenCompose(room -> (room.gameId() == null
                         ? TopicPlayability.requirePlayable(queryGateway, room.topicId())
                         : CompletableFuture.<Void>completedFuture(null))
@@ -223,15 +224,26 @@ public class RoomService {
      * répond 404, pas une {@code AggregateDeletedException} non mappée par le SDK.
      */
     public CompletableFuture<Void> leave(String roomId, String playerId, String presenceId, RoomLeaveReason reason) {
-        return queryGateway.query(new RoomQuery.GetRoomById(roomId), QueryResponseTypes.instanceOf(Room.class))
+        return room(roomId)
                 .thenCompose(_ -> commandGateway.send(
                         new RoomCommand.LeaveRoomCommand(roomId, playerId, presenceId, reason)))
                 .thenAccept(_ -> {});
     }
 
-    /** Événements de la salle, du plus ancien au plus récent : repli de l'écran à l'ouverture. */
-    public CompletableFuture<List<EventEnvelope>> events(String roomId) {
-        return queryGateway.query(new RoomQuery.GetRoomEventsQuery(roomId),
-                QueryResponseTypes.multipleInstancesOf(EventEnvelope.class));
+    /** Salles non terminales du joueur, lues une fois. */
+    public CompletableFuture<List<Room>> rooms(String playerId) {
+        return queryGateway.query(new RoomQuery.GetRoomsByPlayerQuery(playerId),
+                QueryResponseTypes.multipleInstancesOf(Room.class));
+    }
+
+    /** La salle, ou {@code RoomNotFoundProblem} : {@code GetRoomQuery} répond {@code null} hors projection. */
+    private CompletableFuture<Room> room(String roomId) {
+        return queryGateway.query(new RoomQuery.GetRoomQuery(roomId), QueryResponseTypes.instanceOf(Room.class))
+                .thenApply(room -> {
+                    if (room == null) {
+                        throw new RoomExceptions.RoomNotFoundProblem(roomId);
+                    }
+                    return room;
+                });
     }
 }
