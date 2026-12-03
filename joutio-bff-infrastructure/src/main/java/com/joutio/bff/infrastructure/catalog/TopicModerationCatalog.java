@@ -90,7 +90,7 @@ public class TopicModerationCatalog {
                                 QueryResponseTypes.instanceOf(QuestionReport.class))
                         .thenCombine(TopicCatalog.requester(premium, caller), (report, requester) ->
                                 new QuestionReportCommand.ResolveQuestionReportCommand(
-                                        QuestionReportRules.threadId(report.questionId(), report.reporterId()),
+                                        report.threadId(),
                                         body.reportId(), body.resolution(), requester, body.note(), Instant.now())));
     }
 }

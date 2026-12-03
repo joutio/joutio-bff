@@ -76,11 +76,12 @@ class TopicCatalogTest {
     }
 
     @Test
-    void questionReports_areReadByTheirViewerOnly() {
-        assertThat(catalog.questionReports().canSubscribe("u1", "u1:t1")).isTrue();
-        assertThat(catalog.questionReports().canSubscribe("u2", "u1:t1")).isFalse();
-        assertThat(catalog.topicsByMember().canSubscribe("u1", "u1")).isTrue();
-        assertThat(catalog.topic().whole()).isTrue();
+    void questionReportThreadsAndFollows_areReadByTheirViewerOnly() {
+        assertThat(catalog.questionReportThread().canSubscribe("u1", "u1:q1")).isTrue();
+        assertThat(catalog.questionReportThread().canSubscribe("u2", "u1:q1")).isFalse();
+        assertThat(catalog.topicFollow().canSubscribe("u1", "u1:t1")).isTrue();
+        assertThat(catalog.topicFollow().canSubscribe("u2", "u1:t1")).isFalse();
+        assertThat(catalog.topic().whole()).isFalse();
         assertThat(Access.AUTHENTICATED.allows("u1", "t1")).isTrue();
     }
 

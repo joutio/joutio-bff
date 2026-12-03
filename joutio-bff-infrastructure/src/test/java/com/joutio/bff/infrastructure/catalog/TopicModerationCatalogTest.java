@@ -52,7 +52,7 @@ class TopicModerationCatalogTest {
         when(premium.premium("u1")).thenReturn(CompletableFuture.completedFuture(false));
         QuestionReport report = mock(QuestionReport.class);
         when(report.questionId()).thenReturn("q1");
-        when(report.reporterId()).thenReturn("reporter");
+        when(report.threadId()).thenReturn("reports:q1");
         when(queries.query(eq(new QuestionReportQuery.GetQuestionReportByIdQuery("r1")), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(report));
 
@@ -62,7 +62,7 @@ class TopicModerationCatalogTest {
 
         QuestionReportCommand.ResolveQuestionReportCommand resolve =
                 (QuestionReportCommand.ResolveQuestionReportCommand) command;
-        assertThat(resolve.threadId()).isEqualTo(QuestionReportRules.threadId("q1", "reporter"));
+        assertThat(resolve.threadId()).isEqualTo("reports:q1");
         assertThat(resolve.requester()).isEqualTo(Requester.player("u1", false));
     }
 }

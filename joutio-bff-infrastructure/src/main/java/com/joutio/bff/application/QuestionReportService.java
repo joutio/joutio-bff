@@ -78,7 +78,7 @@ public class QuestionReportService {
                         new TopicQuery.GetTopicByIdQuery(played.question().topicId()),
                         QueryResponseTypes.instanceOf(Topic.class))
                 .thenApply(topic -> new QuestionReportCommand.ReportQuestionCommand(
-                        QuestionReportRules.threadId(questionId, reporterId), questionId,
+                        QuestionReportRules.threadId(questionId), questionId,
                         played.question().topicId(), topic == null ? null : topic.creatorId(), reporterId,
                         played.game().gameId(), request.reasons(), normalizeComment(request.comment()),
                         request.language(), snapshotOf(played.game(), questionId, request.language()),

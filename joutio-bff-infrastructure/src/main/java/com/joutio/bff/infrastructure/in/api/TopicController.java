@@ -6,7 +6,10 @@ import com.joutio.bff.application.TopicAuthoringService;
 import com.joutio.bff.application.TopicListService;
 import com.joutio.bff.application.TopicReads;
 import com.joutio.leaderboard.domain.model.LeaderboardRank;
+import com.joutio.theme.domain.model.ReportedQuestion;
+import com.joutio.theme.domain.model.Topic;
 import com.joutio.theme.domain.model.TopicCardResponse;
+import com.joutio.theme.domain.model.TopicFollow;
 import com.joutio.bff.infrastructure.in.api.request.LeaderboardMonth;
 import com.joutio.bff.infrastructure.in.api.request.LeaderboardPeriod;
 import com.joutio.bff.infrastructure.in.api.request.LeaderboardScope;
@@ -30,8 +33,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * {@code /api/topics} — lectures hors catalogue : catalogue paginé, recommandations, facettes, rang, complétion,
- * classement et questions de l'atelier. Suivi, créations et modifications sont des commandes du catalogue.
+ * {@code /api/topics} — lectures hors catalogue : catalogue paginé, recommandations, facettes, sujets suivis, « Mes
+ * sujets », questions signalées, rang, complétion, classement et questions de l'atelier. Suivi, créations et modifications sont des commandes du catalogue.
  */
 @RestController
 @RequestMapping("/api/topics")
@@ -90,6 +93,24 @@ public class TopicController {
             throw BffError.INVALID_REQUEST_PARAMETER.problem("At most " + MAX_RECOMMENDED_EXCLUDED + " excluded topics");
         }
         return topicListService.recommended(interests, excluded, perCategory).thenApply(ResponseEntity::ok);
+    }
+
+    /** Les sujets suivis du joueur connecté, lus à l'ouverture ; chacun se suit par {@code topic-follow}. */
+    @GetMapping("/followed")
+    public CompletableFuture<ResponseEntity<List<TopicFollow>>> followed() {
+        return topicReads.followed(SecurityHelper.getUserId()).thenApply(ResponseEntity::ok);
+    }
+
+    /** Les sujets dont le joueur connecté est membre (« Mes sujets »), lus à l'ouverture ; chacun se suit par {@code topic}. */
+    @GetMapping("/mine")
+    public CompletableFuture<ResponseEntity<List<Topic>>> mine() {
+        return topicReads.memberTopics(SecurityHelper.getUserId()).thenApply(ResponseEntity::ok);
+    }
+
+    /** Les questions signalées du sujet, pour son équipe de gestion ; chaque fil se suit par {@code question-report-thread}. */
+    @GetMapping("/{topicId}/reported-questions")
+    public CompletableFuture<ResponseEntity<List<ReportedQuestion>>> reportedQuestions(@PathVariable String topicId) {
+        return topicReads.reportedQuestions(SecurityHelper.getUserId(), topicId).thenApply(ResponseEntity::ok);
     }
 
     @GetMapping("/facets")

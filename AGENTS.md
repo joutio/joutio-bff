@@ -17,7 +17,8 @@ y est documentée dans le même commit.
   débloqué ; `QuestionReportService`, `UserReportService`, `TopicAuthoringService` : créations de sujet et de question,
   limites du plan, staff pour un administrateur ; `AccountDeletionService`) ; `GameService` (parties en cours du joueur
   connecté, `found` : partie introuvable tant que game ne l'a pas projetée), `RoomService.rooms` (salles du joueur
-  connecté, `GET /api/rooms`) ; `PlayerReads`, `TopicReads` et `AdminReads` (lectures REST non
+  connecté, `GET /api/rooms`) ; `TopicReads` relaie aussi les listes de sujets lues une fois (`GET /api/topics/followed`,
+  `/mine`, `/{id}/reported-questions`) ; `PlayerReads`, `TopicReads` et `AdminReads` (lectures REST non
   vivantes, chacune relais d'une seule requête) ; `Accounts` (compte des joueurs actifs, par `GetUserQuery`) ; règles
   `*Policy`/`*Guard` (`PremiumAccessPolicy`, qui interroge identity, `DuelLimitPolicy`, `DuelCreationGuard`,
   `TopicCreationLimitPolicy`, `AvatarEntitlementPolicy`) ; `TopicPlayability` (un départ exige un sujet publié) ;
@@ -32,7 +33,8 @@ y est documentée dans le même commit.
       sortie ;
     - agrégat servi tel quel ([avenant du 2026-12-03](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-03--le-record-du-domaine-et-ses-événements)),
       `Query.events("game", GetGameQuery::new, Game.class, Game::version, GameEvent.class)` : le record du domaine, puis
-      ses événements (`game`, `room`, `matchmaking`).
+      ses événements (`game`, `room`, `matchmaking`, `topic`, `topic-popularity`, `topic-moderation`, `topic-follow`,
+      `question-report-thread`).
 
   `Queries` résout une destination et lit une valeur (`GET /api/queries/<requête>/{clé}`).
 - `application/command` : `Command.of(nom, Body.class, (user, body) -> commande)`, déclarée en bean, ou

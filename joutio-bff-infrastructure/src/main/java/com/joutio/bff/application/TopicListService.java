@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 
 /**
  * Le catalogue des sujets en cartes ({@link TopicCardResponse}, sans le suivi du lecteur : le client le compose depuis
- * la ressource {@code followed-topics}) : relais de theme, qui filtre aussi les sujets suivis par le lecteur.
+ * les sujets suivis, {@code GET /api/topics/followed}) : relais de theme, qui filtre aussi les sujets suivis par le lecteur.
  */
 @Service
 public class TopicListService {

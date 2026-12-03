@@ -9,7 +9,7 @@ import com.joutio.player.domain.model.ProfileResponse;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.theme.domain.model.TopicResponse;
+import com.joutio.theme.domain.model.Topic;
 import com.joutio.theme.domain.model.TopicStatus;
 import com.joutio.theme.domain.query.TopicQuery;
 import org.axonframework.queryhandling.QueryGateway;
@@ -64,7 +64,7 @@ public class SharePageService {
     }
 
     public CompletableFuture<SharePage> topic(String topicId) {
-        return queryGateway.query(new TopicQuery.GetTopicQuery(topicId), QueryResponseTypes.instanceOf(TopicResponse.class))
+        return queryGateway.query(new TopicQuery.GetTopicQuery(topicId), QueryResponseTypes.instanceOf(Topic.class))
                 .thenApply(topic -> {
                     if (topic == null || topic.status() != TopicStatus.PUBLISHED) {
                         return generic(Kind.TOPIC, "/topics");

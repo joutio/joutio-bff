@@ -23,8 +23,8 @@ import java.util.function.ToLongFunction;
  * </ul>
  *
  * <pre>{@code
- * @Bean Query<TopicResponse, TopicResponse> topic() {
- *     return Query.of("topic", GetTopicQuery::new, TopicResponse.class, TopicResponse::version)
+ * @Bean Query<Topic, TopicEvent> topic() {
+ *     return Query.events("topic", GetTopicQuery::new, Topic.class, Topic::version, TopicEvent.class)
  *             .access(Access.AUTHENTICATED);
  * }
  * }</pre>

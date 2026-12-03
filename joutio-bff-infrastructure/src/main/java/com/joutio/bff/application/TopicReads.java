@@ -8,16 +8,23 @@ import com.joutio.leaderboard.domain.model.LeaderboardRank;
 import com.joutio.leaderboard.domain.model.LeaderboardRules;
 import com.joutio.leaderboard.domain.query.LeaderboardQuery;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
+import com.joutio.theme.domain.model.ReportedQuestion;
+import com.joutio.theme.domain.model.Topic;
+import com.joutio.theme.domain.model.TopicFollow;
+import com.joutio.theme.domain.query.QuestionReportQuery;
+import com.joutio.theme.domain.query.TopicQuery;
 import org.axonframework.queryhandling.QueryGateway;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 /**
  * Lectures d'un sujet hors catalogue, non vivantes : chacune relaie une requête de son service propriétaire, sans
- * composition. Le client compose la fiche (ressources {@code topic}, {@code topic-stats}, {@code topic-team},
- * {@code topic-progress}, suivi, rang, complétion) et les entrées du classement (ids et XP, profils par la ressource {@code profile}).
+ * composition. Le client compose la fiche (ressources {@code topic}, {@code topic-popularity}, {@code topic-follow},
+ * {@code topic-progress}, rang, complétion) et les entrées du classement (ids et XP, profils par la ressource
+ * {@code profile}). Les listes se lisent une fois ; chaque élément se suit ensuite par sa requête unitaire.
  */
 @Service
 public class TopicReads {
@@ -34,6 +41,27 @@ public class TopicReads {
         this.scopes = scopes;
     }
 
+
+    /** Les suivis en cours du joueur, les plus récents d'abord ; chacun se suit par {@code topic-follow}. */
+    public CompletableFuture<List<TopicFollow>> followed(String userId) {
+        return queryGateway.query(new TopicQuery.GetFollowedTopicsQuery(userId),
+                QueryResponseTypes.multipleInstancesOf(TopicFollow.class));
+    }
+
+    /** Les sujets dont le joueur est membre, brouillons compris ; chacun se suit par {@code topic}. */
+    public CompletableFuture<List<Topic>> memberTopics(String userId) {
+        return queryGateway.query(new TopicQuery.GetTopicsByMemberQuery(userId),
+                QueryResponseTypes.multipleInstancesOf(Topic.class));
+    }
+
+    /**
+     * Les questions signalées du sujet, pour son créateur et ses administrateurs (theme refuse les autres) ; chaque fil
+     * se suit par {@code question-report-thread}.
+     */
+    public CompletableFuture<List<ReportedQuestion>> reportedQuestions(String viewerId, String topicId) {
+        return queryGateway.query(new QuestionReportQuery.GetReportedQuestionsQuery(viewerId, topicId),
+                QueryResponseTypes.multipleInstancesOf(ReportedQuestion.class));
+    }
 
     /** Rang du lecteur dans le classement depuis toujours, vide s'il n'y figure pas. */
     public CompletableFuture<Optional<LeaderboardRank>> rank(String topicId, String viewerId) {

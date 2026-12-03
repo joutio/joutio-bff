@@ -10,22 +10,22 @@ import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.theme.domain.aggregate.TopicAggregate;
 import com.joutio.theme.domain.command.QuestionCommand;
 import com.joutio.theme.domain.command.TopicCommand;
-import com.joutio.theme.domain.model.FollowedTopicsEventResponse;
-import com.joutio.theme.domain.model.FollowedTopicsResponse;
 import com.joutio.theme.domain.model.QuestionChoice;
 import com.joutio.theme.domain.model.QuestionPatch;
-import com.joutio.theme.domain.model.QuestionReportsEventResponse;
-import com.joutio.theme.domain.model.QuestionReportsResponse;
+import com.joutio.theme.domain.model.QuestionReportThread;
 import com.joutio.theme.domain.model.Requester;
 import com.joutio.theme.domain.model.TopicCategory;
 import com.joutio.theme.domain.model.TopicPatch;
-import com.joutio.theme.domain.model.TopicQueueResponse;
-import com.joutio.theme.domain.model.TopicResponse;
-import com.joutio.theme.domain.model.TopicStatsResponse;
-import com.joutio.theme.domain.model.TopicTeamResponse;
+import com.joutio.theme.domain.model.Topic;
+import com.joutio.theme.domain.model.TopicFollow;
+import com.joutio.theme.domain.model.TopicModeration;
+import com.joutio.theme.domain.model.TopicPopularity;
 import com.joutio.theme.domain.model.TopicTeamRole;
-import com.joutio.theme.domain.model.TopicsByMemberEventResponse;
-import com.joutio.theme.domain.model.TopicsByMemberResponse;
+import com.joutio.theme.domain.event.QuestionReportEvent;
+import com.joutio.theme.domain.event.TopicEvent;
+import com.joutio.theme.domain.event.TopicFollowEvent;
+import com.joutio.theme.domain.event.TopicModerationEvent;
+import com.joutio.theme.domain.event.TopicPopularityEvent;
 import com.joutio.theme.domain.query.QuestionReportQuery;
 import com.joutio.theme.domain.query.TopicQuery;
 import jakarta.validation.constraints.NotBlank;
@@ -88,55 +88,40 @@ public class TopicCatalog {
     public record RejectQuestionRequest(@NotBlank String questionId, @NotNull String reason) {
     }
 
-    /** Les sujets suivis du joueur (ids) : le client en tire le drapeau « suivi » des cartes. */
+    /** Le sujet et son équipe (publique, comme des crédits : le client en tire les droits du lecteur). */
     @Bean
-    Query<FollowedTopicsResponse, FollowedTopicsEventResponse> followedTopics() {
-        return Query.events("followed-topics", TopicQuery.GetFollowedTopicsQuery::new, FollowedTopicsResponse.class,
-                        FollowedTopicsResponse::version, FollowedTopicsEventResponse.class)
-                .access(Access.SELF);
-    }
-
-    @Bean
-    Query<TopicResponse, TopicResponse> topic() {
-        return Query.of("topic", TopicQuery.GetTopicQuery::new, TopicResponse.class, TopicResponse::version)
+    Query<Topic, TopicEvent> topic() {
+        return Query.events("topic", TopicQuery.GetTopicQuery::new, Topic.class, Topic::version, TopicEvent.class)
                 .access(Access.AUTHENTICATED);
     }
 
     @Bean
-    Query<TopicStatsResponse, TopicStatsResponse> topicStats() {
-        return Query.of("topic-stats", TopicQuery.GetTopicStatsQuery::new, TopicStatsResponse.class,
-                        TopicStatsResponse::version)
-                .access(Access.AUTHENTICATED);
-    }
-
-    /** L'équipe est publique, comme des crédits ; le client en tire les droits du lecteur. */
-    @Bean
-    Query<TopicTeamResponse, TopicTeamResponse> topicTeam() {
-        return Query.of("topic-team", TopicQuery.GetTopicTeamQuery::new, TopicTeamResponse.class,
-                        TopicTeamResponse::version)
+    Query<TopicPopularity, TopicPopularityEvent> topicPopularity() {
+        return Query.events("topic-popularity", TopicQuery.GetTopicPopularityQuery::new, TopicPopularity.class,
+                        TopicPopularity::version, TopicPopularityEvent.class)
                 .access(Access.AUTHENTICATED);
     }
 
     @Bean
-    Query<TopicQueueResponse, TopicQueueResponse> topicQueue() {
-        return Query.of("topic-queue", TopicQuery.GetTopicQueueQuery::new, TopicQueueResponse.class,
-                        TopicQueueResponse::version)
+    Query<TopicModeration, TopicModerationEvent> topicModeration() {
+        return Query.events("topic-moderation", TopicQuery.GetTopicModerationQuery::new, TopicModeration.class,
+                        TopicModeration::version, TopicModerationEvent.class)
                 .access(Access.AUTHENTICATED);
     }
 
+    /** Clé {@code joueur:sujet} : le suivi du lecteur seulement. */
     @Bean
-    Query<TopicsByMemberResponse, TopicsByMemberEventResponse> topicsByMember() {
-        return Query.events("topics-by-member", TopicQuery.GetTopicsByMemberQuery::new, TopicsByMemberResponse.class,
-                        TopicsByMemberResponse::version, TopicsByMemberEventResponse.class)
-                .access(Access.SELF);
+    Query<TopicFollow, TopicFollowEvent> topicFollow() {
+        return Query.events("topic-follow", TopicQuery.GetTopicFollowQuery::new, TopicFollow.class,
+                        TopicFollow::version, TopicFollowEvent.class)
+                .access(Access.VIEWER);
     }
 
-    /** Clé {@code lecteur:sujet} : theme refuse un lecteur qui n'est ni créateur ni administrateur du sujet. */
+    /** Clé {@code lecteur:question} : theme refuse un lecteur qui n'est ni créateur ni administrateur du sujet. */
     @Bean
-    Query<QuestionReportsResponse, QuestionReportsEventResponse> questionReports() {
-        return Query.events("question-reports", QuestionReportQuery.GetQuestionReportsQuery::new,
-                        QuestionReportsResponse.class, QuestionReportsResponse::version,
-                        QuestionReportsEventResponse.class)
+    Query<QuestionReportThread, QuestionReportEvent> questionReportThread() {
+        return Query.events("question-report-thread", QuestionReportQuery.GetQuestionReportThreadQuery::new,
+                        QuestionReportThread.class, QuestionReportThread::version, QuestionReportEvent.class)
                 .access(Access.VIEWER);
     }
 

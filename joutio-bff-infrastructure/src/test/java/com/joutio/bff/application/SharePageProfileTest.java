@@ -6,7 +6,7 @@ import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.player.domain.model.ProfileResponse;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.theme.domain.model.TopicCategory;
-import com.joutio.theme.domain.model.TopicResponse;
+import com.joutio.theme.domain.model.Topic;
 import com.joutio.theme.domain.model.TopicStatus;
 import com.joutio.theme.domain.query.TopicQuery;
 import com.joutio.microservice.core.domain.model.i18n.Language;
@@ -81,8 +81,8 @@ class SharePageProfileTest {
         return new ProfileResponse("u1", pseudonym, null, null, bio, null, null, 3);
     }
 
-    private static TopicResponse topic(TopicStatus status) {
-        return new TopicResponse("t1", Map.of(Language.FR, "Histoire"), Map.of(), TopicCategory.values()[0], null, null,
-                null, Map.of(), status, false, false, null, "creator", 1);
+    private static Topic topic(TopicStatus status) {
+        return Topic.builder().topicId("t1").names(Map.of(Language.FR, "Histoire")).category(TopicCategory.values()[0])
+                .status(status).creatorId("creator").version(1).build();
     }
 }

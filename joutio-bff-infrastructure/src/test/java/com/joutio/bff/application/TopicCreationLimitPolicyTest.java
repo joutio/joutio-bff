@@ -138,7 +138,7 @@ class TopicCreationLimitPolicyTest {
         when(queries.query(any(TopicQuery.GetTopicByIdQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(topic));
         when(queries.query(any(TopicQuery.GetTopicsByCreatorQuery.class), any(ResponseType.class)))
-                .thenReturn(CompletableFuture.completedFuture(new TopicPage(creatorTopics, 0, 500,
+                .thenReturn(CompletableFuture.completedFuture(new TopicPage(creatorTopics, java.util.Map.of(), 0, 500,
                         creatorTopics.size(), 1)));
         when(queries.query(any(QuestionQuery.GetQuestionsByTopicIdQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(questions));
