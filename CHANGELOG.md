@@ -1,3 +1,9 @@
+## [0.0.3](https://github.com/joutio/joutio-bff/compare/v0.0.2...v0.0.3) (2026-12-03)
+
+### Performance Improvements
+
+* **deps:** bump joutio-parent to 0.0.3 ([6ddac56](https://github.com/joutio/joutio-bff/commit/6ddac56a936004b3698c44281346a5b31b8ba4d4))
+
 ## [0.0.2](https://github.com/joutio/joutio-bff/compare/v0.0.1...v0.0.2) (2026-12-03)
 
 ### Bug Fixes
