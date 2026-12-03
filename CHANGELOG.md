@@ -1,3 +1,14 @@
+## [0.3.0](https://github.com/joutio/joutio-bff/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+### ⚠ BREAKING CHANGES
+
+* followed-topics, topic-stats, topic-team, topic-queue,
+topics-by-member and question-reports are removed.
+
+### Features
+
+* serve the topic records and their domain events ([0530221](https://github.com/joutio/joutio-bff/commit/053022146be69b9396e506112c08941026216fa8))
+
 ## [0.2.0](https://github.com/joutio/joutio-bff/compare/v0.1.0...v0.2.0) (2026-12-03)
 
 ### ⚠ BREAKING CHANGES
