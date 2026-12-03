@@ -1,3 +1,14 @@
+## [0.1.0](https://github.com/joutio/joutio-bff/compare/v0.0.3...v0.1.0) (2026-12-03)
+
+### ⚠ BREAKING CHANGES
+
+* **catalog:** active-games, /topic/games/{id}, GET /api/games/{id}/events
+and GET /api/games/{id}/result are removed.
+
+### Features
+
+* **catalog:** serve games through the game query ([2e04de0](https://github.com/joutio/joutio-bff/commit/2e04de072baa7ba5815afc0d2aad764c3dd3b71a))
+
 ## [0.0.3](https://github.com/joutio/joutio-bff/compare/v0.0.2...v0.0.3) (2026-12-03)
 
 ### Performance Improvements
