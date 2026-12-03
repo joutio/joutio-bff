@@ -1,3 +1,16 @@
+## [0.2.0](https://github.com/joutio/joutio-bff/compare/v0.1.0...v0.2.0) (2026-12-03)
+
+### ⚠ BREAKING CHANGES
+
+* **rooms:** the rooms-by-player query, the /topic/rooms/{id} and
+/topic/matchmaking/tickets/{id} aggregate streams, GET /api/rooms/{id}/events
+and GET /api/matchmaking/tickets/{id}/events are removed, along with
+AggregateStream and EventEnvelopeResponse.
+
+### Features
+
+* **rooms:** relay the room and ticket records and their domain events ([2c56d6e](https://github.com/joutio/joutio-bff/commit/2c56d6e2bc3737982bc947047ba1340d9313789e))
+
 ## [0.1.0](https://github.com/joutio/joutio-bff/compare/v0.0.3...v0.1.0) (2026-12-03)
 
 ### ⚠ BREAKING CHANGES
