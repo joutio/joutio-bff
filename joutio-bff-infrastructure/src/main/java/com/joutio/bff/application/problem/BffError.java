@@ -34,10 +34,6 @@ public enum BffError {
     INVALID_ACCOUNT_DELETION_CODE("urn:joutio:bff:account:invalidDeletionCode", ProblemCategory.VALIDATION,
             "Invalid account deletion code",
             "The account deletion code is invalid, expired or already used"),
-    /** Le lecteur n'est pas l'un des deux joueurs de la partie (historique d'événements privé). */
-    GAME_ACCESS_DENIED("urn:joutio:bff:game:accessDenied", ProblemCategory.PERMISSION,
-            "Game access denied",
-            "Only the two players of the game can read its events"),
     /** Fenêtre d'activité invalide (ordre des dates ou plus d'un an). */
     INVALID_ACTIVITY_RANGE("urn:joutio:bff:profile:invalidActivityRange", ProblemCategory.VALIDATION,
             "Invalid activity range",

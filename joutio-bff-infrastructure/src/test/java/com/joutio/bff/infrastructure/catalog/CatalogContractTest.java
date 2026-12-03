@@ -81,15 +81,15 @@ class CatalogContractTest {
         JsonNode read = openApi.path("paths").path("/api/queries/score/{key}").path("get");
         assertThat(read.path("x-joutio-topic").asText()).isEqualTo("/topic/queries/score/{key}");
         assertThat(read.path("responses").path("200").path("content").path("application/json").path("schema")
-                .path("$ref").asText()).isEqualTo("#/components/schemas/ScoreValue");
+                .path("$ref").asText()).isEqualTo("#/components/schemas/ScoreQueryValue");
 
         JsonNode schemas = openApi.path("components").path("schemas");
-        assertThat(schemas.path("ScoreValue").path("properties").path("payload").path("$ref").asText())
+        assertThat(schemas.path("ScoreQueryValue").path("properties").path("payload").path("$ref").asText())
                 .isEqualTo("#/components/schemas/TestQueriesScoreResponse");
         assertThat(schemas.path("TestQueriesScoreResponse").path("properties").has("points")).isTrue();
-        assertThat(schemas.path("ScoreEvent").path("discriminator").path("propertyName").asText()).isEqualTo("type");
-        assertThat(schemas.path("ScoreEvent").path("oneOf")).hasSize(2);
-        assertThat(schemas.path("ScoreEventPointsScored").path("properties").path("payload").path("$ref").asText())
+        assertThat(schemas.path("ScoreQueryEvent").path("discriminator").path("propertyName").asText()).isEqualTo("type");
+        assertThat(schemas.path("ScoreQueryEvent").path("oneOf")).hasSize(2);
+        assertThat(schemas.path("ScoreQueryEventPointsScored").path("properties").path("payload").path("$ref").asText())
                 .isEqualTo("#/components/schemas/TestQueriesScoreEventResponsePointsScored");
 
         assertThat(openApi.path("paths").path("/api/commands/join-room").path("post").path("requestBody")

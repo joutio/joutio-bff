@@ -67,8 +67,9 @@ public class UserReportService {
                 QueryResponseTypes.instanceOf(Boolean.class));
         CompletableFuture<Game> gameFuture = request.gameId() == null || request.gameId().isBlank()
                 ? CompletableFuture.completedFuture(null)
-                : queryGateway.query(new GameQuery.GetGameByIdQuery(request.gameId()),
-                        QueryResponseTypes.instanceOf(Game.class));
+                : queryGateway.query(new GameQuery.GetGameQuery(request.gameId()),
+                                QueryResponseTypes.instanceOf(Game.class))
+                        .thenApply(game -> GameService.found(game, request.gameId()));
         CompletableFuture<ProfileResponse> profileFuture = queryGateway.query(
                         new ProfileQuery.GetProfileQuery(targetUserId), QueryResponseTypes.instanceOf(ProfileResponse.class))
                 .exceptionally(_ -> null);

@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.in.api;
 
 import com.joutio.game.domain.model.HeadToHead;
-import com.joutio.game.domain.model.PlayerHistoryResponse;
+import com.joutio.game.domain.model.PlayerGamesPage;
 import com.joutio.player.domain.model.FollowDirection;
 import com.joutio.player.domain.model.FollowPage;
 import com.joutio.player.domain.model.PseudonymAvailability;
@@ -129,7 +129,7 @@ public class ProfileController {
      * exacte quelle que soit la combinaison.
      */
     @GetMapping("/{userId}/games")
-    public CompletableFuture<ResponseEntity<PlayerHistoryResponse>> games(
+    public CompletableFuture<ResponseEntity<PlayerGamesPage>> games(
             @PathVariable String userId,
             @RequestParam(required = false) String topicId,
             @RequestParam(required = false) String opponentId,

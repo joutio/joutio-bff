@@ -74,7 +74,7 @@ class ProfileControllerTest {
         when(playerReads.games("user-2", "topic-1", null, GamePlayerType.BOT,
                 GameHistoryOutcome.WIN, GameHistorySort.SCORE, 2, 10))
                 .thenReturn(CompletableFuture.completedFuture(
-                        new com.joutio.game.domain.model.PlayerHistoryResponse(List.of(), 2, 10, 0, 0)));
+                        new com.joutio.game.domain.model.PlayerGamesPage(List.of(), 2, 10, 0, 0)));
 
         MvcResult result = mockMvc.perform(get("/api/profiles/user-2/games")
                         .param("topicId", "topic-1")

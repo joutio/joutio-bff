@@ -2,8 +2,8 @@ package com.joutio.bff.infrastructure.catalog;
 
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.Query;
-import com.joutio.game.domain.model.ActiveGamesEventResponse;
-import com.joutio.game.domain.model.ActiveGamesResponse;
+import com.joutio.game.domain.event.GameEvent;
+import com.joutio.game.domain.model.Game;
 import com.joutio.game.domain.query.GameQuery;
 import com.joutio.bff.application.command.Command;
 import com.joutio.game.domain.command.GameCommand;
@@ -19,10 +19,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Instant;
 
-/**
- * Parties en cours d'un joueur (game) et commandes du duel. Le duel lui-même est un flux d'agrégat
- * ({@code GameStream}).
- */
+/** La partie en requête vivante et les commandes du duel. */
 @Configuration(proxyBeanMethods = false)
 public class GameCatalog {
 
@@ -39,11 +36,14 @@ public class GameCatalog {
     public record GameRequest(@NotBlank String gameId) {
     }
 
+    /**
+     * La partie, puis chacun de ses {@code GameEvent} en {@code EventEnvelope} versionné par sa séquence. Tout joueur
+     * connecté peut la suivre (spectateur compris).
+     */
     @Bean
-    Query<ActiveGamesResponse, ActiveGamesEventResponse> activeGames() {
-        return Query.events("active-games", GameQuery.GetActiveGamesQuery::new, ActiveGamesResponse.class,
-                        ActiveGamesResponse::version, ActiveGamesEventResponse.class)
-                .access(Access.SELF);
+    Query<Game, GameEvent> game() {
+        return Query.events("game", GameQuery.GetGameQuery::new, Game.class, Game::version, GameEvent.class)
+                .access(Access.AUTHENTICATED);
     }
 
     /** Horodatée à réception ; une réponse après l'échéance et sa grâce est refusée par game. */

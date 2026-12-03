@@ -73,7 +73,7 @@ class RoomChallengeCreationTest {
         assertThat(command.sourceGameId()).isNull();
         verify(queryGateway, never())
                 .query(
-                        any(GameQuery.GetGameByIdQuery.class),
+                        any(GameQuery.GetGameQuery.class),
                         ArgumentMatchers.<ResponseType<Game>>any());
     }
 
@@ -133,7 +133,7 @@ class RoomChallengeCreationTest {
 
     private void stubGame(Game game) {
         when(queryGateway.query(
-                        any(GameQuery.GetGameByIdQuery.class),
+                        any(GameQuery.GetGameQuery.class),
                         ArgumentMatchers.<ResponseType<Game>>any()))
                 .thenReturn(CompletableFuture.completedFuture(game));
     }

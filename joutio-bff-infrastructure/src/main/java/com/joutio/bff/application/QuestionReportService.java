@@ -7,15 +7,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
-import com.joutio.bff.infrastructure.out.messaging.mapper.GameEventResponseMapper;
-import com.joutio.bff.infrastructure.out.messaging.response.GameEventResponse;
-import com.joutio.game.domain.event.GameEvent;
 import com.joutio.game.domain.model.Game;
+import com.joutio.game.domain.model.GameQuestionChoice;
 import com.joutio.game.domain.model.GameRound;
 import com.joutio.game.domain.model.GameStatus;
 import com.joutio.game.domain.query.GameQuery;
 import com.joutio.microservice.core.domain.model.i18n.Language;
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.theme.domain.command.QuestionReportCommand;
 import com.joutio.theme.domain.model.Question;
@@ -34,7 +31,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -73,26 +69,20 @@ public class QuestionReportService {
         CompletableFuture<Question> questionFuture = queryGateway.query(
                 new QuestionQuery.GetQuestionByIdQuery(questionId), QueryResponseTypes.instanceOf(Question.class));
         CompletableFuture<Game> gameFuture = queryGateway.query(
-                new GameQuery.GetGameByIdQuery(request.gameId()), QueryResponseTypes.instanceOf(Game.class));
+                        new GameQuery.GetGameQuery(request.gameId()), QueryResponseTypes.instanceOf(Game.class))
+                .thenApply(game -> GameService.found(game, request.gameId()));
         return questionFuture.thenCombine(gameFuture, (question, game) -> {
             validateParticipation(question, game, reporterId);
             return new Played(question, game);
-        }).thenCompose(played -> {
-            CompletableFuture<Topic> topicFuture = queryGateway.query(
-                    new TopicQuery.GetTopicByIdQuery(played.question().topicId()),
-                    QueryResponseTypes.instanceOf(Topic.class));
-            CompletableFuture<List<EventEnvelope>> eventsFuture = queryGateway.query(
-                            new GameQuery.GetGameEventsQuery(played.game().gameId()),
-                            QueryResponseTypes.multipleInstancesOf(EventEnvelope.class))
-                    .exceptionally(_ -> List.of());
-            return topicFuture.thenCombine(eventsFuture, (topic, events) ->
-                    new QuestionReportCommand.ReportQuestionCommand(
-                            QuestionReportRules.threadId(questionId, reporterId), questionId,
-                            played.question().topicId(), topic == null ? null : topic.creatorId(), reporterId,
-                            played.game().gameId(), request.reasons(), normalizeComment(request.comment()),
-                            request.language(), snapshotOf(events, played.game(), played.question(), request.language()),
-                            reportedAt));
-        });
+        }).thenCompose(played -> queryGateway.query(
+                        new TopicQuery.GetTopicByIdQuery(played.question().topicId()),
+                        QueryResponseTypes.instanceOf(Topic.class))
+                .thenApply(topic -> new QuestionReportCommand.ReportQuestionCommand(
+                        QuestionReportRules.threadId(questionId, reporterId), questionId,
+                        played.question().topicId(), topic == null ? null : topic.creatorId(), reporterId,
+                        played.game().gameId(), request.reasons(), normalizeComment(request.comment()),
+                        request.language(), snapshotOf(played.game(), questionId, request.language()),
+                        reportedAt)));
     }
 
     private record Played(Question question, Game game) {
@@ -118,34 +108,24 @@ public class QuestionReportService {
                 .with("gameId", game.gameId());
     }
 
-    private static QuestionReportSnapshot snapshotOf(List<EventEnvelope> envelopes, Game game, Question question,
-                                                     @Nullable Language language) {
-        GameEventResponse.RoundStartedEventResponse round = envelopes.stream()
-                .map(EventEnvelope::payload)
-                .filter(GameEvent.class::isInstance)
-                .map(GameEvent.class::cast)
-                .map(GameEventResponseMapper::toResponse)
-                .flatMap(java.util.Optional::stream)
-                .filter(GameEventResponse.RoundStartedEventResponse.class::isInstance)
-                .map(GameEventResponse.RoundStartedEventResponse.class::cast)
-                .filter(candidate -> Objects.equals(candidate.questionId(), question.questionId()))
+    /** La question telle qu'elle a été jouée : le snapshot de sa manche (validée par {@code validateParticipation}). */
+    private static QuestionReportSnapshot snapshotOf(Game game, String questionId, @Nullable Language language) {
+        GameRound round = game.rounds().stream()
+                .filter(candidate -> Objects.equals(candidate.questionId(), questionId))
                 .findFirst()
-                .orElse(null);
-        if (round == null) {
-            return QuestionReportSnapshot.current(question, language == null ? Language.FR : language);
-        }
+                .orElseThrow();
         Map<String, QuestionReportTranslation> translations = new LinkedHashMap<>();
         round.translations().forEach((code, content) ->
-                translations.put(code, new QuestionReportTranslation(content.text(), content.answers())));
-        String correctAnswer = game.rounds() == null ? null : game.rounds().stream()
-                .filter(candidate -> Objects.equals(candidate.questionId(), question.questionId()))
-                .map(GameRound::correctAnswer)
-                .filter(Objects::nonNull)
-                .map(Enum::name)
-                .findFirst()
-                .orElse(null);
-        return new QuestionReportSnapshot(round.questionText(), round.imageUrl(), round.answers(), translations,
-                correctAnswer, language == null ? null : language.code(), QuestionReportSnapshotSource.PLAYED);
+                translations.put(code.code(), new QuestionReportTranslation(content.text(), answers(content.answers()))));
+        return new QuestionReportSnapshot(round.questionText(), round.imageUrl(), answers(round.answers()), translations,
+                round.correctAnswer().name(), language == null ? null : language.code(),
+                QuestionReportSnapshotSource.PLAYED);
+    }
+
+    private static Map<String, String> answers(Map<GameQuestionChoice, String> answers) {
+        Map<String, String> byChoice = new LinkedHashMap<>();
+        answers.forEach((choice, text) -> byChoice.put(choice.name(), text));
+        return byChoice;
     }
 
     private static @Nullable String normalizeComment(@Nullable String comment) {

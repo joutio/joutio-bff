@@ -114,7 +114,8 @@ public class RoomService {
      */
     private CompletableFuture<Void> validateRematch(String challengerId, ChallengeRequest request) {
         return queryGateway
-                .query(new GameQuery.GetGameByIdQuery(request.gameId()), QueryResponseTypes.instanceOf(Game.class))
+                .query(new GameQuery.GetGameQuery(request.gameId()), QueryResponseTypes.instanceOf(Game.class))
+                .thenApply(game -> GameService.found(game, request.gameId()))
                 .thenAccept(game -> {
                     boolean participated = challengerId.equals(game.player1Id()) || challengerId.equals(game.player2Id());
                     if (!participated) {

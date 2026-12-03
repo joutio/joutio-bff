@@ -15,8 +15,8 @@ y est documentée dans le même commit.
 - `application/` (à plat) : préparations des commandes qui demandent une donnée (`RoomService` : salles, défis et
   revanches ; `Matchmakings` : ticket, couverture linguistique, blocages ; `ProfileEdits` : droit à l'avatar et titre
   débloqué ; `QuestionReportService`, `UserReportService`, `TopicAuthoringService` : créations de sujet et de question,
-  limites du plan, staff pour un administrateur ; `AccountDeletionService`) ; `GameService` (historique d'événements
-  réservé aux joueurs, résultat relayé de game) ; `PlayerReads`, `TopicReads` et `AdminReads` (lectures REST non
+  limites du plan, staff pour un administrateur ; `AccountDeletionService`) ; `GameService` (parties en cours du joueur
+  connecté, `found` : partie introuvable tant que game ne l'a pas projetée) ; `PlayerReads`, `TopicReads` et `AdminReads` (lectures REST non
   vivantes, chacune relais d'une seule requête) ; `Accounts` (compte des joueurs actifs, par `GetUserQuery`) ; règles
   `*Policy`/`*Guard` (`PremiumAccessPolicy`, qui interroge identity, `DuelLimitPolicy`, `DuelCreationGuard`,
   `TopicCreationLimitPolicy`, `AvatarEntitlementPolicy`) ; `TopicPlayability` (un départ exige un sujet publié) ;
@@ -29,7 +29,10 @@ y est documentée dans le même commit.
       l'ouverture et à chaque nouvelle valeur entière ;
     - liste du propriétaire, `Query.events(…, XEventResponse.class)` : `QueryValue`, puis `QueryEvent` par entrée ou
       sortie ;
-  - `AggregateStream` : flux d'agrégat, `GameStream` (`/topic/games/{id}`), `RoomStream` (`/topic/rooms/{id}`) et
+    - agrégat servi tel quel ([avenant du 2026-12-03](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-03--le-record-du-domaine-et-ses-événements)),
+      `Query.events("game", GetGameQuery::new, Game.class, Game::version, GameEvent.class)` : le record du domaine, puis
+      ses événements ;
+  - `AggregateStream` : flux d'agrégat, `RoomStream` (`/topic/rooms/{id}`) et
     `TicketStream` (`/topic/matchmaking/tickets/{id}`, `MATCHED` porte l'id de l'adversaire).
   
   `Queries` résout une destination et lit une valeur (`GET /api/queries/<requête>/{clé}`).

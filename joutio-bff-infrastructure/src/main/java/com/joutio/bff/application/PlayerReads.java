@@ -4,7 +4,7 @@ import com.joutio.game.domain.model.GameHistoryOutcome;
 import com.joutio.game.domain.model.GameHistorySort;
 import com.joutio.game.domain.model.GamePlayerType;
 import com.joutio.game.domain.model.HeadToHead;
-import com.joutio.game.domain.model.PlayerHistoryResponse;
+import com.joutio.game.domain.model.PlayerGamesPage;
 import com.joutio.game.domain.query.GameQuery;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.notification.domain.model.NotificationPageResponse;
@@ -73,11 +73,11 @@ public class PlayerReads {
     }
 
     /** Historique paginé, filtres et tri appliqués par game. */
-    public CompletableFuture<PlayerHistoryResponse> games(String userId, String topicId, String opponentId,
+    public CompletableFuture<PlayerGamesPage> games(String userId, String topicId, String opponentId,
                                                          GamePlayerType opponentType, GameHistoryOutcome outcome,
                                                          GameHistorySort sort, int page, int size) {
         return queryGateway.query(new GameQuery.GetPlayerHistoryQuery(userId, topicId, opponentId, opponentType,
-                outcome, sort, page, size), QueryResponseTypes.instanceOf(PlayerHistoryResponse.class));
+                outcome, sort, page, size), QueryResponseTypes.instanceOf(PlayerGamesPage.class));
     }
 
     /** XP gagnée par le joueur sur ces parties (historique). */

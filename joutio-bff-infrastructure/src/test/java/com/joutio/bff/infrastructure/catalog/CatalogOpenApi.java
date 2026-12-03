@@ -97,17 +97,17 @@ final class CatalogOpenApi {
                 .addProperty("version", new IntegerSchema().format("int64"))
                 .addProperty("payload", ref(query.responseType()))
                 .required(List.of("query", "key", "version", "payload"));
-        schemas.put(name + "Value", value);
+        schemas.put(name + "QueryValue", value);
         // Une ressource unitaire pousse sa valeur entière ; une liste pousse ses événements.
-        String pushed = query.whole() ? name + "Value" : name + "Event";
+        String pushed = query.whole() ? name + "QueryValue" : name + "QueryEvent";
         if (!query.whole()) {
-            schemas.put(name + "Event", events(query, name));
+            schemas.put(name + "QueryEvent", events(query, name));
         }
         Operation read = new Operation()
                 .operationId("query" + name)
                 .addParametersItem(new Parameter().in("path").name("key").required(true).schema(new StringSchema()))
                 .responses(new ApiResponses()
-                        .addApiResponse("200", json("Valeur courante", "#/components/schemas/" + name + "Value"))
+                        .addApiResponse("200", json("Valeur courante", "#/components/schemas/" + name + "QueryValue"))
                         .addApiResponse("default", problem()));
         read.addExtension("x-joutio-topic", "/topic/queries/" + query.name() + "/{key}");
         read.addExtension("x-joutio-event", "#/components/schemas/" + pushed);
@@ -121,7 +121,7 @@ final class CatalogOpenApi {
         ComposedSchema union = new ComposedSchema();
         Discriminator discriminator = new Discriminator().propertyName("type");
         Arrays.stream(variants).sorted(Comparator.comparing(Class::getSimpleName)).forEach(variant -> {
-            String variantName = name + "Event" + variant.getSimpleName();
+            String variantName = name + "QueryEvent" + variant.getSimpleName();
             schemas.put(variantName, new ObjectSchema()
                     .addProperty("query", new StringSchema()._enum(List.of(query.name())))
                     .addProperty("key", new StringSchema())
@@ -176,7 +176,10 @@ final class CatalogOpenApi {
             if (property != null) {
                 required.add(component.getName());
                 if (component.getAnnotatedType().isAnnotationPresent(Nullable.class)) {
-                    property.setNullable(true);
+                    // Un $ref ignore ses voisins : il est enveloppé pour porter nullable.
+                    properties.put(component.getName(), property.get$ref() == null
+                            ? property.nullable(true)
+                            : new Schema<>().allOf(List.of(new Schema<>().$ref(property.get$ref()))).nullable(true));
                 }
             }
             nullability(component.getGenericType(), seen);

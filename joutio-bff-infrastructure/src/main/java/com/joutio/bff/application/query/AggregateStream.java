@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Flux d'un agrégat (duel, salle, ticket) : l'historique {@link EventEnvelope} en résultat initial, puis chaque
+ * Flux d'un agrégat (salle, ticket) : l'historique {@link EventEnvelope} en résultat initial, puis chaque
  * événement, versionné par son {@code sequenceNumber}. Le message garde le contrat de la destination
- * ({@code EventEnvelopeResponse} sur {@code /topic/games/{id}}…). Hors du périmètre de l'ADR 0002 (§ 6) : le client
+ * ({@code EventEnvelopeResponse} sur {@code /topic/rooms/{id}}…). Hors du périmètre de l'ADR 0002 (§ 6) : le client
  * relit l'historique par REST et dédoublonne par séquence ; un nouvel abonné ne reçoit que le dernier événement.
  */
 public abstract class AggregateStream implements QuerySource<List<EventEnvelope>, EventEnvelope> {
