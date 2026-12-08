@@ -1,3 +1,13 @@
+## [0.4.0](https://github.com/joutio/joutio-bff/compare/v0.3.0...v0.4.0) (2026-12-08)
+
+### ⚠ BREAKING CHANGES
+
+* serve the account, progression and notification records and their domain events
+
+### Features
+
+* serve the account, progression and notification records and their domain events ([a4f6a8f](https://github.com/joutio/joutio-bff/commit/a4f6a8f321220dbcb02176be23f198c17587da72))
+
 ## [0.3.0](https://github.com/joutio/joutio-bff/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 ### ⚠ BREAKING CHANGES
