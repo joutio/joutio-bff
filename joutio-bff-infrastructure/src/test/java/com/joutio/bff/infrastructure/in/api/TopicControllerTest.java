@@ -5,7 +5,7 @@ import com.joutio.bff.application.TopicListService;
 import com.joutio.bff.application.TopicReads;
 import com.joutio.bff.infrastructure.in.api.problem.BffProblemExceptionHandler;
 import com.joutio.bff.infrastructure.in.api.request.LeaderboardPeriod;
-import com.joutio.bff.infrastructure.in.api.request.LeaderboardScope;
+import com.joutio.bff.application.LeaderboardScope;
 import com.joutio.bff.infrastructure.in.api.response.PageResponse;
 import com.joutio.theme.domain.model.TopicCategory;
 import com.joutio.leaderboard.domain.model.LeaderboardPage;

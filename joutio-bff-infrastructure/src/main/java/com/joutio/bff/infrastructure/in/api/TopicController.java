@@ -12,7 +12,7 @@ import com.joutio.theme.domain.model.TopicCardResponse;
 import com.joutio.theme.domain.model.TopicFollow;
 import com.joutio.bff.infrastructure.in.api.request.LeaderboardMonth;
 import com.joutio.bff.infrastructure.in.api.request.LeaderboardPeriod;
-import com.joutio.bff.infrastructure.in.api.request.LeaderboardScope;
+import com.joutio.bff.application.LeaderboardScope;
 import com.joutio.bff.infrastructure.in.api.request.PageParams;
 import com.joutio.bff.infrastructure.in.api.response.PageResponse;
 import com.joutio.theme.domain.model.QuestionEditorResponse;

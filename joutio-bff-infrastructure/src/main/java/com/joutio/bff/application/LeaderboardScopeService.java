@@ -31,30 +31,22 @@ public class LeaderboardScopeService {
         this.queryGateway = queryGateway;
     }
 
-    public CompletableFuture<ScopeFilter> resolve(String scope, String requesterId) {
-        if (scope == null || requesterId == null || "world".equalsIgnoreCase(scope)) {
-            return CompletableFuture.completedFuture(ScopeFilter.world());
-        }
-
-        if ("following".equalsIgnoreCase(scope) || "friends".equalsIgnoreCase(scope)) {
-            return queryGateway.query(new RelationQuery.GetFollowsQuery(requesterId, FollowDirection.FOLLOWING, 0,
-                            MAX_FOLLOWED), QueryResponseTypes.instanceOf(FollowPage.class))
+    public CompletableFuture<ScopeFilter> resolve(LeaderboardScope scope, String requesterId) {
+        return switch (scope) {
+            case WORLD -> CompletableFuture.completedFuture(ScopeFilter.world());
+            case FOLLOWING -> queryGateway.query(new RelationQuery.GetFollowsQuery(requesterId,
+                            FollowDirection.FOLLOWING, 0, MAX_FOLLOWED), QueryResponseTypes.instanceOf(FollowPage.class))
                     .thenApply(follows -> {
                         LinkedHashSet<String> memberIds = new LinkedHashSet<>(follows.userIds());
                         memberIds.add(requesterId);
                         return new ScopeFilter(new ArrayList<>(memberIds), null);
                     });
-        }
-
-        if ("country".equalsIgnoreCase(scope)) {
-            return queryGateway.query(new ProfileQuery.GetProfileQuery(requesterId),
+            case COUNTRY -> queryGateway.query(new ProfileQuery.GetProfileQuery(requesterId),
                             QueryResponseTypes.instanceOf(PlayerProfile.class))
                     .thenApply(profile -> profile == null || profile.country() == null
                             ? ScopeFilter.world()
                             : new ScopeFilter(null, profile.country()));
-        }
-
-        return CompletableFuture.completedFuture(ScopeFilter.world());
+        };
     }
 
     public record ScopeFilter(List<String> memberIds, String country) {

@@ -27,7 +27,7 @@ class LeaderboardScopeServiceTest {
 
     @Test
     void world_hasNoFilter() {
-        LeaderboardScopeService.ScopeFilter filter = service.resolve("WORLD", "me").join();
+        LeaderboardScopeService.ScopeFilter filter = service.resolve(LeaderboardScope.WORLD, "me").join();
 
         assertThat(filter.memberIds()).isNull();
         assertThat(filter.country()).isNull();
@@ -39,7 +39,7 @@ class LeaderboardScopeServiceTest {
                 LeaderboardScopeService.MAX_FOLLOWED)), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(new FollowPage(List.of("friend-1"), 0, 1, 1)));
 
-        LeaderboardScopeService.ScopeFilter filter = service.resolve("FOLLOWING", "me").join();
+        LeaderboardScopeService.ScopeFilter filter = service.resolve(LeaderboardScope.FOLLOWING, "me").join();
 
         assertThat(filter.memberIds()).containsExactly("friend-1", "me");
         assertThat(filter.country()).isNull();
@@ -50,7 +50,7 @@ class LeaderboardScopeServiceTest {
         when(queryGateway.query(eq(new ProfileQuery.GetProfileQuery("me")), any(ResponseType.class))).thenReturn(CompletableFuture.completedFuture(
                 new PlayerProfile("me", "Me", null, null, "DE", null, null, 1)));
 
-        LeaderboardScopeService.ScopeFilter filter = service.resolve("COUNTRY", "me").join();
+        LeaderboardScopeService.ScopeFilter filter = service.resolve(LeaderboardScope.COUNTRY, "me").join();
 
         assertThat(filter.memberIds()).isNull();
         assertThat(filter.country()).isEqualTo("DE");
@@ -61,7 +61,7 @@ class LeaderboardScopeServiceTest {
         when(queryGateway.query(eq(new ProfileQuery.GetProfileQuery("me")), any(ResponseType.class))).thenReturn(CompletableFuture.completedFuture(
                 new PlayerProfile("me", "Me", null, null, null, null, null, 1)));
 
-        LeaderboardScopeService.ScopeFilter filter = service.resolve("COUNTRY", "me").join();
+        LeaderboardScopeService.ScopeFilter filter = service.resolve(LeaderboardScope.COUNTRY, "me").join();
 
         assertThat(filter.memberIds()).isNull();
         assertThat(filter.country()).isNull();

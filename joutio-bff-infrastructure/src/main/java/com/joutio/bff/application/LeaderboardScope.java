@@ -1,4 +1,4 @@
-package com.joutio.bff.infrastructure.in.api.request;
+package com.joutio.bff.application;
 
 /**
  * Portée d'un classement.

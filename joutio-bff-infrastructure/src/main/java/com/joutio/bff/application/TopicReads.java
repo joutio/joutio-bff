@@ -1,7 +1,6 @@
 package com.joutio.bff.application;
 
 import com.joutio.bff.infrastructure.in.api.request.LeaderboardPeriod;
-import com.joutio.bff.infrastructure.in.api.request.LeaderboardScope;
 import com.joutio.game.domain.query.GameQuery;
 import com.joutio.leaderboard.domain.model.LeaderboardPage;
 import com.joutio.leaderboard.domain.model.LeaderboardRank;
@@ -81,7 +80,7 @@ public class TopicReads {
         boolean monthly = period == LeaderboardPeriod.MONTHLY;
         String resolvedMonth = monthly ? (month == null || month.isBlank() ? LeaderboardRules.currentMonth() : month)
                 : null;
-        return scopes.resolve(scope.name(), viewerId).thenCompose(filter -> {
+        return scopes.resolve(scope, viewerId).thenCompose(filter -> {
             CompletableFuture<LeaderboardPage> pageFuture = queryGateway.query(
                     new LeaderboardQuery.TopByTopicQuery(topicId, monthly, resolvedMonth, page, size,
                             filter.memberIds(), filter.country()),
