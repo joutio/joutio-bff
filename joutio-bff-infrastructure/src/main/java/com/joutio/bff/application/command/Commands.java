@@ -77,7 +77,7 @@ public class Commands {
                     }
                 })
                 .thenCompose(result -> command.after(caller)
-                        .thenApply(_ -> new CommandResult(result instanceof String id ? id : null, null)));
+                        .thenApply(_ -> new CommandResult(result instanceof String id ? id : null)));
     }
 
     /**

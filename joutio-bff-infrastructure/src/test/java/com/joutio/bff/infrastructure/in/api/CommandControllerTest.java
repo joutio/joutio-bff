@@ -46,7 +46,7 @@ class CommandControllerTest {
     void sends_the_body_for_the_current_player() throws Exception {
         when(commands.send(eq("join-room"), eq(Caller.player("user-1")), argThat((JsonNode body) ->
                 body != null && body.path("roomId").asText().equals("r1"))))
-                .thenReturn(CompletableFuture.completedFuture(new CommandResult(null, 4L)));
+                .thenReturn(CompletableFuture.completedFuture(new CommandResult("r1")));
 
         MvcResult result = mockMvc.perform(post("/api/commands/join-room")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -56,13 +56,13 @@ class CommandControllerTest {
 
         mockMvc.perform(asyncDispatch(result))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.version").value(4));
+                .andExpect(jsonPath("$.id").value("r1"));
     }
 
     @Test
     void sends_a_command_without_body() throws Exception {
         when(commands.send(eq("reset-score"), eq(Caller.player("user-1")), isNull()))
-                .thenReturn(CompletableFuture.completedFuture(new CommandResult(null, null)));
+                .thenReturn(CompletableFuture.completedFuture(new CommandResult(null)));
 
         MvcResult result = mockMvc.perform(post("/api/commands/reset-score"))
                 .andExpect(request().asyncStarted())

@@ -42,7 +42,7 @@ y est documentée dans le même commit.
   `Requester` de theme, une limite du plan) ; `Command.preparedFor(…)` reçoit le `Caller` (id et rôle `ADMIN` lu dans
   le jeton), `.admin()` réserve la commande aux administrateurs, `.then(…)` enchaîne une étape après l'envoi ;
   `Commands` lit et valide le corps, refuse une commande admin sans le rôle (`403`), prépare, envoie
-  (`POST /api/commands/<nom>`), renvoie `CommandResult { id, version }` et compte les refus des services
+  (`POST /api/commands/<nom>`), renvoie `CommandResult { id }` (l'agrégat créé, sinon `null` ; l'effet d'une commande se lit dans les événements des ressources qu'elle écrit) et compte les refus des services
   (`joutio.commands.refused{command,type}`). Toutes les écritures des joueurs et de la console y passent, sauf
   authentification, médias, push, télémétrie, contenus illicites et présence (STOMP).
 - `application/problem` : `BffError`, le catalogue des erreurs du BFF (type, catégorie, statut, titre, détail par

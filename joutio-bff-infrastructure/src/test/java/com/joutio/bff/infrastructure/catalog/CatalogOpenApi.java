@@ -139,7 +139,7 @@ final class CatalogOpenApi {
         Operation send = new Operation()
                 .operationId("command" + pascal(command.name()))
                 .responses(new ApiResponses()
-                        .addApiResponse("200", json("Version atteinte", "#/components/schemas/CommandResult"))
+                        .addApiResponse("200", json("Commande acceptée", "#/components/schemas/CommandResult"))
                         .addApiResponse("default", problem()));
         if (command.hasBody()) {
             send.requestBody(new RequestBody().required(true).content(new Content().addMediaType(JSON,

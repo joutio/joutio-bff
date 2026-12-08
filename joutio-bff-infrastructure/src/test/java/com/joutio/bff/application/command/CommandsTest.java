@@ -82,7 +82,7 @@ class CommandsTest {
         CommandResult result = commands.send("join-room", Caller.player("u1"), json.readTree("{\"roomId\":\"r1\"}")).get();
 
         verify(gateway).send(new JoinRoomCommand("r1", "u1"));
-        assertThat(result).isEqualTo(new CommandResult(null, null));
+        assertThat(result).isEqualTo(new CommandResult(null));
     }
 
     @Test
