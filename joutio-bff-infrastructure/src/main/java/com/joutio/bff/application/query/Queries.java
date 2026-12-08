@@ -70,11 +70,6 @@ public class Queries {
         return Optional.empty();
     }
 
-    /** Les ressources du catalogue (OpenAPI). */
-    public Collection<Query<?, ?>> resources() {
-        return resources.values();
-    }
-
     /** Valeur courante d'une ressource, lue chez le service propriétaire. */
     public CompletableFuture<QueryValue<?>> read(String name, String key, String userId) {
         Query<?, ?> query = resources.get(name);

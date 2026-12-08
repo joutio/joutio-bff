@@ -2,7 +2,7 @@ package com.joutio.bff.application;
 
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.PlayerStatusResponse;
+import com.joutio.identity.domain.model.User;
 import com.joutio.identity.domain.model.UserReportReason;
 import com.joutio.player.domain.query.ProfileQuery;
 import jakarta.validation.constraints.NotBlank;
@@ -20,7 +20,7 @@ import com.joutio.identity.domain.model.UserReportSnapshot;
 import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.player.domain.model.PlayerProfile;
 import org.axonframework.queryhandling.QueryGateway;
 import org.springframework.stereotype.Service;
 
@@ -62,36 +62,31 @@ public class UserReportService {
             throw BffError.PROTECTED_ACCOUNT.problem().with("userId", targetUserId);
         }
         Instant reportedAt = Instant.now();
-        CompletableFuture<Boolean> targetExistsFuture = queryGateway.query(
-                new UserQuery.UserExistsByIdQuery(targetUserId),
-                QueryResponseTypes.instanceOf(Boolean.class));
         CompletableFuture<Game> gameFuture = request.gameId() == null || request.gameId().isBlank()
                 ? CompletableFuture.completedFuture(null)
                 : queryGateway.query(new GameQuery.GetGameQuery(request.gameId()),
                                 QueryResponseTypes.instanceOf(Game.class))
                         .thenApply(game -> GameService.found(game, request.gameId()));
-        CompletableFuture<ProfileResponse> profileFuture = queryGateway.query(
-                        new ProfileQuery.GetProfileQuery(targetUserId), QueryResponseTypes.instanceOf(ProfileResponse.class))
+        CompletableFuture<PlayerProfile> profileFuture = queryGateway.query(
+                        new ProfileQuery.GetProfileQuery(targetUserId), QueryResponseTypes.instanceOf(PlayerProfile.class))
                 .exceptionally(_ -> null);
-        CompletableFuture<PlayerStatusResponse> targetStatusFuture = queryGateway.query(
-                        new UserQuery.GetPlayerStatusQuery(targetUserId),
-                        QueryResponseTypes.instanceOf(PlayerStatusResponse.class))
-                .exceptionally(_ -> null);
+        CompletableFuture<User> targetFuture = queryGateway.query(new UserQuery.GetUserQuery(targetUserId),
+                QueryResponseTypes.instanceOf(User.class));
 
         return CompletableFuture.allOf(
-                        targetExistsFuture, gameFuture, profileFuture, targetStatusFuture)
+                        targetFuture, gameFuture, profileFuture)
                 .thenApply(_ -> {
-            if (!Boolean.TRUE.equals(targetExistsFuture.join())) {
+            User target = targetFuture.join();
+            if (target == null) {
                 throw new UserProblems.UserNotFoundProblem(targetUserId);
             }
-            PlayerStatusResponse targetStatus = targetStatusFuture.join();
-            if (targetStatus != null && targetStatus.status() == AccountStatus.DELETED) {
+            if (target.status() == AccountStatus.DELETED) {
                 throw BffError.USER_REPORT_TARGET_DELETED.problem().with("targetUserId", targetUserId);
             }
             Game game = gameFuture.join();
             validateGame(game, targetUserId, reporterId);
 
-            ProfileResponse profile = profileFuture.join();
+            PlayerProfile profile = profileFuture.join();
             UserReportSnapshot snapshot = profile == null
                     ? null
                     : new UserReportSnapshot(profile.pseudonym(), profile.avatarOptions());

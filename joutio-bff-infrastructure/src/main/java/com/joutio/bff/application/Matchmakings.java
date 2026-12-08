@@ -7,7 +7,7 @@ import com.joutio.matchmaking.domain.model.TopicLanguageCoverage;
 import com.joutio.matchmaking.domain.query.MatchmakingQuery;
 import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.progression.domain.model.ProgressionResponse;
+import com.joutio.progression.domain.model.DuelProgress;
 import com.joutio.theme.domain.model.QuestionLanguageCoverage;
 import com.joutio.theme.domain.query.QuestionQuery;
 import org.axonframework.commandhandling.gateway.CommandGateway;
@@ -74,7 +74,7 @@ public class Matchmakings {
                 });
     }
 
-    private static int ratingOf(ProgressionResponse progress) {
+    private static int ratingOf(DuelProgress progress) {
         return progress == null ? DEFAULT_RATING : Math.max(0, progress.rating());
     }
 

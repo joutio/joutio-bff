@@ -53,7 +53,7 @@ class ExpoPushJdbcStoreTest {
         tx.executeWithoutResult(status -> store.register(user,installation,token,ExpoPushStore.Platform.ANDROID));
     }
     NotificationCreatedEvent event(String id,String gameId,Instant createdAt) {
-        return new NotificationCreatedEvent(id,"user",NotificationType.CHALLENGE_RECEIVED,"actor","Bob","source",null,gameId,Instant.now().plusSeconds(3600),createdAt);
+        return new NotificationCreatedEvent(id,"user",NotificationType.CHALLENGE_RECEIVED,"actor","Bob","source",null,gameId,Instant.now().plusSeconds(3600),createdAt,null);
     }
     @Test void replay_and_multiple_devices_create_one_delivery_per_device() {
         register("user","a","token-a"); register("user","b","token-b");

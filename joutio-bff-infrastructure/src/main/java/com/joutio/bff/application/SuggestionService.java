@@ -1,7 +1,7 @@
 package com.joutio.bff.application;
 
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.player.domain.model.PlayerProfile;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.theme.domain.model.TopicCardResponse;
 import com.joutio.theme.domain.model.TopicCardsPage;
@@ -42,8 +42,8 @@ public class SuggestionService {
                 .thenApply(page -> page.content().stream().map(TopicCardResponse::topicId).toList());
         CompletableFuture<List<String>> players = queryGateway.query(
                         new ProfileQuery.GetProfileSuggestionsQuery(query, limit),
-                        QueryResponseTypes.multipleInstancesOf(ProfileResponse.class))
-                .thenApply(profiles -> profiles.stream().map(ProfileResponse::userId).toList());
+                        QueryResponseTypes.multipleInstancesOf(PlayerProfile.class))
+                .thenApply(profiles -> profiles.stream().map(PlayerProfile::userId).toList());
         return topics.thenCombine(players, Suggestions::new);
     }
 }

@@ -2,7 +2,7 @@ package com.joutio.bff.application;
 
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.UserResponse;
+import com.joutio.identity.domain.model.User;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.player.domain.command.PlayerProfileCommand.EditPlayerProfileCommand;
 import com.joutio.player.domain.command.PlayerSettingsCommand.EditPlayerSettingsCommand;
@@ -39,7 +39,8 @@ import static org.mockito.Mockito.when;
 
 class ProfileEditsTest {
 
-    private static final UserResponse FREE = new UserResponse("u1", AccountStatus.ACTIVE, null, null, null, null, 1);
+    private static final User FREE = new User("u1", "u1@joutio.test", java.util.Set.of(),
+            java.time.Instant.parse("2026-01-01T00:00:00Z"), AccountStatus.ACTIVE, null, null, null, null, null, 1);
 
     private final QueryGateway queryGateway = mock(QueryGateway.class);
     private final Accounts accounts = mock(Accounts.class);
@@ -60,7 +61,7 @@ class ProfileEditsTest {
     void an_avatar_is_checked_against_the_account_premium_and_the_micah_reward() {
         when(accounts.current("u1")).thenReturn(CompletableFuture.completedFuture(FREE));
         rewards(new PlayerRewards("u1", List.of(new RewardGrant(RewardCode.MICAH_AVATAR, RewardSource.BADGE,
-                Instant.now()))));
+                Instant.now())), 1));
 
         edits.profile("u1", PlayerProfilePatch.avatarOptions("{\"style\":\"micah\"}")).join();
 
@@ -116,7 +117,7 @@ class ProfileEditsTest {
     }
 
     private void rewards(PlayerRewards rewards) {
-        when(queryGateway.query(isA(RewardQuery.GetPlayerRewardsQuery.class), any(ResponseType.class)))
+        when(queryGateway.query(isA(RewardQuery.GetRewardsQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(rewards));
     }
 

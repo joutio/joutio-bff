@@ -24,9 +24,9 @@ import org.axonframework.queryhandling.QueryGateway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.PlayerStatusResponse;
+import com.joutio.identity.domain.model.User;
 import com.joutio.identity.domain.query.UserQuery;
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.player.domain.model.PlayerProfile;
 import com.joutio.player.domain.query.ProfileQuery;
 import org.mockito.ArgumentMatchers;
 
@@ -52,16 +52,17 @@ class RoomChallengeCreationTest {
     void setUp() {
         when(queryGateway.query(any(ProfileQuery.GetProfileQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(
-                        new ProfileResponse(OPPONENT, "Opponent", null, null, null, null, null, 1)));
+                        new PlayerProfile(OPPONENT, "Opponent", null, null, null, null, null, 1)));
         opponent(AccountStatus.ACTIVE);
         when(duelCreationGuard.ensureChallengeAllowed(any(), any(), any()))
                 .thenReturn(CompletableFuture.completedFuture(null));
     }
 
     private void opponent(AccountStatus status) {
-        when(queryGateway.query(any(UserQuery.GetPlayerStatusQuery.class), any(ResponseType.class)))
+        when(queryGateway.query(any(UserQuery.GetUserQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(
-                        new PlayerStatusResponse(OPPONENT, status, null, false, null, 1)));
+                        new User(OPPONENT, "opponent@joutio.test", java.util.Set.of(), java.time.Instant.EPOCH, status,
+                                null, null, null, null, null, 1)));
     }
 
     @Test

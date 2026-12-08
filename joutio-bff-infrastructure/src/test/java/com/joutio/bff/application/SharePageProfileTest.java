@@ -1,9 +1,11 @@
 package com.joutio.bff.application;
 
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.PlayerStatusResponse;
+import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.model.UserSuspension;
+import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.identity.domain.query.UserQuery;
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.player.domain.model.PlayerProfile;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.theme.domain.model.TopicCategory;
 import com.joutio.theme.domain.model.Topic;
@@ -34,7 +36,7 @@ class SharePageProfileTest {
 
     @Test
     void activePlayer_isShownWithPseudonymAndBio() {
-        stub(new PlayerStatusResponse("u1", AccountStatus.ACTIVE, null, false, null, 1),
+        stub(account(AccountStatus.ACTIVE, null),
                 profile("Nadia", "Quiz addict"));
 
         SharePageService.SharePage page = pages.profile("u1").join();
@@ -46,7 +48,7 @@ class SharePageProfileTest {
 
     @Test
     void suspendedPlayer_givesTheGenericPage() {
-        stub(new PlayerStatusResponse("u1", AccountStatus.SUSPENDED, Instant.now().plusSeconds(3600), false, null, 1),
+        stub(account(AccountStatus.SUSPENDED, Instant.now().plusSeconds(3600)),
                 profile("Nadia", null));
 
         assertThat(pages.profile("u1").join().title()).isEqualTo("Joutio");
@@ -54,7 +56,7 @@ class SharePageProfileTest {
 
     @Test
     void unknownPlayer_givesTheGenericPage() {
-        stub(new PlayerStatusResponse("u1", AccountStatus.ACTIVE, null, false, null, 1), null);
+        stub(account(AccountStatus.ACTIVE, null), null);
 
         assertThat(pages.profile("u1").join().title()).isEqualTo("Joutio");
     }
@@ -70,15 +72,21 @@ class SharePageProfileTest {
         assertThat(pages.topic("t1").join().title()).isEqualTo("Histoire sur Joutio : viens me défier !");
     }
 
-    private void stub(PlayerStatusResponse status, ProfileResponse profile) {
-        when(queryGateway.query(any(UserQuery.GetPlayerStatusQuery.class), any(ResponseType.class)))
+    private static User account(AccountStatus status, Instant until) {
+        UserSuspension suspension = status == AccountStatus.SUSPENDED ? new UserSuspension("s1", UserSuspensionReason.SPAM, null, "admin", Instant.parse("2026-01-01T00:00:00Z"), until, null, null, null, null) : null;
+        return new User("u1", "u1@joutio.test", java.util.Set.of(), Instant.parse("2026-01-01T00:00:00Z"), status,
+                suspension, null, null, null, null, 1);
+    }
+
+    private void stub(User status, PlayerProfile profile) {
+        when(queryGateway.query(any(UserQuery.GetUserQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(status));
         when(queryGateway.query(any(ProfileQuery.GetProfileQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(profile));
     }
 
-    private static ProfileResponse profile(String pseudonym, String bio) {
-        return new ProfileResponse("u1", pseudonym, null, null, bio, null, null, 3);
+    private static PlayerProfile profile(String pseudonym, String bio) {
+        return new PlayerProfile("u1", pseudonym, null, bio, null, null, null, 3);
     }
 
     private static Topic topic(TopicStatus status) {

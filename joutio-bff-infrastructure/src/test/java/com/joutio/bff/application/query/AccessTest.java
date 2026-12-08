@@ -14,4 +14,14 @@ class AccessTest {
         assertThat(Access.VIEWER.allows("a", "a:")).isFalse();
         assertThat(Access.VIEWER.allows(null, "a:b")).isFalse();
     }
+
+    @Test
+    void party_is_either_side_of_the_pair() {
+        assertThat(Access.PARTY.allows("a", "a:b")).isTrue();
+        assertThat(Access.PARTY.allows("b", "a:b")).isTrue();
+        assertThat(Access.PARTY.allows("c", "a:b")).isFalse();
+        assertThat(Access.PARTY.allows("b", "a:ab")).isFalse();
+        assertThat(Access.PARTY.allows("b", ":b")).isFalse();
+        assertThat(Access.PARTY.allows(null, "a:b")).isFalse();
+    }
 }

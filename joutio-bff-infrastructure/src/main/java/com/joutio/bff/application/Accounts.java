@@ -1,7 +1,9 @@
 package com.joutio.bff.application;
 
-import com.joutio.identity.domain.model.UserResponse;
+import com.joutio.identity.domain.event.UserEvent;
+import com.joutio.identity.domain.model.User;
 import com.joutio.identity.domain.query.UserQuery;
+import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import jakarta.annotation.PreDestroy;
 import org.axonframework.queryhandling.QueryGateway;
@@ -22,8 +24,9 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Comptes des joueurs actifs sur ce pod, tels qu'identity les sert ({@link UserQuery.GetUserQuery}) : un abonnement
- * par joueur, ouvert à sa première requête, tenu à jour par la valeur entière du compte, émise par identity à chaque
- * écriture (suspension, réintégration, suppression, Premium), et fermé après {@value #IDLE_MINUTES} min sans requête.
+ * par joueur, ouvert à sa première requête, tenu à jour par les {@link UserEvent} d'identity, qui portent chacun le
+ * compte entier (suspension, réintégration, suppression, Premium), et fermé après {@value #IDLE_MINUTES} min sans
+ * requête.
  *
  * <p>Une fois la valeur initiale reçue, {@link #current(String)} répond sans aucun appel. Un abonnement perdu ou en
  * échec est retiré : la requête suivante le rouvre.</p>
@@ -58,10 +61,10 @@ public class Accounts {
     }
 
     /**
-     * Le compte du joueur : immédiat s'il est déjà suivi, sinon dès la valeur initiale. Échoue avec
-     * {@code UserNotFoundProblem} si identity ne le connaît pas.
+     * Le compte du joueur : immédiat s'il est déjà suivi, sinon dès la valeur initiale ; {@code null} si identity ne
+     * le connaît pas.
      */
-    public CompletableFuture<UserResponse> current(String userId) {
+    public CompletableFuture<User> current(String userId) {
         boolean[] created = {false};
         Entry entry = entries.computeIfAbsent(userId, id -> {
             created[0] = true;
@@ -99,18 +102,19 @@ public class Accounts {
 
     /** Ouvre l'abonnement hors de la map : un échec immédiat retire l'entrée sans la modifier en cours de calcul. */
     private void open(Entry entry) {
-        SubscriptionQueryResult<UserResponse, UserResponse> result;
+        SubscriptionQueryResult<User, EventEnvelope> result;
         try {
             result = queryGateway.subscriptionQuery(
                     new UserQuery.GetUserQuery(entry.userId),
-                    QueryResponseTypes.instanceOf(UserResponse.class),
-                    QueryResponseTypes.instanceOf(UserResponse.class));
+                    QueryResponseTypes.instanceOf(User.class),
+                    QueryResponseTypes.instanceOf(EventEnvelope.class));
         } catch (RuntimeException failure) {
             entry.failed(failure);
             return;
         }
         entry.result = result;
-        result.initialResult().subscribe(entry::initial, entry::failed);
+        // Un compte inconnu n'a pas de valeur initiale : l'abonnement se termine sans elle.
+        result.initialResult().subscribe(entry::initial, entry::failed, entry::opened);
         result.updates().subscribe(entry::update, entry::failed, entry::lost);
     }
 
@@ -118,35 +122,46 @@ public class Accounts {
     private final class Entry {
 
         private final String userId;
-        private final CompletableFuture<UserResponse> initial = new CompletableFuture<>();
-        private volatile CompletableFuture<UserResponse> ready = initial;
+        private final CompletableFuture<User> initial = new CompletableFuture<>();
+        private volatile CompletableFuture<User> ready = initial;
         private volatile long lastUse;
-        private SubscriptionQueryResult<UserResponse, UserResponse> result;
-        private UserResponse value;
-        /** Dernière valeur reçue avant la valeur initiale. */
-        private UserResponse pending;
+        private SubscriptionQueryResult<User, EventEnvelope> result;
+        private User value;
+        /** Dernier compte reçu avant la valeur initiale. */
+        private User pending;
+        private boolean loaded;
 
         Entry(String userId) {
             this.userId = userId;
         }
 
-        synchronized void initial(UserResponse response) {
-            value = newest(response, pending);
+        synchronized void initial(User user) {
+            value = newest(user, pending);
             pending = null;
+            loaded = true;
             publish();
         }
 
-        /** Valeur entière émise par identity à chaque écriture du compte : seule une version supérieure la remplace. */
-        synchronized void update(UserResponse response) {
-            if (value == null) {
-                pending = newest(pending, response);
+        synchronized void opened() {
+            if (!loaded) {
+                initial(null);
+            }
+        }
+
+        /** Chaque événement porte le compte entier : seule une version supérieure remplace la valeur. */
+        synchronized void update(EventEnvelope envelope) {
+            if (!(envelope.payload() instanceof UserEvent event)) {
                 return;
             }
-            value = newest(value, response);
+            if (!loaded) {
+                pending = newest(pending, event.user());
+                return;
+            }
+            value = newest(value, event.user());
             publish();
         }
 
-        private static UserResponse newest(UserResponse current, UserResponse candidate) {
+        private static User newest(User current, User candidate) {
             if (current == null) {
                 return candidate;
             }

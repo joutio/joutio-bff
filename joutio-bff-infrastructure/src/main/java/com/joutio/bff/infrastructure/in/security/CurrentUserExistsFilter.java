@@ -2,8 +2,9 @@ package com.joutio.bff.infrastructure.in.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.bff.application.Accounts;
-import com.joutio.identity.domain.exception.UserProblems;
-import com.joutio.identity.domain.model.UserResponse;
+import com.joutio.identity.domain.model.AccountStatus;
+import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.model.UserSuspension;
 import com.joutio.microservice.MicroserviceProperties;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.AsyncEvent;
@@ -111,7 +112,7 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
             return;
         }
 
-        CompletableFuture<UserResponse> account = accounts.current(userId);
+        CompletableFuture<User> account = accounts.current(userId);
         if (account.isDone()) {
             Verdict verdict = verdict(userId, account);
             if (verdict == Verdict.PASS) {
@@ -126,7 +127,7 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
     }
 
     /** Suspend la requête jusqu'à la valeur initiale du compte, puis la relance ou la refuse. */
-    private void awaitThenDispatch(String userId, CompletableFuture<UserResponse> account,
+    private void awaitThenDispatch(String userId, CompletableFuture<User> account,
                                    HttpServletRequest request, HttpServletResponse response) {
         AsyncContext async = request.startAsync(request, response);
         async.setTimeout(LOOKUP_TIMEOUT_MS);
@@ -173,19 +174,19 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
 
     private enum Verdict { PASS, UNKNOWN, SUSPENDED }
 
-    private Verdict verdict(String userId, CompletableFuture<UserResponse> account) {
-        UserResponse value;
+    private Verdict verdict(String userId, CompletableFuture<User> account) {
+        User value;
         try {
             value = account.getNow(null);
         } catch (CompletionException | CancellationException failure) {
-            if (hasCause(failure, UserProblems.UserNotFoundProblem.class)) {
-                logger.warn("Stale session rejected: user {} no longer exists in identity", userId);
-                return Verdict.UNKNOWN;
-            }
             logger.warn("Account lookup failed for {} (fail-open): {}", userId, failure.toString());
             return Verdict.PASS;
         }
-        if (value.deleted()) {
+        if (value == null) {
+            logger.warn("Stale session rejected: user {} no longer exists in identity", userId);
+            return Verdict.UNKNOWN;
+        }
+        if (value.status() == AccountStatus.DELETED) {
             logger.warn("Deleted session rejected: user {}", userId);
             return Verdict.UNKNOWN;
         }
@@ -196,7 +197,7 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
         return Verdict.PASS;
     }
 
-    private void reject(Verdict verdict, UserResponse account, HttpServletRequest request,
+    private void reject(Verdict verdict, User account, HttpServletRequest request,
                         HttpServletResponse response) throws IOException {
         if (verdict == Verdict.SUSPENDED) {
             writeForbidden(request, response, account);
@@ -205,14 +206,6 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
         }
     }
 
-    private static boolean hasCause(Throwable error, Class<? extends Throwable> type) {
-        for (Throwable current = error; current != null; current = current.getCause()) {
-            if (type.isInstance(current)) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     private void writeUnauthorized(HttpServletRequest request, HttpServletResponse response) throws IOException {
         applyCorsHeaders(request, response);
@@ -229,7 +222,7 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
         objectMapper.writeValue(response.getWriter(), body);
     }
 
-    private void writeForbidden(HttpServletRequest request, HttpServletResponse response, UserResponse account)
+    private void writeForbidden(HttpServletRequest request, HttpServletResponse response, User account)
             throws IOException {
         applyCorsHeaders(request, response);
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -241,11 +234,12 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
         body.put("status", HttpServletResponse.SC_FORBIDDEN);
         body.put("detail", "Ce compte est suspendu. Consulte l'email reçu pour connaître le motif et l'échéance.");
         body.put("instance", request.getRequestURI());
-        if (account.suspendedUntil() != null) {
-            body.put("suspendedUntil", account.suspendedUntil().toString());
+        UserSuspension suspension = account.suspension();
+        if (suspension != null && suspension.suspendedUntil() != null) {
+            body.put("suspendedUntil", suspension.suspendedUntil().toString());
         }
-        if (account.suspensionReason() != null) {
-            body.put("suspensionReason", account.suspensionReason().name());
+        if (suspension != null) {
+            body.put("suspensionReason", suspension.reason().name());
         }
         objectMapper.writeValue(response.getWriter(), body);
     }

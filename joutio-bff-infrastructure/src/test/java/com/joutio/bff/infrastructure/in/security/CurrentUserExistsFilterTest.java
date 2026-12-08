@@ -2,9 +2,9 @@ package com.joutio.bff.infrastructure.in.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.bff.application.Accounts;
-import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.UserResponse;
+import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.model.UserSuspension;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.microservice.MicroserviceProperties;
 import org.junit.jupiter.api.AfterEach;
@@ -87,7 +87,7 @@ class CurrentUserExistsFilterTest {
     void rejectsWith401WhenUserNoLongerExists() throws Exception {
         authenticate("ghost");
         when(accounts.current("ghost")).thenReturn(
-                CompletableFuture.failedFuture(new UserProblems.UserNotFoundProblem("ghost")));
+                CompletableFuture.completedFuture(null));
         MockHttpServletRequest request = request("/api/matchmaking/tickets");
         request.addHeader(HttpHeaders.ORIGIN, "https://app.joutio.com");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -162,7 +162,7 @@ class CurrentUserExistsFilterTest {
     void rejectsWithoutCorsHeadersWhenNotACorsRequest() throws Exception {
         authenticate("ghost");
         when(accounts.current("ghost")).thenReturn(
-                CompletableFuture.failedFuture(new UserProblems.UserNotFoundProblem("ghost")));
+                CompletableFuture.completedFuture(null));
         MockHttpServletRequest request = request("/api/me");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -203,7 +203,7 @@ class CurrentUserExistsFilterTest {
     @Test
     void firstRequestWaitsForTheAccountWithoutBlockingThenGoesOn() throws Exception {
         authenticate("user-1");
-        CompletableFuture<UserResponse> account = new CompletableFuture<>();
+        CompletableFuture<User> account = new CompletableFuture<>();
         when(accounts.current("user-1")).thenReturn(account);
         MockHttpServletRequest request = request("/api/me");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -220,7 +220,7 @@ class CurrentUserExistsFilterTest {
     @Test
     void firstRequestOfASuspendedAccountIsRejectedOnceTheAccountArrives() throws Exception {
         authenticate("suspended");
-        CompletableFuture<UserResponse> account = new CompletableFuture<>();
+        CompletableFuture<User> account = new CompletableFuture<>();
         when(accounts.current("suspended")).thenReturn(account);
         MockHttpServletRequest request = request("/api/me");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -233,13 +233,14 @@ class CurrentUserExistsFilterTest {
         assertNull(((MockAsyncContext) request.getAsyncContext()).getDispatchedPath());
     }
 
-    private static UserResponse active(String userId) {
+    private static User active(String userId) {
         return account(userId, AccountStatus.ACTIVE, null);
     }
 
-    private static UserResponse account(String userId, AccountStatus status, Instant suspendedUntil) {
-        return new UserResponse(userId, status, suspendedUntil,
-                status == AccountStatus.SUSPENDED ? UserSuspensionReason.SPAM : null, null, null, 1);
+    private static User account(String userId, AccountStatus status, Instant until) {
+        UserSuspension suspension = status == AccountStatus.SUSPENDED ? new UserSuspension("s1", UserSuspensionReason.SPAM, null, "admin", Instant.parse("2026-01-01T00:00:00Z"), until, null, null, null, null) : null;
+        return new User(userId, userId + "@joutio.test", java.util.Set.of(), Instant.parse("2026-01-01T00:00:00Z"),
+                status, suspension, null, null, null, null, 1);
     }
 
     private static MockHttpServletRequest request(String uri) {

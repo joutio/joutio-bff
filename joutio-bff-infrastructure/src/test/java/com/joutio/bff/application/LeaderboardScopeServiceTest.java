@@ -1,6 +1,6 @@
 package com.joutio.bff.application;
 
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.player.domain.model.PlayerProfile;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -48,7 +48,7 @@ class LeaderboardScopeServiceTest {
     @Test
     void country_filtersOnRequesterCountry() {
         when(queryGateway.query(eq(new ProfileQuery.GetProfileQuery("me")), any(ResponseType.class))).thenReturn(CompletableFuture.completedFuture(
-                new ProfileResponse("me", "Me", null, "DE", null, null, null, 1)));
+                new PlayerProfile("me", "Me", null, null, "DE", null, null, 1)));
 
         LeaderboardScopeService.ScopeFilter filter = service.resolve("COUNTRY", "me").join();
 
@@ -59,7 +59,7 @@ class LeaderboardScopeServiceTest {
     @Test
     void country_withoutCountry_fallsBackToWorld() {
         when(queryGateway.query(eq(new ProfileQuery.GetProfileQuery("me")), any(ResponseType.class))).thenReturn(CompletableFuture.completedFuture(
-                new ProfileResponse("me", "Me", null, null, null, null, null, 1)));
+                new PlayerProfile("me", "Me", null, null, null, null, null, 1)));
 
         LeaderboardScopeService.ScopeFilter filter = service.resolve("COUNTRY", "me").join();
 

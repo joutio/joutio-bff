@@ -74,11 +74,10 @@ public class ProfileEdits {
         if (avatarOptions == null || avatarOptions.isBlank()) {
             return CompletableFuture.completedFuture(null);
         }
-        CompletableFuture<PlayerRewards> rewards = queryGateway.query(new RewardQuery.GetPlayerRewardsQuery(userId),
-                        QueryResponseTypes.instanceOf(PlayerRewards.class))
-                .thenApply(found -> found == null ? PlayerRewards.empty(userId) : found);
+        CompletableFuture<PlayerRewards> rewards = queryGateway.query(new RewardQuery.GetRewardsQuery(userId),
+                QueryResponseTypes.instanceOf(PlayerRewards.class));
         return accounts.current(userId).thenCombine(rewards, (account, granted) -> {
-            avatars.assertCanSave(avatarOptions, account.premium(clock.instant()), granted.has(RewardCode.MICAH_AVATAR));
+            avatars.assertCanSave(avatarOptions, account.premiumActive(clock.instant()), granted.has(RewardCode.MICAH_AVATAR));
             return null;
         });
     }

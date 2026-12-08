@@ -14,18 +14,30 @@ import com.joutio.theme.domain.model.TopicCategory;
 import jakarta.validation.constraints.NotBlank;
 import org.jspecify.annotations.Nullable;
 import com.joutio.bff.application.query.Query;
-import com.joutio.progression.domain.model.GameRewardResponse;
-import com.joutio.player.domain.model.ProfileResponse;
-import com.joutio.player.domain.model.ProfileSettingsResponse;
-import com.joutio.progression.domain.model.ProgressionResponse;
-import com.joutio.progression.domain.model.RewardsResponse;
-import com.joutio.player.domain.model.PresenceResponse;
-import com.joutio.progression.domain.model.TopicProgressResponse;
+import com.joutio.progression.domain.event.BadgeProgressEvent;
+import com.joutio.progression.domain.event.DuelProgressEvent;
+import com.joutio.progression.domain.event.GameRewardEvent;
+import com.joutio.progression.domain.event.RewardProgressEvent;
+import com.joutio.progression.domain.event.TopicProgressEvent;
+import com.joutio.progression.domain.model.BadgeProgress;
+import com.joutio.progression.domain.model.DuelProgress;
+import com.joutio.progression.domain.model.GameReward;
+import com.joutio.progression.domain.model.PlayerRewards;
+import com.joutio.progression.domain.model.TopicProgress;
+import com.joutio.player.domain.event.PlayerBlockEvent;
+import com.joutio.player.domain.event.PlayerFollowEvent;
+import com.joutio.player.domain.event.PlayerPopularityEvent;
+import com.joutio.player.domain.event.PlayerProfileEvent;
+import com.joutio.player.domain.event.PlayerSettingsEvent;
+import com.joutio.player.domain.model.PlayerBlock;
+import com.joutio.player.domain.model.PlayerFollow;
+import com.joutio.player.domain.model.PlayerPopularity;
+import com.joutio.player.domain.model.PlayerPresence;
+import com.joutio.player.domain.model.PlayerProfile;
+import com.joutio.player.domain.model.PlayerSettings;
 import com.joutio.player.domain.query.PresenceQuery;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.player.domain.query.RelationQuery;
-import com.joutio.player.domain.model.FollowCountsResponse;
-import com.joutio.player.domain.model.RelationResponse;
 import com.joutio.progression.domain.query.ProgressionQuery;
 import com.joutio.progression.domain.query.RewardQuery;
 import org.springframework.context.annotation.Bean;
@@ -35,8 +47,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Joueur (player : profil public, réglages privés, présence, relations) et progression (progression, récompenses,
- * récompense d'un duel) ; les commandes du joueur connecté sur son profil, ses réglages et ses relations.
+ * Joueur (player : profil public, réglages privés, présence, relations) et progression (duels, badges, sujets,
+ * récompenses, récompense d'une partie) ; les commandes du joueur connecté sur son profil, ses réglages et ses relations.
  */
 @Configuration(proxyBeanMethods = false)
 public class ProfileCatalog {
@@ -52,67 +64,95 @@ public class ProfileCatalog {
     }
 
     @Bean
-    Query<ProfileResponse, ProfileResponse> profile() {
-        return Query.of("profile", ProfileQuery.GetProfileQuery::new, ProfileResponse.class, ProfileResponse::version)
+    Query<PlayerProfile, PlayerProfileEvent> profile() {
+        return Query.events("profile", ProfileQuery.GetProfileQuery::new, PlayerProfile.class, PlayerProfile::version,
+                        PlayerProfileEvent.class)
                 .access(Access.AUTHENTICATED);
     }
 
+    /** Réglages du joueur ; avant tout réglage, les valeurs par défaut à la version -1. */
     @Bean
-    Query<ProfileSettingsResponse, ProfileSettingsResponse> profileSettings() {
-        return Query.of("profile-settings", ProfileQuery.GetProfileSettingsQuery::new, ProfileSettingsResponse.class,
-                        ProfileSettingsResponse::version)
+    Query<PlayerSettings, PlayerSettingsEvent> profileSettings() {
+        return Query.events("profile-settings", ProfileQuery.GetProfileSettingsQuery::new, PlayerSettings.class,
+                        PlayerSettings::version, PlayerSettingsEvent.class)
                 .access(Access.SELF);
     }
 
+    /** Elo et bilan des duels humains ; Elo de départ à la version -1 avant tout duel. */
     @Bean
-    Query<ProgressionResponse, ProgressionResponse> progression() {
-        return Query.of("progression", ProgressionQuery.GetPlayerProgressionQuery::new, ProgressionResponse.class,
-                        ProgressionResponse::version)
+    Query<DuelProgress, DuelProgressEvent> duelProgress() {
+        return Query.events("duel-progress", ProgressionQuery.GetDuelProgressQuery::new, DuelProgress.class,
+                        DuelProgress::version, DuelProgressEvent.class)
                 .access(Access.AUTHENTICATED);
     }
 
+    /** Compteurs des badges et badges acquis ; vides à la version -1. */
     @Bean
-    Query<RewardsResponse, RewardsResponse> rewards() {
-        return Query.of("rewards", RewardQuery.GetRewardsQuery::new, RewardsResponse.class, RewardsResponse::version)
+    Query<BadgeProgress, BadgeProgressEvent> badgeProgress() {
+        return Query.events("badge-progress", ProgressionQuery.GetBadgeProgressQuery::new, BadgeProgress.class,
+                        BadgeProgress::version, BadgeProgressEvent.class)
+                .access(Access.AUTHENTICATED);
+    }
+
+    /** Récompenses débloquées ; le catalogue est dans le client. */
+    @Bean
+    Query<PlayerRewards, RewardProgressEvent> rewards() {
+        return Query.events("rewards", RewardQuery.GetRewardsQuery::new, PlayerRewards.class, PlayerRewards::version,
+                        RewardProgressEvent.class)
                 .access(Access.SELF);
     }
 
-    /** Progression d'un joueur dans un sujet, clé {@code joueur:sujet}. */
+    /** Progression d'un joueur dans un sujet, clé {@code joueur:sujet} ; 0 XP à la version -1. */
     @Bean
-    Query<TopicProgressResponse, TopicProgressResponse> topicProgress() {
-        return Query.of("topic-progress", ProgressionQuery.GetTopicProgressQuery::new, TopicProgressResponse.class,
-                        TopicProgressResponse::version)
+    Query<TopicProgress, TopicProgressEvent> topicProgress() {
+        return Query.events("topic-progress", ProgressionQuery.GetTopicProgressQuery::new, TopicProgress.class,
+                        TopicProgress::version, TopicProgressEvent.class)
                 .access(Access.AUTHENTICATED);
     }
 
-    /** Récompense d'un duel, clé {@code lecteur:partie} : profile ne la sert qu'à un joueur récompensé. */
+    /**
+     * Ce qu'une partie a rapporté à un joueur, clé {@code joueur:partie}, {@code null} tant que rien n'est compté ;
+     * lue aussi pour l'adversaire.
+     */
     @Bean
-    Query<GameRewardResponse, GameRewardResponse> gameReward() {
-        return Query.of("game-reward", ProgressionQuery.GetGameRewardQuery::new, GameRewardResponse.class,
-                        GameRewardResponse::version)
+    Query<GameReward, GameRewardEvent> gameReward() {
+        return Query.events("game-reward", ProgressionQuery.GetGameRewardQuery::new, GameReward.class,
+                        GameReward::version, GameRewardEvent.class)
+                .access(Access.AUTHENTICATED);
+    }
+
+    /** Présence, hors event store : servie entière à chaque changement de statut. */
+    @Bean
+    Query<PlayerPresence, PlayerPresence> presence() {
+        return Query.of("presence", PresenceQuery.GetPresenceQuery::new, PlayerPresence.class, PlayerPresence::version)
+                .access(Access.AUTHENTICATED);
+    }
+
+    /** Abonnés et abonnements d'un joueur. */
+    @Bean
+    Query<PlayerPopularity, PlayerPopularityEvent> playerPopularity() {
+        return Query.events("player-popularity", RelationQuery.GetPlayerPopularityQuery::new, PlayerPopularity.class,
+                        PlayerPopularity::version, PlayerPopularityEvent.class)
+                .access(Access.AUTHENTICATED);
+    }
+
+    /** Le suivi d'un joueur par le lecteur, clé {@code lecteur:suivi}. */
+    @Bean
+    Query<PlayerFollow, PlayerFollowEvent> playerFollow() {
+        return Query.events("player-follow", RelationQuery.GetPlayerFollowQuery::new, PlayerFollow.class,
+                        PlayerFollow::version, PlayerFollowEvent.class)
                 .access(Access.VIEWER);
     }
 
+    /**
+     * Un blocage, clé {@code bloqueur:bloqué}, lu par l'une et l'autre partie : le blocage est symétrique (défis,
+     * abonnements, appariement).
+     */
     @Bean
-    Query<PresenceResponse, PresenceResponse> presence() {
-        return Query.of("presence", PresenceQuery.GetPresenceQuery::new, PresenceResponse.class,
-                        PresenceResponse::version)
-                .access(Access.AUTHENTICATED);
-    }
-
-    @Bean
-    Query<FollowCountsResponse, FollowCountsResponse> followCounts() {
-        return Query.of("follow-counts", RelationQuery.GetFollowCountsQuery::new, FollowCountsResponse.class,
-                        FollowCountsResponse::version)
-                .access(Access.AUTHENTICATED);
-    }
-
-    /** La relation du lecteur vers un joueur (clé {@code lecteur:cible}) : abonnement, blocages. */
-    @Bean
-    Query<RelationResponse, RelationResponse> relation() {
-        return Query.of("relation", RelationQuery.GetRelationQuery::new, RelationResponse.class,
-                        RelationResponse::version)
-                .access(Access.VIEWER);
+    Query<PlayerBlock, PlayerBlockEvent> playerBlock() {
+        return Query.events("player-block", RelationQuery.GetPlayerBlockQuery::new, PlayerBlock.class,
+                        PlayerBlock::version, PlayerBlockEvent.class)
+                .access(Access.PARTY);
     }
 
     /**

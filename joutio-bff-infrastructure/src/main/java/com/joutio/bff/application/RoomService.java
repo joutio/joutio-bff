@@ -2,10 +2,9 @@ package com.joutio.bff.application;
 
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.AccountStatusRules;
-import com.joutio.identity.domain.model.PlayerStatusResponse;
+import com.joutio.identity.domain.model.User;
 import com.joutio.identity.domain.query.UserQuery;
-import com.joutio.player.domain.model.ProfileSettingsResponse;
+import com.joutio.player.domain.model.PlayerSettings;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.player.domain.exception.ProfileProblems;
 import com.joutio.progression.domain.query.ProgressionQuery;
@@ -26,10 +25,10 @@ import com.joutio.matchmaking.domain.query.RoomQuery;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.progression.domain.model.ProgressionResponse;
+import com.joutio.progression.domain.model.DuelProgress;
 import com.joutio.microservice.core.domain.model.i18n.Language;
-import com.joutio.player.domain.model.ProfileResponse;
-import com.joutio.progression.domain.model.TopicProgressResponse;
+import com.joutio.player.domain.model.PlayerProfile;
+import com.joutio.progression.domain.model.TopicProgress;
 
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.queryhandling.QueryGateway;
@@ -85,15 +84,14 @@ public class RoomService {
      */
     public CompletableFuture<RoomCommand.CreateRoomCommand> challenge(String challengerId, ChallengeRequest request) {
         boolean rematch = request.gameId() != null && !request.gameId().isBlank();
-        return queryGateway.query(new UserQuery.GetPlayerStatusQuery(request.opponentId()),
-                        QueryResponseTypes.instanceOf(PlayerStatusResponse.class))
+        return queryGateway.query(new UserQuery.GetUserQuery(request.opponentId()),
+                        QueryResponseTypes.instanceOf(User.class))
                 .exceptionally(_ -> null)
                 .thenCompose(status -> {
                     if (status != null && status.status() == AccountStatus.DELETED) {
                         throw BffError.CHALLENGE_OPPONENT_DELETED.problem().with("opponentId", request.opponentId());
                     }
-                    if (status != null && AccountStatusRules.isSuspended(status.status(), status.suspendedUntil(),
-                            Instant.now())) {
+                    if (status != null && status.suspended(Instant.now())) {
                         throw BffError.CHALLENGE_OPPONENT_SUSPENDED.problem().with("opponentId", request.opponentId());
                     }
                     return profile(request.opponentId());
@@ -181,25 +179,25 @@ public class RoomService {
      * l'entrée (repli Elo nul et XP de sujet 0), un profil introuvable, si.
      */
     CompletableFuture<RoomPlayer> roomPlayer(String playerId, String topicId) {
-        CompletableFuture<ProfileResponse> profile = profile(playerId);
+        CompletableFuture<PlayerProfile> profile = profile(playerId);
         CompletableFuture<Language> language = language(playerId);
-        CompletableFuture<ProgressionResponse> progression = progression(playerId).exceptionally(_ -> null);
-        CompletableFuture<TopicProgressResponse> topicProgress = queryGateway.query(
+        CompletableFuture<DuelProgress> progression = progression(playerId).exceptionally(_ -> null);
+        CompletableFuture<TopicProgress> topicProgress = queryGateway.query(
                         new ProgressionQuery.GetTopicProgressQuery(
                                 ProgressionQuery.GetTopicProgressQuery.key(playerId, topicId)),
-                        QueryResponseTypes.instanceOf(TopicProgressResponse.class))
+                        QueryResponseTypes.instanceOf(TopicProgress.class))
                 .exceptionally(_ -> null);
         return CompletableFuture.allOf(profile, language, progression, topicProgress).thenApply(_ -> {
-            ProgressionResponse progress = progression.join();
-            TopicProgressResponse topic = topicProgress.join();
+            DuelProgress progress = progression.join();
+            TopicProgress topic = topicProgress.join();
             return new RoomPlayer(profile.join().userId(), profile.join().pseudonym(), language.join(),
                     topic == null ? 0 : Math.max(0, topic.xp()), progress == null ? null : progress.rating());
         });
     }
 
-    CompletableFuture<ProfileResponse> profile(String userId) {
+    CompletableFuture<PlayerProfile> profile(String userId) {
         return queryGateway.query(new ProfileQuery.GetProfileQuery(userId),
-                        QueryResponseTypes.instanceOf(ProfileResponse.class))
+                        QueryResponseTypes.instanceOf(PlayerProfile.class))
                 .thenApply(profile -> {
                     if (profile == null) {
                         throw new ProfileProblems.ProfileNotFoundProblem(userId);
@@ -210,13 +208,13 @@ public class RoomService {
 
     CompletableFuture<Language> language(String userId) {
         return queryGateway.query(new ProfileQuery.GetProfileSettingsQuery(userId),
-                        QueryResponseTypes.instanceOf(ProfileSettingsResponse.class))
-                .thenApply(ProfileSettingsResponse::language);
+                        QueryResponseTypes.instanceOf(PlayerSettings.class))
+                .thenApply(PlayerSettings::language);
     }
 
-    CompletableFuture<ProgressionResponse> progression(String userId) {
-        return queryGateway.query(new ProgressionQuery.GetPlayerProgressionQuery(userId),
-                QueryResponseTypes.instanceOf(ProgressionResponse.class));
+    CompletableFuture<DuelProgress> progression(String userId) {
+        return queryGateway.query(new ProgressionQuery.GetDuelProgressQuery(userId),
+                QueryResponseTypes.instanceOf(DuelProgress.class));
     }
 
     /**

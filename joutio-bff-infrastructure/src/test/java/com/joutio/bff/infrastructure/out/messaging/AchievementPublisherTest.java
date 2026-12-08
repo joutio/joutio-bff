@@ -4,6 +4,8 @@ import com.joutio.bff.infrastructure.in.api.response.AchievementView;
 import com.joutio.progression.domain.event.BadgeProgressEvent;
 import com.joutio.progression.domain.event.TopicProgressEvent;
 import com.joutio.progression.domain.model.Badge;
+import com.joutio.progression.domain.model.BadgeProgress;
+import com.joutio.progression.domain.model.TopicProgress;
 import com.joutio.progression.domain.model.MasteryTier;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -31,7 +33,7 @@ class AchievementPublisherTest {
     @Test
     void badgeEarned_publishesBadgeAchievement() {
         publisher.onBadgeEarned(new BadgeProgressEvent.BadgeEarnedEvent(
-                USER_ID, Badge.DUELIST_DIAMANT, AT, "game-1"));
+                USER_ID, Badge.DUELIST_DIAMANT, AT, "game-1", BadgeProgress.initial(USER_ID)));
 
         verify(messagingTemplate).convertAndSend(eq(DESTINATION), eq(AchievementView.badge(
                 "DUELIST_DIAMANT", "Mythe vivant", "VOLUME", "DIAMANT",
@@ -41,7 +43,7 @@ class AchievementPublisherTest {
     @Test
     void masteryTierReached_publishesTitleAchievement() {
         publisher.onMasteryTierReached(new TopicProgressEvent.MasteryTierReachedEvent(
-                USER_ID, "topic-1", MasteryTier.OR, AT));
+                USER_ID, "topic-1", MasteryTier.OR, AT, TopicProgress.initial(USER_ID, "topic-1")));
 
         verify(messagingTemplate).convertAndSend(eq(DESTINATION),
                 eq(AchievementView.title("topic-1", "OR", AT)));
@@ -50,7 +52,7 @@ class AchievementPublisherTest {
     @Test
     void publishesNothingWithoutUserId() {
         publisher.onBadgeEarned(new BadgeProgressEvent.BadgeEarnedEvent(
-                null, Badge.FIRST_WIN, AT, "game-1"));
+                null, Badge.FIRST_WIN, AT, "game-1", BadgeProgress.initial("u0")));
 
         verifyNoInteractions(messagingTemplate);
     }

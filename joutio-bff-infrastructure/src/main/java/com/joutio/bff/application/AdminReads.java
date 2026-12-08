@@ -9,7 +9,7 @@ import com.joutio.identity.domain.model.UserReportSummaryFilter;
 import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.identity.domain.query.UserReportQuery;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.player.domain.model.PlayerProfile;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.theme.domain.model.AdminQuestionDetailResponse;
 import com.joutio.theme.domain.model.AdminTopicOptionResponse;
@@ -91,8 +91,8 @@ public class AdminReads {
     }
 
     /** Recherche par pseudonyme chez player ; la console passe ensuite les ids au catalogue des comptes. */
-    public CompletableFuture<List<ProfileResponse>> playerSuggestions(String query, int limit) {
+    public CompletableFuture<List<PlayerProfile>> playerSuggestions(String query, int limit) {
         return queryGateway.query(new ProfileQuery.GetProfileSuggestionsQuery(query, limit),
-                QueryResponseTypes.multipleInstancesOf(ProfileResponse.class));
+                QueryResponseTypes.multipleInstancesOf(PlayerProfile.class));
     }
 }

@@ -3,7 +3,7 @@ package com.joutio.bff.application;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.player.domain.model.FollowDirection;
 import com.joutio.player.domain.model.FollowPage;
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.player.domain.model.PlayerProfile;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.player.domain.query.RelationQuery;
 import org.axonframework.queryhandling.QueryGateway;
@@ -48,7 +48,7 @@ public class LeaderboardScopeService {
 
         if ("country".equalsIgnoreCase(scope)) {
             return queryGateway.query(new ProfileQuery.GetProfileQuery(requesterId),
-                            QueryResponseTypes.instanceOf(ProfileResponse.class))
+                            QueryResponseTypes.instanceOf(PlayerProfile.class))
                     .thenApply(profile -> profile == null || profile.country() == null
                             ? ScopeFilter.world()
                             : new ScopeFilter(null, profile.country()));

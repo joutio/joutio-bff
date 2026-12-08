@@ -55,7 +55,7 @@ class AvatarEntitlementPolicyTest {
     @Test
     void rewardEntityIsNotNeededForThePolicyItself() {
         var rewards = new PlayerRewards("u1", List.of(new RewardGrant(
-                RewardCode.MICAH_AVATAR, RewardSource.BADGE, Instant.now())));
+                RewardCode.MICAH_AVATAR, RewardSource.BADGE, Instant.now())), 1);
         assertThatNoException().isThrownBy(() ->
                 policy.assertCanSave("{\"style\":\"micah\"}", false, rewards.has(RewardCode.MICAH_AVATAR)));
     }

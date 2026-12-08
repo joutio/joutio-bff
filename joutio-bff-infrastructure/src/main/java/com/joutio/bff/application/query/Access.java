@@ -19,5 +19,9 @@ public interface Access {
     /** Le lecteur d'une relation : clé {@code lecteur:cible} dont le lecteur est le joueur connecté. */
     Access VIEWER = (userId, key) -> userId != null && key.startsWith(userId + ":") && key.length() > userId.length() + 1;
 
+    /** L'une des deux parties d'une paire : clé {@code a:b} dont le joueur connecté est {@code a} ou {@code b}. */
+    Access PARTY = (userId, key) -> userId != null
+            && (VIEWER.allows(userId, key) || key.endsWith(":" + userId) && key.length() > userId.length() + 1);
+
     boolean allows(String userId, String key);
 }

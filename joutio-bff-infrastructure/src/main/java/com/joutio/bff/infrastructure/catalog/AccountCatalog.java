@@ -2,8 +2,10 @@ package com.joutio.bff.infrastructure.catalog;
 
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.Query;
-import com.joutio.identity.domain.model.AccountResponse;
-import com.joutio.identity.domain.model.PlayerStatusResponse;
+import com.joutio.identity.domain.event.UserEvent;
+import com.joutio.identity.domain.event.UserStatusEvent;
+import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.model.UserStatus;
 import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.bff.application.AccountDeletionService;
 import com.joutio.bff.application.command.Command;
@@ -29,17 +31,21 @@ public class AccountCatalog {
     public record DeleteAccountRequest(@NotBlank String code) {
     }
 
+    /**
+     * Le compte tel qu'identity le stocke ({@link User}), puis chaque {@link UserEvent}, qui porte le compte entier.
+     * Le client le juge avec les règles en vigueur ({@code GET /api/account-policy}).
+     */
     @Bean
-    Query<AccountResponse, AccountResponse> account() {
-        return Query.of("account", UserQuery.GetAccountQuery::new, AccountResponse.class, AccountResponse::version)
+    Query<User, UserEvent> account() {
+        return Query.events("account", UserQuery.GetUserQuery::new, User.class, User::version, UserEvent.class)
                 .access(Access.SELF);
     }
 
-    /** Ce que les autres joueurs voient du compte : suspendu, Premium. */
+    /** Ce que les autres joueurs voient du compte : suspendu, Premium ; {@code null} pour un compte supprimé. */
     @Bean
-    Query<PlayerStatusResponse, PlayerStatusResponse> playerStatus() {
-        return Query.of("player-status", UserQuery.GetPlayerStatusQuery::new, PlayerStatusResponse.class,
-                        PlayerStatusResponse::version)
+    Query<UserStatus, UserStatusEvent> userStatus() {
+        return Query.events("user-status", UserQuery.GetUserStatusQuery::new, UserStatus.class, UserStatus::version,
+                        UserStatusEvent.class)
                 .access(Access.AUTHENTICATED);
     }
 

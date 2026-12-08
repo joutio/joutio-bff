@@ -18,7 +18,7 @@ class ExpoPushServiceTest {
     private final PlayerReads notifications = mock(PlayerReads.class);
     private final ExpoPushService service = new ExpoPushService(store, gateway, notifications, true);
     private NotificationCreatedEvent event(NotificationType type, Instant expires) {
-        return new NotificationCreatedEvent("n", "u", type, "a", "Bob", "s", null, null, expires, Instant.now());
+        return new NotificationCreatedEvent("n", "u", type, "a", "Bob", "s", null, null, expires, Instant.now(), null);
     }
     private ExpoPushStore.Delivery delivery(String ticket, int attempts, Instant expires) {
         return new ExpoPushStore.Delivery("d", "i", "token", new ExpoPushStore.Notice("n", "u", "WIZZ", "s", null, expires), ticket, attempts);

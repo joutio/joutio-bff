@@ -154,6 +154,7 @@ class WebPushDispatcherTest {
                 "topic-1",
                 gameId,
                 Instant.parse("2026-01-01T11:00:00Z"),
-                Instant.parse("2026-01-01T10:00:00Z"));
+                Instant.parse("2026-01-01T10:00:00Z"),
+                null);
     }
 }

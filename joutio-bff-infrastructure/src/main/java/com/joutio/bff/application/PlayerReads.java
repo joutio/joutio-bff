@@ -6,8 +6,10 @@ import com.joutio.game.domain.model.GamePlayerType;
 import com.joutio.game.domain.model.HeadToHead;
 import com.joutio.game.domain.model.PlayerGamesPage;
 import com.joutio.game.domain.query.GameQuery;
+import com.joutio.identity.domain.model.AccountPolicy;
+import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.notification.domain.model.NotificationPageResponse;
+import com.joutio.notification.domain.model.NotificationPage;
 import com.joutio.notification.domain.model.NotificationPreference;
 import com.joutio.notification.domain.query.NotificationQuery;
 import com.joutio.progression.domain.model.ActivityView;
@@ -42,6 +44,11 @@ public class PlayerReads {
 
     public PlayerReads(QueryGateway queryGateway) {
         this.queryGateway = queryGateway;
+    }
+
+    /** Les règles du compte en vigueur, communes à tous les joueurs. */
+    public CompletableFuture<AccountPolicy> accountPolicy() {
+        return queryGateway.query(new UserQuery.GetAccountPolicyQuery(), QueryResponseTypes.instanceOf(AccountPolicy.class));
     }
 
     /** Pseudonyme en saisie ; le pseudonyme actuel du joueur est « disponible ». */
@@ -100,10 +107,10 @@ public class PlayerReads {
     }
 
     /** Une page de l'inbox, relue à l'ouverture ; le compteur de non-lues est la ressource {@code unread-notifications}. */
-    public CompletableFuture<NotificationPageResponse> notifications(String userId, boolean unreadOnly, int page,
+    public CompletableFuture<NotificationPage> notifications(String userId, boolean unreadOnly, int page,
                                                                      int size) {
         return queryGateway.query(new NotificationQuery.GetNotificationsQuery(userId, unreadOnly, page, size),
-                QueryResponseTypes.instanceOf(NotificationPageResponse.class));
+                QueryResponseTypes.instanceOf(NotificationPage.class));
     }
 
     /** Une préférence par catégorie, activée par défaut. */

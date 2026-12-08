@@ -3,9 +3,9 @@ package com.joutio.bff.application;
 import com.joutio.matchmaking.domain.model.Room;
 import com.joutio.matchmaking.domain.query.RoomQuery;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.PlayerStatusResponse;
+import com.joutio.identity.domain.model.User;
 import com.joutio.identity.domain.query.UserQuery;
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.player.domain.model.PlayerProfile;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
@@ -44,10 +44,10 @@ public class SharePageService {
     }
 
     public CompletableFuture<SharePage> profile(String userId) {
-        CompletableFuture<PlayerStatusResponse> status = queryGateway.query(new UserQuery.GetPlayerStatusQuery(userId),
-                QueryResponseTypes.instanceOf(PlayerStatusResponse.class));
-        CompletableFuture<ProfileResponse> profile = queryGateway.query(new ProfileQuery.GetProfileQuery(userId),
-                QueryResponseTypes.instanceOf(ProfileResponse.class));
+        CompletableFuture<User> status = queryGateway.query(new UserQuery.GetUserQuery(userId),
+                QueryResponseTypes.instanceOf(User.class));
+        CompletableFuture<PlayerProfile> profile = queryGateway.query(new ProfileQuery.GetProfileQuery(userId),
+                QueryResponseTypes.instanceOf(PlayerProfile.class));
         return status.thenCombine(profile, (account, player) -> {
                     if (account == null || player == null || !visible(account, Instant.now())) {
                         return generic(Kind.PROFILE, "/");
@@ -84,12 +84,8 @@ public class SharePageService {
     }
 
     /** Un compte supprimé ou suspendu à cet instant ne se montre pas. */
-    private static boolean visible(PlayerStatusResponse account, Instant now) {
-        if (account.status() == AccountStatus.DELETED) {
-            return false;
-        }
-        return account.status() != AccountStatus.SUSPENDED
-                || (account.suspendedUntil() != null && !account.suspendedUntil().isAfter(now));
+    private static boolean visible(User account, Instant now) {
+        return account.status() != AccountStatus.DELETED && !account.suspended(now);
     }
 
     /**

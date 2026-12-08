@@ -3,7 +3,7 @@ package com.joutio.bff.infrastructure.in.api;
 import com.joutio.bff.application.PlayerReads;
 import com.joutio.bff.infrastructure.in.api.request.PageParams;
 import com.joutio.microservice.security.SecurityHelper;
-import com.joutio.notification.domain.model.NotificationPageResponse;
+import com.joutio.notification.domain.model.NotificationPage;
 import com.joutio.notification.domain.model.NotificationPreference;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,7 +29,7 @@ public class NotificationController {
     }
 
     @GetMapping("/api/notifications")
-    public CompletableFuture<ResponseEntity<NotificationPageResponse>> list(
+    public CompletableFuture<ResponseEntity<NotificationPage>> list(
             @RequestParam(defaultValue = "false") boolean unreadOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {

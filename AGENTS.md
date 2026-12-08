@@ -19,7 +19,7 @@ y est documentée dans le même commit.
   connecté, `found` : partie introuvable tant que game ne l'a pas projetée), `RoomService.rooms` (salles du joueur
   connecté, `GET /api/rooms`) ; `TopicReads` relaie aussi les listes de sujets lues une fois (`GET /api/topics/followed`,
   `/mine`, `/{id}/reported-questions`) ; `PlayerReads`, `TopicReads` et `AdminReads` (lectures REST non
-  vivantes, chacune relais d'une seule requête) ; `Accounts` (compte des joueurs actifs, par `GetUserQuery`) ; règles
+  vivantes, chacune relais d'une seule requête) ; `Accounts` (compte des joueurs actifs : le record `User` de `GetUserQuery`, tenu par les `UserEvent`, qui portent chacun le compte entier ; `null` pour un compte inconnu) ; règles
   `*Policy`/`*Guard` (`PremiumAccessPolicy`, qui interroge identity, `DuelLimitPolicy`, `DuelCreationGuard`,
   `TopicCreationLimitPolicy`, `AvatarEntitlementPolicy`) ; `TopicPlayability` (un départ exige un sujet publié) ;
   médias, push, partage, contenus illicites.
@@ -27,14 +27,14 @@ y est documentée dans le même commit.
   `QuerySource` (ce que relaie le pont : destination, règle d'accès locale, requête, messages `Outgoing` versionnés),
   dont la seule forme est :
   - `Query` : une ressource, déclarée en bean ([avenant du 2026-12-01](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-01)) :
-    - ressource unitaire, `Query.of(nom, GetXQuery::new, XResponse.class, XResponse::version)` : `QueryValue` à
-      l'ouverture et à chaque nouvelle valeur entière ;
-    - liste du propriétaire, `Query.events(…, XEventResponse.class)` : `QueryValue`, puis `QueryEvent` par entrée ou
-      sortie ;
+    - valeur entière, `Query.of(nom, GetXQuery::new, X.class, X::version)` : `QueryValue` à l'ouverture et à chaque
+      nouvelle valeur (seule `presence`, hors event store) ;
     - agrégat servi tel quel ([avenant du 2026-12-03](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-03--le-record-du-domaine-et-ses-événements)),
       `Query.events("game", GetGameQuery::new, Game.class, Game::version, GameEvent.class)` : le record du domaine, puis
       ses événements (`game`, `room`, `matchmaking`, `topic`, `topic-popularity`, `topic-moderation`, `topic-follow`,
-      `question-report-thread`).
+      `question-report-thread`, `profile`, `profile-settings`, `player-popularity`, `player-follow`, `player-block`,
+      `account`, `user-status`, `duel-progress`, `badge-progress`, `rewards`, `topic-progress`, `game-reward`,
+      `notification-inbox`, `notification`).
 
   `Queries` résout une destination et lit une valeur (`GET /api/queries/<requête>/{clé}`).
 - `application/command` : `Command.of(nom, Body.class, (user, body) -> commande)`, déclarée en bean, ou
@@ -104,8 +104,9 @@ JOUTIO_EXPO_TEST_DB_URL=jdbc:postgresql://… mvn -pl joutio-bff-infrastructure 
 - **Une ressource = un bean `Query`**, une commande = un bean `Command`, déclarés par contexte (`catalog/`). Ni
   contrôleur, ni publisher, ni handler d'événements, ni cache, ni mapping pour les servir : le pont, `Queries` et
   `Commands` font le reste. Contrat : [api](../../docs/api/README.md#catalogue-requêtes-et-commandes).
-- Le BFF relaie le `*Response` et les `*EventResponse` du service sans les transformer ; il ne compose rien.
-- La règle d'accès (`Access` : `AUTHENTICATED`, `SELF`, `VIEWER` pour une clé `lecteur:cible`) est évaluée sur le
+- Le BFF relaie le record et les événements du service sans les transformer ; il ne compose rien.
+- La règle d'accès (`Access` : `AUTHENTICATED`, `SELF`, `VIEWER` pour une clé `lecteur:cible`, `PARTY` pour l'une des
+  deux parties d'une clé `a:b`) est évaluée sur le
   thread entrant STOMP : règle locale, **sans I/O**. Une requête sans règle est fermée à tous.
 - La fabrique de `Command.of` ne fait aucun I/O ; celle de `Command.prepared` renvoie un futur, sans jamais bloquer.
   Une préparation plus lourde garde un handler dédié.

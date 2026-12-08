@@ -9,7 +9,7 @@ import com.joutio.identity.domain.model.UserReportSort;
 import com.joutio.identity.domain.model.UserReportStats;
 import com.joutio.identity.domain.model.UserReportStatus;
 import com.joutio.identity.domain.model.UserReportSummaryFilter;
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.player.domain.model.PlayerProfile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -77,7 +77,7 @@ public class UserModerationAdminController {
     }
 
     @GetMapping("/player-suggestions")
-    public CompletableFuture<ResponseEntity<List<ProfileResponse>>> playerSuggestions(
+    public CompletableFuture<ResponseEntity<List<PlayerProfile>>> playerSuggestions(
             @RequestParam String q,
             @RequestParam(defaultValue = "20") int limit) {
         return adminReads.playerSuggestions(q.trim(), Math.min(Math.max(limit, 1), MAX_SUGGESTIONS))

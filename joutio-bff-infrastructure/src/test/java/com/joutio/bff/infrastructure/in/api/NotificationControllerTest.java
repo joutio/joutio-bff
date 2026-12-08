@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.in.api;
 
 import com.joutio.bff.application.PlayerReads;
-import com.joutio.notification.domain.model.NotificationPageResponse;
+import com.joutio.notification.domain.model.NotificationPage;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
@@ -39,7 +39,7 @@ class NotificationControllerTest {
     @Test
     void list_relays_the_page_of_the_connected_player() throws Exception {
         when(reads.notifications(USER_ID, true, 0, 20)).thenReturn(
-                CompletableFuture.completedFuture(new NotificationPageResponse(List.of(), 0, 20, 0, 0, true, true)));
+                CompletableFuture.completedFuture(new NotificationPage(List.of(), 0, 20, 0, 0, true, true)));
 
         MvcResult result = mockMvc.perform(get("/api/notifications").param("unreadOnly", "true"))
                 .andExpect(request().asyncStarted())

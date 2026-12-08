@@ -17,9 +17,9 @@ import com.joutio.matchmaking.domain.model.Room;
 import com.joutio.matchmaking.domain.model.RoomStatus;
 import com.joutio.matchmaking.domain.query.RoomQuery;
 import com.joutio.microservice.core.domain.model.i18n.Language;
-import com.joutio.progression.domain.model.ProgressionResponse;
-import com.joutio.player.domain.model.ProfileResponse;
-import com.joutio.progression.domain.model.TopicProgressResponse;
+import com.joutio.progression.domain.model.DuelProgress;
+import com.joutio.player.domain.model.PlayerProfile;
+import com.joutio.progression.domain.model.TopicProgress;
 import com.joutio.progression.domain.query.ProgressionQuery;
 import com.joutio.theme.domain.query.TopicQuery;
 
@@ -27,7 +27,7 @@ import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.QueryGateway;
 import org.junit.jupiter.api.Test;
-import com.joutio.player.domain.model.ProfileSettingsResponse;
+import com.joutio.player.domain.model.PlayerSettings;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.progression.domain.query.ProgressionQuery;
 import org.mockito.ArgumentCaptor;
@@ -79,9 +79,9 @@ class RoomServiceTest {
     void join_preparesPlayerSnapshotInCommand() {
         stubRoom();
         player();
-        answer(ProgressionQuery.GetPlayerProgressionQuery.class, CompletableFuture.completedFuture(progress()));
+        answer(ProgressionQuery.GetDuelProgressQuery.class, CompletableFuture.completedFuture(progress()));
         answer(ProgressionQuery.GetTopicProgressQuery.class,
-                CompletableFuture.completedFuture(new TopicProgressResponse("player-1", "topic-1", 1_200, 5, 1)));
+                CompletableFuture.completedFuture(new TopicProgress("player-1", "topic-1", 1_200, 5, 1)));
         when(commandGateway.send(any(RoomCommand.JoinRoomCommand.class)))
                 .thenReturn(CompletableFuture.completedFuture(null));
 
@@ -103,7 +103,7 @@ class RoomServiceTest {
     void join_fallsBackToNeutralProgressionWhenMissing() {
         stubRoom();
         player();
-        answer(ProgressionQuery.GetPlayerProgressionQuery.class,
+        answer(ProgressionQuery.GetDuelProgressQuery.class,
                 CompletableFuture.failedFuture(new IllegalStateException("no progression")));
         answer(ProgressionQuery.GetTopicProgressQuery.class,
                 CompletableFuture.failedFuture(new IllegalStateException("no topic progression")));
@@ -122,7 +122,7 @@ class RoomServiceTest {
     private void player() {
         answer(ProfileQuery.GetProfileQuery.class, CompletableFuture.completedFuture(profile()));
         answer(ProfileQuery.GetProfileSettingsQuery.class, CompletableFuture.completedFuture(
-                new ProfileSettingsResponse("user-1", Language.FR, List.of(), false, false, 1)));
+                new PlayerSettings("user-1", Language.FR, List.of(), false, null, 1)));
     }
 
     @SuppressWarnings("unchecked")
@@ -146,20 +146,20 @@ class RoomServiceTest {
                                         .build()));
     }
 
-    private static ProfileResponse profile() {
+    private static PlayerProfile profile() {
         return profile("user-1", "Alice", "FR");
     }
 
-    private static ProfileResponse profile(String userId, String pseudonym, String country) {
-        return new ProfileResponse(userId, pseudonym, null, country, null, null, null, 1);
+    private static PlayerProfile profile(String userId, String pseudonym, String country) {
+        return new PlayerProfile(userId, pseudonym, null, null, country, null, null, 1);
     }
 
-    private static ProgressionResponse progress() {
+    private static DuelProgress progress() {
         return progress("user-1", 842, 10);
     }
 
-    private static ProgressionResponse progress(String userId, int rating, int ratedGames) {
-        return new ProgressionResponse(userId, rating, rating, ratedGames, List.of(), 10, 6, 3, 1, 900, 2, 4, 1);
+    private static DuelProgress progress(String userId, int rating, int ratedGames) {
+        return new DuelProgress(userId, rating, rating, ratedGames, 6, 3, 1, 2, 4, 900, 1);
     }
 
     @org.junit.jupiter.api.BeforeEach

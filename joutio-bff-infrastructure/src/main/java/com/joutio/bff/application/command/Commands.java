@@ -51,11 +51,6 @@ public class Commands {
         }
     }
 
-    /** Les commandes du catalogue (OpenAPI). */
-    public Collection<Command<?>> all() {
-        return commands.values();
-    }
-
     public CompletableFuture<CommandResult> send(String name, Caller caller, JsonNode body) {
         Command<?> command = commands.get(name);
         if (command == null) {

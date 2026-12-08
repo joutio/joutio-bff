@@ -5,7 +5,10 @@ import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.Query;
 import com.joutio.notification.domain.command.NotificationCommand;
 import com.joutio.notification.domain.model.NotificationCategory;
-import com.joutio.notification.domain.model.UnreadNotificationsResponse;
+import com.joutio.notification.domain.event.NotificationEvent;
+import com.joutio.notification.domain.event.NotificationInboxEvent;
+import com.joutio.notification.domain.model.Notification;
+import com.joutio.notification.domain.model.NotificationInbox;
 import com.joutio.notification.domain.query.NotificationQuery;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -13,8 +16,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Inbox (notification) : le compteur de non-lues en ressource, et les commandes de l'inbox. La page elle-même est une
- * lecture REST relue à l'ouverture ({@code GET /api/notifications}). Le destinataire seul agit sur une notification :
+ * Inbox (notification) : la boîte ({@code notification-inbox}, non-lues) et chaque notification ({@code notification},
+ * clé {@code joueur:notificationId}) en ressources, et les commandes de l'inbox. La page elle-même est une lecture REST
+ * relue à l'ouverture ({@code GET /api/notifications}), chaque ligne suivie ensuite par sa requête. Le destinataire seul agit sur une notification :
  * l'agrégat le vérifie.
  */
 @Configuration(proxyBeanMethods = false)
@@ -29,10 +33,17 @@ public class NotificationCatalog {
     }
 
     @Bean
-    Query<UnreadNotificationsResponse, UnreadNotificationsResponse> unreadNotifications() {
-        return Query.of("unread-notifications", NotificationQuery.GetUnreadNotificationsQuery::new,
-                        UnreadNotificationsResponse.class, UnreadNotificationsResponse::version)
+    Query<NotificationInbox, NotificationInboxEvent> notificationInbox() {
+        return Query.events("notification-inbox", NotificationQuery.GetNotificationInboxQuery::new,
+                        NotificationInbox.class, NotificationInbox::version, NotificationInboxEvent.class)
                 .access(Access.SELF);
+    }
+
+    @Bean
+    Query<Notification, NotificationEvent> notification() {
+        return Query.events("notification", NotificationQuery.GetNotificationQuery::new, Notification.class,
+                        Notification::version, NotificationEvent.class)
+                .access(Access.VIEWER);
     }
 
     @Bean
