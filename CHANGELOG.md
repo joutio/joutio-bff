@@ -1,3 +1,13 @@
+## [0.5.0](https://github.com/joutio/joutio-bff/compare/v0.4.0...v0.5.0) (2026-12-08)
+
+### ⚠ BREAKING CHANGES
+
+* **commands:** CommandResult is now { id }.
+
+### Bug Fixes
+
+* **commands:** drop the always-null version from CommandResult ([051e2fc](https://github.com/joutio/joutio-bff/commit/051e2fcbc9f1a95168a5b6bb059d9874f56626ff))
+
 ## [0.4.0](https://github.com/joutio/joutio-bff/compare/v0.3.0...v0.4.0) (2026-12-08)
 
 ### ⚠ BREAKING CHANGES
