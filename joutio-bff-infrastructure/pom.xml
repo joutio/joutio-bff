@@ -15,14 +15,14 @@
 
     <properties>
         <!-- Contrats inter-services : versions publiées des *-domain (GitHub Packages). -->
-        <joutio.identity-domain.version>0.3.1</joutio.identity-domain.version>
-        <joutio.theme-domain.version>0.3.1</joutio.theme-domain.version>
-        <joutio.game-domain.version>0.3.0</joutio.game-domain.version>
-        <joutio.player-domain.version>0.3.1</joutio.player-domain.version>
-        <joutio.progression-domain.version>0.2.0</joutio.progression-domain.version>
-        <joutio.matchmaking-domain.version>0.2.0</joutio.matchmaking-domain.version>
+        <joutio.identity-domain.version>0.4.0</joutio.identity-domain.version>
+        <joutio.theme-domain.version>0.4.0</joutio.theme-domain.version>
+        <joutio.game-domain.version>0.4.0</joutio.game-domain.version>
+        <joutio.player-domain.version>0.4.0</joutio.player-domain.version>
+        <joutio.progression-domain.version>0.3.0</joutio.progression-domain.version>
+        <joutio.matchmaking-domain.version>0.3.0</joutio.matchmaking-domain.version>
         <joutio.leaderboard-domain.version>0.1.0</joutio.leaderboard-domain.version>
-        <joutio.notification-domain.version>0.2.0</joutio.notification-domain.version>
+        <joutio.notification-domain.version>0.3.0</joutio.notification-domain.version>
         <!-- Web Push : JWT VAPID Nimbus + chiffrement BouncyCastle + HttpClient JDK. -->
         <webpush.version>6.1.3</webpush.version>
         <!-- Stockage d'images : client S3 (MinIO-compatible), transport HTTP pur JDK (pas de CRT natif). -->

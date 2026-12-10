@@ -1,27 +1,35 @@
 package com.joutio.bff.application;
 
+import com.joutio.bff.application.ExpoPushGateway;
+import com.joutio.bff.application.ExpoPushService;
+import com.joutio.bff.application.ExpoPushStore;
 import com.joutio.notification.domain.event.NotificationEvent.NotificationCreatedEvent;
-import com.joutio.notification.domain.model.NotificationType;
-import com.joutio.notification.domain.model.NotificationCategory;
 import com.joutio.notification.domain.identifier.NotificationIdentifier;
 import com.joutio.notification.domain.identifier.NotificationSourceIdentifier;
 import com.joutio.notification.domain.identifier.PlayerIdentifier;
 import com.joutio.notification.domain.model.ActorSnapshot;
 import com.joutio.notification.domain.model.DisabledCategories;
+import com.joutio.notification.domain.model.NotificationCategory;
+import com.joutio.notification.domain.model.NotificationType;
 import com.joutio.notification.domain.query.NotificationPreferences;
-import java.util.Set;
+import com.joutio.notification.domain.query.NotificationQuery;
+import org.axonframework.messaging.responsetypes.ResponseType;
+import org.axonframework.queryhandling.QueryGateway;
 import org.junit.jupiter.api.Test;
+
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
 class ExpoPushServiceTest {
     private final ExpoPushStore store = mock(ExpoPushStore.class);
     private final ExpoPushGateway gateway = mock(ExpoPushGateway.class);
-    private final PlayerReads notifications = mock(PlayerReads.class);
-    private final ExpoPushService service = new ExpoPushService(store, gateway, notifications, true);
+    private final QueryGateway queryGateway = mock(QueryGateway.class);
+    private final ExpoPushService service = new ExpoPushService(store, gateway, queryGateway, true);
     private NotificationCreatedEvent event(NotificationType type, Instant expires) {
         return new NotificationCreatedEvent(
                 new NotificationIdentifier("n"),
@@ -45,7 +53,8 @@ class ExpoPushServiceTest {
     private void queued(ExpoPushStore.Delivery d) {
         when(store.claim(any())).thenReturn(Optional.of(d), Optional.empty());
         when(store.eligible(d)).thenReturn(true);
-        when(notifications.notificationPreferences("u")).thenReturn(disabled());
+        when(queryGateway.query(any(NotificationQuery.GetNotificationPreferencesQuery.class), any(ResponseType.class)))
+                .thenReturn(disabled());
     }
     @Test void only_live_challenges_and_wizz_are_enqueued() {
         service.enqueue(event(NotificationType.FOLLOW, Instant.now().plusSeconds(60)));
@@ -56,7 +65,7 @@ class ExpoPushServiceTest {
         verify(store).enqueue(e);
     }
     @Test void disabled_channel_neither_enqueues_nor_drains() {
-        var disabled = new ExpoPushService(store,gateway,notifications,false);
+        var disabled = new ExpoPushService(store,gateway,queryGateway,false);
         disabled.enqueue(event(NotificationType.WIZZ, Instant.now().plusSeconds(60)));
         disabled.drain();
         verifyNoInteractions(store,gateway);
@@ -78,19 +87,22 @@ class ExpoPushServiceTest {
     }
     @Test void room_preference_is_rechecked_before_delivery() {
         var d=delivery(null,1,Instant.now().plusSeconds(60)); queued(d);
-        when(notifications.notificationPreferences("u")).thenReturn(disabled(NotificationCategory.ROOM));
+        when(queryGateway.query(any(NotificationQuery.GetNotificationPreferencesQuery.class), any(ResponseType.class)))
+                .thenReturn(disabled(NotificationCategory.ROOM));
         service.drain(); verifyNoInteractions(gateway); verify(store).finish("d");
     }
     @Test void rematch_preference_only_stops_rematches() {
         var rematch=new ExpoPushStore.Delivery("d","i","token",new ExpoPushStore.Notice("n","u","CHALLENGE_RECEIVED","s","game-1",Instant.now().plusSeconds(60)),null,1);
         queued(rematch);
-        when(notifications.notificationPreferences("u")).thenReturn(disabled(NotificationCategory.REMATCH));
+        when(queryGateway.query(any(NotificationQuery.GetNotificationPreferencesQuery.class), any(ResponseType.class)))
+                .thenReturn(disabled(NotificationCategory.REMATCH));
         service.drain(); verifyNoInteractions(gateway); verify(store).finish("d");
     }
     @Test void rematch_preference_does_not_stop_a_plain_challenge() {
         var challenge=new ExpoPushStore.Delivery("d","i","token",new ExpoPushStore.Notice("n","u","CHALLENGE_RECEIVED","s",null,Instant.now().plusSeconds(60)),null,1);
         queued(challenge);
-        when(notifications.notificationPreferences("u")).thenReturn(disabled(NotificationCategory.REMATCH));
+        when(queryGateway.query(any(NotificationQuery.GetNotificationPreferencesQuery.class), any(ResponseType.class)))
+                .thenReturn(disabled(NotificationCategory.REMATCH));
         when(gateway.send(challenge)).thenReturn(new ExpoPushGateway.Result(ExpoPushGateway.Status.ACCEPTED,"ticket"));
         service.drain(); verify(gateway).send(challenge);
     }

@@ -22,8 +22,8 @@ class RoomCatalogTest {
 
     @Test
     void a_room_and_a_ticket_are_open_to_any_player() {
-        Query<?, ?> room = catalog.room();
-        Query<?, ?> ticket = catalog.matchmaking();
+        Query<?> room = catalog.room();
+        Query<?> ticket = catalog.matchmaking();
 
         assertThat(room.query("r1")).isEqualTo(new RoomQuery.GetRoomQuery(ROOM));
         assertThat(room.canSubscribe("u2", "r1")).isTrue();

@@ -6,9 +6,7 @@ import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.identity.domain.query.UserAccount;
-import com.joutio.identity.domain.query.UserAccountEvent;
 import com.joutio.identity.domain.query.UserQuery;
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.DefaultSubscriptionQueryResult;
 import org.axonframework.queryhandling.QueryGateway;
@@ -62,20 +60,15 @@ class AccountsTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void a_fact_of_the_account_makes_it_read_again_and_keeps_the_newest() {
+    void a_pushed_account_replaces_the_older_one_only() {
         accounts.current("u1");
         Subscription subscription = subscriptions.getFirst();
         subscription.initial.tryEmitValue(active(4));
 
-        when(gateway.query(any(UserQuery.GetUserQuery.class), any(ResponseType.class)))
-                .thenReturn(CompletableFuture.completedFuture(suspended(5)));
-        subscription.updates.tryEmitNext(fact());
+        subscription.updates.tryEmitNext(suspended(5));
         assertThat(accounts.current("u1").join().status()).isEqualTo(AccountStatus.SUSPENDED);
 
-        when(gateway.query(any(UserQuery.GetUserQuery.class), any(ResponseType.class)))
-                .thenReturn(CompletableFuture.completedFuture(active(3)));
-        subscription.updates.tryEmitNext(fact());
+        subscription.updates.tryEmitNext(active(3));
         assertThat(accounts.current("u1").join().version()).isEqualTo(5);
     }
 
@@ -139,12 +132,6 @@ class AccountsTest {
                 null,
                 null,
                 version);
-    }
-
-    /** Un fait du compte : il ne porte pas le compte, qui est relu. */
-    private static EventEnvelope fact() {
-        return EventEnvelope.of("u1", 1, NOW,
-                new UserAccountEvent.UserAccountReinstatedEvent(new UserIdentifier("u1")));
     }
 
     private static final class Subscription {

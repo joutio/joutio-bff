@@ -115,7 +115,7 @@ public class UserReportService {
         return queryGateway.query(
                         new GameQuery.GetGameQuery(new com.joutio.game.domain.identifier.GameIdentifier(gameId)),
                         QueryResponseTypes.instanceOf(Game.class))
-                .thenApply(game -> GameService.found(game, gameId));
+                .thenApply(game -> Games.found(game, gameId));
     }
 
     /** La partie éventuelle est terminée, et le signalé y était l'adversaire du signalant. */

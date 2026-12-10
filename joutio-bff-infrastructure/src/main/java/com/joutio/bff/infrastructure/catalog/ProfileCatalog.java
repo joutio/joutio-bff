@@ -1,11 +1,13 @@
 package com.joutio.bff.infrastructure.catalog;
 
 import com.joutio.bff.application.ProfileEdits;
+import com.joutio.bff.application.Searches;
 import com.joutio.bff.application.UserBlockService;
 import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.PairKey;
 import com.joutio.bff.application.query.Query;
+import com.joutio.bff.application.query.Read;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.player.domain.command.PlayerBlockCommand.BlockPlayerCommand;
 import com.joutio.player.domain.command.PlayerBlockCommand.UnblockPlayerCommand;
@@ -19,11 +21,6 @@ import com.joutio.player.domain.command.PlayerSettingsCommand.CompleteOnboarding
 import com.joutio.player.domain.command.PlayerSettingsCommand.UpdatePlayerAutoTrainCommand;
 import com.joutio.player.domain.command.PlayerSettingsCommand.UpdatePlayerInterestsCommand;
 import com.joutio.player.domain.command.PlayerSettingsCommand.UpdatePlayerLanguageCommand;
-import com.joutio.player.domain.event.PlayerBlockEvent;
-import com.joutio.player.domain.event.PlayerFollowEvent;
-import com.joutio.player.domain.event.PlayerPresenceEvent;
-import com.joutio.player.domain.event.PlayerProfileEvent;
-import com.joutio.player.domain.event.PlayerSettingsEvent;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.model.BannerUrl;
 import com.joutio.player.domain.model.CountryCode;
@@ -34,14 +31,16 @@ import com.joutio.player.domain.model.Pseudonym;
 import com.joutio.player.domain.query.PlayerBlock;
 import com.joutio.player.domain.query.PlayerFollow;
 import com.joutio.player.domain.query.PlayerPopularity;
-import com.joutio.player.domain.query.PlayerPopularityEvent;
 import com.joutio.player.domain.query.PlayerPresence;
 import com.joutio.player.domain.query.PlayerPresenceQuery;
 import com.joutio.player.domain.query.PlayerProfile;
 import com.joutio.player.domain.query.PlayerSettings;
 import com.joutio.player.domain.query.ProfileQuery;
+import com.joutio.player.domain.query.PseudonymAvailability;
 import com.joutio.player.domain.query.RelationQuery;
 import com.joutio.theme.domain.model.TopicCategory;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.jspecify.annotations.Nullable;
@@ -50,6 +49,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Joueur (player) : profil public, réglages privés, présence, relations ; une commande par champ du joueur connecté.
@@ -95,52 +95,48 @@ public class ProfileCatalog {
     }
 
     @Bean
-    Query<PlayerProfile, PlayerProfileEvent> profile() {
-        return Query.events("profile",
+    Query<PlayerProfile> profile() {
+        return Query.of("profile",
                         key -> new ProfileQuery.GetProfileQuery(new PlayerIdentifier(key)),
                         PlayerProfile.class,
-                        PlayerProfile::version,
-                        PlayerProfileEvent.class)
+                        PlayerProfile::version)
                 .access(Access.AUTHENTICATED);
     }
 
     /** Réglages du joueur ; avant tout réglage, les valeurs par défaut à la version -1. */
     @Bean
-    Query<PlayerSettings, PlayerSettingsEvent> profileSettings() {
-        return Query.events("profile-settings",
+    Query<PlayerSettings> profileSettings() {
+        return Query.of("profile-settings",
                         key -> new ProfileQuery.GetProfileSettingsQuery(new PlayerIdentifier(key)),
                         PlayerSettings.class,
-                        PlayerSettings::version,
-                        PlayerSettingsEvent.class)
+                        PlayerSettings::version)
                 .access(Access.SELF);
     }
 
-    /** Statut du joueur (en ligne, en partie, hors ligne), puis chacun de ses changements. */
+    /** Statut du joueur (en ligne, en partie, hors ligne). */
     @Bean
-    Query<PlayerPresence, PlayerPresenceEvent> presence() {
-        return Query.events("presence",
+    Query<PlayerPresence> presence() {
+        return Query.of("presence",
                         key -> new PlayerPresenceQuery.GetPresenceQuery(new PlayerIdentifier(key)),
                         PlayerPresence.class,
-                        PlayerPresence::version,
-                        PlayerPresenceEvent.class)
+                        PlayerPresence::version)
                 .access(Access.AUTHENTICATED);
     }
 
     /** Abonnés et abonnements d'un joueur, recomptés à chaque suivi. */
     @Bean
-    Query<PlayerPopularity, PlayerPopularityEvent> playerPopularity() {
-        return Query.events("player-popularity",
+    Query<PlayerPopularity> playerPopularity() {
+        return Query.of("player-popularity",
                         key -> new RelationQuery.GetPlayerPopularityQuery(new PlayerIdentifier(key)),
                         PlayerPopularity.class,
-                        PlayerPopularity::version,
-                        PlayerPopularityEvent.class)
+                        PlayerPopularity::version)
                 .access(Access.AUTHENTICATED);
     }
 
     /** Le suivi d'un joueur par le lecteur, clé {@code lecteur:suivi}. */
     @Bean
-    Query<PlayerFollow, PlayerFollowEvent> playerFollow() {
-        return Query.events("player-follow",
+    Query<PlayerFollow> playerFollow() {
+        return Query.of("player-follow",
                         key -> {
                             PairKey pair = PairKey.parse(key);
                             return new RelationQuery.GetPlayerFollowQuery(
@@ -148,8 +144,7 @@ public class ProfileCatalog {
                                     new PlayerIdentifier(pair.second()));
                         },
                         PlayerFollow.class,
-                        PlayerFollow::version,
-                        PlayerFollowEvent.class)
+                        PlayerFollow::version)
                 .access(Access.VIEWER);
     }
 
@@ -158,8 +153,8 @@ public class ProfileCatalog {
      * abonnements, appariement).
      */
     @Bean
-    Query<PlayerBlock, PlayerBlockEvent> playerBlock() {
-        return Query.events("player-block",
+    Query<PlayerBlock> playerBlock() {
+        return Query.of("player-block",
                         key -> {
                             PairKey pair = PairKey.parse(key);
                             return new RelationQuery.GetPlayerBlockQuery(
@@ -167,8 +162,7 @@ public class ProfileCatalog {
                                     new PlayerIdentifier(pair.second()));
                         },
                         PlayerBlock.class,
-                        PlayerBlock::version,
-                        PlayerBlockEvent.class)
+                        PlayerBlock::version)
                 .access(Access.PARTY);
     }
 
@@ -303,5 +297,56 @@ public class ProfileCatalog {
                         new PlayerIdentifier(user),
                         new PlayerIdentifier(body.userId()),
                         Instant.now()));
+    }
+
+    public record PseudonymParams(@NotBlank String value) {
+    }
+
+    public record FollowsParams(@NotBlank String userId,
+                                @Nullable @Min(0) Integer page,
+                                @Nullable @Min(1) @Max(100) Integer size) {
+
+        public FollowsParams {
+            page = Objects.requireNonNullElse(page, 0);
+            size = Objects.requireNonNullElse(size, 20);
+        }
+    }
+
+    /** Pseudonyme en saisie ; le pseudonyme actuel du joueur est « disponible ». */
+    @Bean
+    Read<PseudonymParams> pseudonymAvailability() {
+        return Read.one("pseudonym-availability", PseudonymParams.class, PseudonymAvailability.class)
+                .query((user, params) -> new ProfileQuery.CheckPseudonymAvailabilityQuery(
+                        params.value(),
+                        new PlayerIdentifier(user)));
+    }
+
+    /** Suivis en cours du joueur, les plus récents d'abord. */
+    @Bean
+    Read<FollowsParams> following() {
+        return Read.page("following", FollowsParams.class, PlayerFollow.class)
+                .query((_, params) -> follows("followerId", params));
+    }
+
+    /** Abonnés en cours, les plus récents d'abord. */
+    @Bean
+    Read<FollowsParams> followers() {
+        return Read.page("followers", FollowsParams.class, PlayerFollow.class)
+                .query((_, params) -> follows("followedId", params));
+    }
+
+    /** Joueurs bloqués par le joueur connecté, les plus récents d'abord. */
+    @Bean
+    Read<Read.NoParams> blockedPlayers() {
+        return Read.list("blocked-players", Read.NoParams.class, PlayerBlock.class)
+                .query((user, _) -> new RelationQuery.GetBlockedPlayersQuery(new PlayerIdentifier(user)));
+    }
+
+    private static RelationQuery.GetFollowsQuery follows(String property, FollowsParams params) {
+        return new RelationQuery.GetFollowsQuery(Searches.of(
+                List.of(Searches.equalTo(property, params.userId())),
+                Searches.descending("changedAt"),
+                params.page(),
+                params.size()));
     }
 }

@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
-import com.joutio.bff.application.query.Outgoing;
-import com.joutio.bff.application.query.QuerySource;
+import com.joutio.bff.application.query.Query;
+import com.joutio.bff.application.query.QueryValue;
 import com.joutio.bff.application.query.Queries;
 import jakarta.annotation.PreDestroy;
 import org.axonframework.queryhandling.QueryGateway;
@@ -12,17 +12,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
 /**
  * Pont des requêtes : <b>un seul</b> {@code subscriptionQuery} par destination STOMP et par pod, compté par références sur
@@ -33,26 +29,18 @@ import java.util.function.Consumer;
  *
  * <ul>
  *   <li>premier abonné du pod : ouverture, puis le résultat initial est diffusé à la destination ;</li>
- *   <li>abonné suivant : le pont lui rejoue, à lui seul, de quoi reconstituer la valeur courante (la dernière valeur
- *   complète d'une ressource et ses événements suivants, ou le dernier événement d'un flux d'agrégat) ;</li>
- *   <li>update : diffusé si sa version dépasse la dernière relayée ;</li>
+ *   <li>abonné suivant : le pont lui renvoie, à lui seul, la dernière valeur relayée ;</li>
+ *   <li>valeur suivante : diffusée si sa version dépasse la dernière relayée ;</li>
  *   <li>dernier départ ({@code UNSUBSCRIBE} ou déconnexion) : fermeture après un court délai, pour qu'une liste qui
  *   défile ne rouvre pas les ressources qui reviennent à l'écran ;</li>
  *   <li>perte des fournisseurs (flux en erreur) : réouverture à délais croissants tant que la requête est tenue, puis le
  *   résultat initial comble le trou ;</li>
- *   <li>fin de la requête par le fournisseur ({@code complete}) : plus rien à relayer, pas de réouverture.</li>
+ *   <li>fin de la requête par le fournisseur ({@code complete}, ressource supprimée) : une valeur vide est diffusée
+ *   à la version suivante, sans réouverture.</li>
  * </ul>
- *
- * <p>Le rejeu d'une ressource est borné : au-delà de {@value #MAX_REPLAY} messages, le pont relit la valeur
- * complète, qui remplace la valeur et les événements tenus.</p>
- *
- * <p>Les messages se préparent en parallèle (un flux d'agrégat peut enrichir les siens), mais partent dans l'ordre
- * des versions : chaque envoi attend le précédent. Un message en échec est journalisé et sauté.</p>
  */
 @Component
 public class QuerySubscriptions {
-
-    static final int MAX_REPLAY = 64;
 
     private static final Logger logger = LoggerFactory.getLogger(QuerySubscriptions.class);
     private static final Duration FIRST_REOPEN = Duration.ofSeconds(1);
@@ -70,7 +58,7 @@ public class QuerySubscriptions {
     /** Abonnements par session : sessionId → subscriptionId → destination. */
     private final Map<String, Map<String, String>> sessions = new ConcurrentHashMap<>();
     /** Relais ouverts par destination. */
-    private final Map<String, Relay<?, ?>> relays = new ConcurrentHashMap<>();
+    private final Map<String, Relay<?>> relays = new ConcurrentHashMap<>();
 
     @Autowired
     public QuerySubscriptions(Queries queries, QueryGateway queryGateway, QuerySender sender) {
@@ -132,10 +120,10 @@ public class QuerySubscriptions {
         return relays.size();
     }
 
-    private Relay<?, ?> acquire(Queries.Target target) {
+    private Relay<?> acquire(Queries.Target target) {
         boolean[] created = {false};
-        Relay<?, ?> relay = relays.compute(target.destination(), (destination, existing) -> {
-            Relay<?, ?> current = existing;
+        Relay<?> relay = relays.compute(target.destination(), (destination, existing) -> {
+            Relay<?> current = existing;
             if (current == null) {
                 current = relayOf(target.source(), target.key(), destination);
                 created[0] = true;
@@ -151,7 +139,7 @@ public class QuerySubscriptions {
     }
 
     private void release(String destination) {
-        Relay<?, ?>[] closing = {null};
+        Relay<?>[] closing = {null};
         relays.computeIfPresent(destination, (key, relay) -> {
             if (--relay.subscribers > 0) {
                 return relay;
@@ -169,8 +157,8 @@ public class QuerySubscriptions {
     }
 
     /** Fin du délai d'un relais sans abonné : fermé s'il n'a pas été repris entre-temps. */
-    private void expire(String destination, Relay<?, ?> expiring) {
-        Relay<?, ?>[] closing = {null};
+    private void expire(String destination, Relay<?> expiring) {
+        Relay<?>[] closing = {null};
         relays.computeIfPresent(destination, (key, relay) -> {
             if (relay != expiring || relay.subscribers > 0) {
                 return relay;
@@ -183,7 +171,7 @@ public class QuerySubscriptions {
         }
     }
 
-    private <I, U> Relay<I, U> relayOf(QuerySource<I, U> source, String key, String destination) {
+    private <R> Relay<R> relayOf(Query<R> source, String key, String destination) {
         return new Relay<>(source, key, destination);
     }
 
@@ -191,28 +179,22 @@ public class QuerySubscriptions {
      * L'abonnement du pod à une destination. Les compteurs d'abonnés et le délai de fermeture sont gardés par
      * {@code relays.compute}.
      */
-    private final class Relay<I, U> {
+    private final class Relay<R> {
 
-        private static final long NONE = Long.MIN_VALUE;
-
-        private final QuerySource<I, U> source;
+        private final Query<R> source;
         private final String key;
         private final String destination;
         private int subscribers;
         private ScheduledFuture<?> expiry;
 
-        private SubscriptionQueryResult<I, U> result;
-        /** Messages rejoués à chaque nouvel abonné, dans l'ordre. */
-        private final List<CompletableFuture<?>> replay = new ArrayList<>();
-        /** Fin du dernier envoi : le suivant l'attend, pour garder l'ordre des versions. */
-        private CompletableFuture<Void> sent = CompletableFuture.completedFuture(null);
-        private long version = NONE;
+        private SubscriptionQueryResult<R, R> result;
+        /** Dernière valeur relayée, renvoyée à chaque nouvel abonné ; {@code null} avant la première. */
+        private QueryValue<R> last;
         private int generation;
         private boolean closed;
-        private boolean refreshing;
         private Duration backoff = firstReopen;
 
-        Relay(QuerySource<I, U> source, String key, String destination) {
+        Relay(Query<R> source, String key, String destination) {
             this.source = source;
             this.key = key;
             this.destination = destination;
@@ -241,18 +223,17 @@ public class QuerySubscriptions {
             }
             int current = ++generation;
             try {
-                result = queryGateway.subscriptionQuery(source.query(key), source.initialResponseType(),
-                        source.updateResponseType());
+                result = queryGateway.subscriptionQuery(source.query(key), source.valueType(), source.valueType());
             } catch (RuntimeException failure) {
                 failed(current, failure);
                 return;
             }
             result.initialResult().subscribe(
-                    initial -> initial(current, initial),
+                    value -> received(current, value),
                     failure -> failed(current, failure),
                     () -> opened(current));
             result.updates().subscribe(
-                    update -> updated(current, update),
+                    value -> received(current, value),
                     failure -> failed(current, failure),
                     () -> completed(current));
         }
@@ -264,19 +245,14 @@ public class QuerySubscriptions {
         }
 
         synchronized void replayTo(String sessionId, String subscriptionId) {
-            replay.forEach(message -> send(message,
-                    value -> sender.sendTo(sessionId, subscriptionId, destination, value)));
-        }
-
-        private synchronized void initial(int current, I initial) {
-            if (current == generation) {
-                source.initial(key, initial).forEach(this::relay);
+            if (last != null) {
+                sender.sendTo(sessionId, subscriptionId, destination, last);
             }
         }
 
-        private synchronized void updated(int current, U update) {
+        private synchronized void received(int current, R response) {
             if (current == generation) {
-                relay(source.update(key, update));
+                relay(source.value(key, response));
             }
         }
 
@@ -287,53 +263,12 @@ public class QuerySubscriptions {
             }
         }
 
-        private void relay(Outgoing outgoing) {
-            long next = outgoing.version();
-            if (next < version || (next == version && !outgoing.replaces())) {
+        private void relay(QueryValue<R> value) {
+            if (last != null && value.version() <= last.version()) {
                 return;
             }
-            if (outgoing.replaces()) {
-                replay.clear();
-            }
-            replay.add(outgoing.message());
-            if (next > version) {
-                version = next;
-                send(outgoing.message(), value -> sender.broadcast(destination, value));
-            }
-            if (replay.size() > MAX_REPLAY) {
-                refresh();
-            }
-        }
-
-        /** Relit la valeur complète, qui remplacera le rejeu ; une seule relecture à la fois. */
-        private void refresh() {
-            if (refreshing) {
-                return;
-            }
-            refreshing = true;
-            int current = generation;
-            queryGateway.query(source.query(key), source.initialResponseType()).whenComplete((value, failure) -> {
-                synchronized (this) {
-                    refreshing = false;
-                    if (failure != null) {
-                        logger.warn("Query {} could not refresh its replay: {}", destination, failure.toString());
-                    } else if (current == generation) {
-                        source.initial(key, value).forEach(this::relay);
-                    }
-                }
-            });
-        }
-
-        /** Envoie le message après les précédents ; rien s'il est {@code null}, journalisé s'il échoue. */
-        private void send(CompletableFuture<?> message, Consumer<Object> delivery) {
-            sent = sent.thenCompose(_ -> message.handle((value, failure) -> {
-                if (failure != null) {
-                    logger.warn("Query {} skipped a message: {}", destination, failure.toString());
-                } else if (value != null) {
-                    delivery.accept(value);
-                }
-                return null;
-            }));
+            last = value;
+            sender.broadcast(destination, value);
         }
 
         private synchronized void failed(int current, Throwable failure) {
@@ -360,6 +295,9 @@ public class QuerySubscriptions {
             generation++;
             cancel();
             logger.debug("Query {} completed by its provider", destination);
+            if (last != null && last.payload() != null) {
+                relay(source.deleted(key, last.version()));
+            }
         }
 
         private void cancel() {

@@ -2,12 +2,9 @@ package com.joutio.bff.infrastructure.in.websocket;
 
 import com.joutio.bff.application.query.TestQueries;
 import com.joutio.bff.application.query.TestQueries.GetScoreQuery;
-import com.joutio.bff.application.query.TestQueries.ScoreEventResponse.PointsScored;
 import com.joutio.bff.application.query.TestQueries.ScoreResponse;
-import com.joutio.bff.application.query.QueryEvent;
 import com.joutio.bff.application.query.QueryValue;
 import com.joutio.bff.application.query.Queries;
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.DefaultSubscriptionQueryResult;
 import org.axonframework.queryhandling.QueryExecutionException;
@@ -17,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Sinks;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,10 +25,8 @@ import java.util.function.BooleanSupplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,7 +34,6 @@ import static org.mockito.Mockito.when;
 class QuerySubscriptionsTest {
 
     private static final String SCORE = "/topic/queries/score/u1";
-    private static final Instant AT = Instant.parse("2026-11-26T10:00:00Z");
 
     private final List<Pod> pods = new ArrayList<>();
 
@@ -98,58 +91,33 @@ class QuerySubscriptionsTest {
     }
 
     @Test
-    void broadcasts_the_initial_value_then_only_newer_events() {
+    void broadcasts_the_initial_value_then_only_newer_values() {
         Pod pod = pod();
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
         Opening opening = pod.openings.getFirst();
 
-        opening.initial(new ScoreResponse("u1", 100, 5));
-        opening.update(scored(5, 10));
-        opening.update(scored(4, 10));
-        opening.update(scored(6, 10));
-        opening.update(scored(6, 10));
+        opening.initial(score(100, 5));
+        opening.update(score(110, 5));
+        opening.update(score(90, 4));
+        opening.update(score(110, 6));
+        opening.update(score(110, 6));
 
-        assertThat(pod.broadcasts()).containsExactly(value(5, 100), event(6, 10));
+        assertThat(pod.broadcasts()).containsExactly(value(5, 100), value(6, 110));
     }
 
     @Test
-    void a_late_subscriber_receives_the_value_and_the_events_since_alone_in_order() {
+    void a_late_subscriber_receives_the_last_value_alone() {
         Pod pod = pod();
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
         Opening opening = pod.openings.getFirst();
-        opening.initial(new ScoreResponse("u1", 100, 5));
-        opening.update(scored(6, 10));
-        opening.update(scored(9, 5));
+        opening.initial(score(100, 5));
+        opening.update(score(110, 6));
+        opening.update(score(115, 9));
 
         pod.subscriptions.subscribed("s2", "sub-3", SCORE);
 
-        var order = inOrder(pod.sender);
-        order.verify(pod.sender).sendTo("s2", "sub-3", SCORE, value(5, 100));
-        order.verify(pod.sender).sendTo("s2", "sub-3", SCORE, event(6, 10));
-        order.verify(pod.sender).sendTo("s2", "sub-3", SCORE, event(9, 5));
+        verify(pod.sender).sendTo("s2", "sub-3", SCORE, value(9, 115));
         assertThat(pod.broadcasts()).hasSize(3);
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void the_replay_is_bounded_by_a_fresh_read_of_the_value() {
-        Pod pod = pod();
-        CompletableFuture<Object> fresh = new CompletableFuture<>();
-        when(pod.gateway.query(eq(new GetScoreQuery("u1")), any(ResponseType.class))).thenReturn(fresh);
-        pod.subscriptions.subscribed("s1", "sub-1", SCORE);
-        Opening opening = pod.openings.getFirst();
-        opening.initial(new ScoreResponse("u1", 0, 0));
-        for (int sequence = 1; sequence <= QuerySubscriptions.MAX_REPLAY; sequence++) {
-            opening.update(scored(sequence, 1));
-        }
-
-        fresh.complete(new ScoreResponse("u1", QuerySubscriptions.MAX_REPLAY, QuerySubscriptions.MAX_REPLAY));
-        pod.subscriptions.subscribed("s2", "sub-1", SCORE);
-
-        verify(pod.sender).sendTo("s2", "sub-1", SCORE,
-                value(QuerySubscriptions.MAX_REPLAY, QuerySubscriptions.MAX_REPLAY));
-        assertThat(mockingDetails(pod.sender).getInvocations().stream()
-                .filter(invocation -> invocation.getMethod().getName().equals("sendTo"))).hasSize(1);
     }
 
     @Test
@@ -157,7 +125,7 @@ class QuerySubscriptionsTest {
         Pod pod = new Pod(Duration.ofMillis(100));
         pods.add(pod);
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
-        pod.openings.getFirst().initial(new ScoreResponse("u1", 100, 5));
+        pod.openings.getFirst().initial(score(100, 5));
         pod.subscriptions.unsubscribed("s1", "sub-1");
 
         pod.subscriptions.subscribed("s1", "sub-2", SCORE);
@@ -177,7 +145,7 @@ class QuerySubscriptionsTest {
         pod.subscriptions.subscribed("s2", "sub-1", SCORE);
 
         verify(pod.sender, never()).sendTo(anyString(), anyString(), anyString(), any());
-        pod.openings.getFirst().initial(new ScoreResponse("u1", 100, 5));
+        pod.openings.getFirst().initial(score(100, 5));
         assertThat(pod.broadcasts()).containsExactly(value(5, 100));
     }
 
@@ -186,16 +154,16 @@ class QuerySubscriptionsTest {
         Pod pod = pod();
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
         Opening lost = pod.openings.getFirst();
-        lost.initial(new ScoreResponse("u1", 100, 5));
+        lost.initial(score(100, 5));
 
         lost.fail(new QueryExecutionException("lost all its providers", null));
         assertThat(lost.cancelled).isTrue();
         await(() -> pod.openings.size() == 2);
 
         Opening reopened = pod.openings.getLast();
-        reopened.initial(new ScoreResponse("u1", 140, 8));
-        reopened.update(scored(7, 30));
-        lost.update(scored(9, 10));
+        reopened.initial(score(140, 8));
+        reopened.update(score(130, 7));
+        lost.update(score(150, 9));
 
         await(() -> pod.broadcasts().size() >= 2);
         assertThat(pod.broadcasts()).containsExactly(value(5, 100), value(8, 140));
@@ -210,21 +178,26 @@ class QuerySubscriptionsTest {
 
         lost.fail(new QueryExecutionException("lost all its providers", null));
         await(() -> pod.openings.size() == 2);
-        pod.openings.getLast().initial(new ScoreResponse("u1", 10, 1));
+        pod.openings.getLast().initial(score(10, 1));
 
         await(() -> !pod.broadcasts().isEmpty());
         assertThat(pod.broadcasts()).containsExactly(value(1, 10));
     }
 
     @Test
-    void a_query_completed_by_its_provider_is_not_reopened() throws InterruptedException {
+    void a_query_completed_by_its_provider_pushes_an_empty_value_and_is_not_reopened() throws InterruptedException {
         Pod pod = pod();
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
         Opening opening = pod.openings.getFirst();
+        opening.initial(score(100, 5));
 
         opening.complete();
         Thread.sleep(50);
+        pod.subscriptions.subscribed("s2", "sub-1", SCORE);
 
+        QueryValue<ScoreResponse> deleted = new QueryValue<>("score", "u1", 6, null);
+        assertThat(pod.broadcasts()).containsExactly(value(5, 100), deleted);
+        verify(pod.sender).sendTo("s2", "sub-1", SCORE, deleted);
         assertThat(opening.cancelled).isTrue();
         assertThat(pod.openings).hasSize(1);
     }
@@ -249,15 +222,11 @@ class QuerySubscriptionsTest {
     }
 
     private static QueryValue<ScoreResponse> value(long version, int points) {
-        return new QueryValue<>("score", "u1", version, new ScoreResponse("u1", points, version));
+        return new QueryValue<>("score", "u1", version, score(points, version));
     }
 
-    private static QueryEvent event(long version, int points) {
-        return new QueryEvent("score", "u1", version, "PointsScored", new PointsScored(points));
-    }
-
-    private static EventEnvelope scored(long sequence, int points) {
-        return EventEnvelope.of("u1", sequence, AT, new PointsScored(points));
+    private static ScoreResponse score(int points, long version) {
+        return new ScoreResponse("u1", points, version);
     }
 
     /** Un pod du BFF : son pont, son bus de requêtes (simulé) et ses envois STOMP. */

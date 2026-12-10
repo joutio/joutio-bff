@@ -74,5 +74,4 @@ joutio:
     default-image: ${JOUTIO_SHARE_DEFAULT_IMAGE:https://joutio.com/og.png}
   axon:
     instance-scoped-groups:
-      - achievement-events
       - notification-ws

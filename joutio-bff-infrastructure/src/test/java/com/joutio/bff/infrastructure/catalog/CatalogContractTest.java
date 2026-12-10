@@ -15,6 +15,7 @@ import static org.mockito.Mockito.mock;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.query.Query;
+import com.joutio.bff.application.query.Read;
 import com.joutio.bff.application.query.TestQueries;
 import io.swagger.v3.core.util.Json;
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,8 @@ class CatalogContractTest {
     @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
     void writes_the_openapi_of_the_declared_catalog() throws Exception {
-        List<Query<?, ?>> queries;
+        List<Query<?>> queries;
+        List<Read<?>> reads;
         List<Command<?>> commands;
         try (var context = new AnnotationConfigApplicationContext()) {
             // Les préparations des commandes ne servent pas à décrire le contrat.
@@ -58,13 +60,16 @@ class CatalogContractTest {
             context.registerBean(QuestionReportService.class, () -> mock(QuestionReportService.class));
             context.registerBean(UserReportService.class, () -> mock(UserReportService.class));
             context.registerBean(QueryGateway.class, () -> mock(QueryGateway.class));
+            context.registerBean(com.joutio.bff.application.LeaderboardScopeService.class,
+                    () -> mock(com.joutio.bff.application.LeaderboardScopeService.class));
             context.scan(getClass().getPackageName());
             context.refresh();
             queries = (List) List.copyOf(context.getBeansOfType(Query.class).values());
+            reads = (List) List.copyOf(context.getBeansOfType(Read.class).values());
             commands = (List) List.copyOf(context.getBeansOfType(Command.class).values());
         }
 
-        var openApi = CatalogOpenApi.of(System.getProperty("bff.version", "dev"), queries, commands);
+        var openApi = CatalogOpenApi.of(System.getProperty("bff.version", "dev"), queries, reads, commands);
         Files.createDirectories(OUTPUT.getParent());
         Files.writeString(OUTPUT, Json.pretty(openApi));
 
@@ -75,8 +80,8 @@ class CatalogContractTest {
     }
 
     @Test
-    void describes_each_query_with_its_value_and_its_events() {
-        JsonNode openApi = Json.mapper().valueToTree(CatalogOpenApi.of("test", List.of(TestQueries.score()), List.of(
+    void describes_each_query_with_its_value_and_each_command() {
+        JsonNode openApi = Json.mapper().valueToTree(CatalogOpenApi.of("test", List.of(TestQueries.score()), List.of(), List.of(
                 Command.of("join-room", JoinRoomRequest.class, (user, body) -> body),
                 Command.of("reset-score", user -> user))));
 
@@ -89,10 +94,7 @@ class CatalogContractTest {
         assertThat(schemas.path("ScoreQueryValue").path("properties").path("payload").path("$ref").asText())
                 .isEqualTo("#/components/schemas/TestQueriesScoreResponse");
         assertThat(schemas.path("TestQueriesScoreResponse").path("properties").has("points")).isTrue();
-        assertThat(schemas.path("ScoreQueryEvent").path("discriminator").path("propertyName").asText()).isEqualTo("type");
-        assertThat(schemas.path("ScoreQueryEvent").path("oneOf")).hasSize(2);
-        assertThat(schemas.path("ScoreQueryEventPointsScored").path("properties").path("payload").path("$ref").asText())
-                .isEqualTo("#/components/schemas/TestQueriesScoreEventResponsePointsScored");
+        assertThat(read.path("x-joutio-event").asText()).isEqualTo("#/components/schemas/ScoreQueryValue");
 
         assertThat(openApi.path("paths").path("/api/commands/join-room").path("post").path("requestBody")
                 .path("content").path("application/json").path("schema").path("$ref").asText())

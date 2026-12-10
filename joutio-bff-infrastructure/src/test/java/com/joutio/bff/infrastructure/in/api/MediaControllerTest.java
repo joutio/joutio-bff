@@ -16,9 +16,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -122,25 +120,5 @@ class MediaControllerTest {
         mockMvc.perform(multipart("/api/media")
                         .file(new MockMultipartFile("file", "cover.svg", "image/svg+xml", new byte[]{1})))
                 .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void delete_returns_no_content() throws Exception {
-        UUID mediaId = UUID.randomUUID();
-
-        mockMvc.perform(delete("/api/media/{mediaId}", mediaId))
-                .andExpect(status().isNoContent());
-
-        verify(mediaService).delete(USER_ID, mediaId);
-    }
-
-    @Test
-    void delete_maps_not_owner_to_403() throws Exception {
-        UUID mediaId = UUID.randomUUID();
-        org.mockito.Mockito.doThrow(BffError.MEDIA_NOT_OWNER.problem().with("mediaId", mediaId.toString()))
-                .when(mediaService).delete(USER_ID, mediaId);
-
-        mockMvc.perform(delete("/api/media/{mediaId}", mediaId))
-                .andExpect(status().isForbidden());
     }
 }

@@ -9,24 +9,13 @@ public final class TestQueries {
     public record GetScoreQuery(String userId) {
     }
 
-    /** {@code *Response} du service propriétaire, versionné par la séquence de son agrégat. */
+    /** Record du service propriétaire, versionné par la séquence de son agrégat. */
     public record ScoreResponse(String userId, int points, long version) {
     }
 
-    /** {@code *EventResponse} du service propriétaire. */
-    public sealed interface ScoreEventResponse {
-
-        record PointsScored(int points) implements ScoreEventResponse {
-        }
-
-        record ScoreReset() implements ScoreEventResponse {
-        }
-    }
-
     /** {@code /topic/queries/score/{userId}}, réservée au joueur lui-même. */
-    public static Query<ScoreResponse, ScoreEventResponse> score() {
-        return Query.events("score", GetScoreQuery::new, ScoreResponse.class, ScoreResponse::version,
-                        ScoreEventResponse.class)
+    public static Query<ScoreResponse> score() {
+        return Query.of("score", GetScoreQuery::new, ScoreResponse.class, ScoreResponse::version)
                 .access(Access.SELF);
     }
 }

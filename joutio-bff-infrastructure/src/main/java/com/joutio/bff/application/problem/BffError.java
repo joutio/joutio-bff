@@ -129,10 +129,6 @@ public enum BffError {
     MEDIA_NOT_FOUND("urn:joutio:bff:media:notFound", ProblemCategory.BUSINESS_RESOURCE_MISSING,
             "Media not found",
             "No media with this id"),
-    /** Suppression d'une image dont l'utilisateur n'est pas l'auteur (`403`). */
-    MEDIA_NOT_OWNER("urn:joutio:bff:media:notOwner", ProblemCategory.PERMISSION,
-            "Media deletion not allowed",
-            "Only the uploader can delete the media"),
     /** Paramètres invalides d'une requête d'administration média (`400`). */
     INVALID_MEDIA_ADMIN_REQUEST("urn:joutio:bff:media:invalidAdminRequest", ProblemCategory.VALIDATION,
             "Invalid media admin request",

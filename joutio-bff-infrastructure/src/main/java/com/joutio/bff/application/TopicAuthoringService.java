@@ -1,12 +1,13 @@
 package com.joutio.bff.application;
 
+import com.joutio.bff.application.Requesters;
+import com.joutio.bff.application.TopicCreationLimitPolicy;
 import com.joutio.bff.application.command.Caller;
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.bff.infrastructure.in.api.request.CreateQuestionRequest;
 import com.joutio.bff.infrastructure.in.api.request.CreateTopicRequest;
 import com.joutio.bff.infrastructure.in.api.request.QuestionContentRequest;
 import com.joutio.microservice.core.domain.model.i18n.Language;
-import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.theme.domain.command.QuestionCommand;
 import com.joutio.theme.domain.command.TopicCommand;
 import com.joutio.theme.domain.identifier.QuestionIdentifier;
@@ -24,8 +25,6 @@ import com.joutio.theme.domain.model.TopicDescriptions;
 import com.joutio.theme.domain.model.TopicName;
 import com.joutio.theme.domain.model.TopicNames;
 import com.joutio.theme.domain.model.TopicTitles;
-import com.joutio.theme.domain.query.EditorQuestion;
-import com.joutio.theme.domain.query.QuestionQuery;
 import org.axonframework.queryhandling.QueryGateway;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -100,12 +99,6 @@ public class TopicAuthoringService {
                         Instant.now()));
     }
 
-    /** Les questions de l'atelier, telles que theme les sert au lecteur (toutes, ou les siennes). */
-    public CompletableFuture<List<EditorQuestion>> questions(String topicId, String userId) {
-        return requesters.player(userId).thenCompose(requester -> queryGateway.query(
-                new QuestionQuery.GetEditorQuestionsQuery(new TopicIdentifier(topicId), requester),
-                QueryResponseTypes.multipleInstancesOf(EditorQuestion.class)));
-    }
 
     /** Une URL absente ou vide : pas d'image. */
     public static @Nullable MediaUrl mediaUrl(@Nullable String url) {

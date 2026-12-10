@@ -1,5 +1,6 @@
 package com.joutio.bff.application;
 
+import com.joutio.bff.application.UserBlockService;
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.game.domain.model.PlayerType;
 import com.joutio.game.domain.query.Game;
@@ -44,14 +45,13 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
  * Salles : préparation des commandes de création du catalogue ({@code create-challenge}, {@code create-room},
  * {@code create-bot-room}), entrée et départ (présence STOMP, première et dernière session du joueur dans la salle).
- * La salle se lit au catalogue ({@code room}) ; les salles du joueur connecté par {@code GET /api/rooms}. Un défi est
+ * La salle se lit au catalogue ({@code room}) ; les salles du joueur connecté par la lecture {@code my-rooms}. Un défi est
  * une salle {@code INVITED} : l'invité l'accepte ou la refuse. Les données préparées sont lues chez leur propriétaire,
  * sans cache.
  */
@@ -153,7 +153,7 @@ public class RoomService {
         return queryGateway.query(
                         new GameQuery.GetGameQuery(new com.joutio.game.domain.identifier.GameIdentifier(gameId)),
                         QueryResponseTypes.instanceOf(Game.class))
-                .thenApply(game -> GameService.found(game, gameId))
+                .thenApply(game -> Games.found(game, gameId))
                 .thenAccept(game -> {
                     GameParticipant challenger = participant(game, challengerId);
                     if (challenger == null) {
@@ -338,12 +338,6 @@ public class RoomService {
                 });
     }
 
-    /** Salles non terminales du joueur, lues une fois. */
-    public CompletableFuture<List<Room>> rooms(String playerId) {
-        return queryGateway.query(
-                new RoomQuery.GetRoomsByPlayerQuery(new PlayerIdentifier(playerId)),
-                QueryResponseTypes.multipleInstancesOf(Room.class));
-    }
 
     /** L'initiateur de la salle, ou {@code null}. */
     static @Nullable String initiatorOf(Room room) {

@@ -1,8 +1,6 @@
 package com.joutio.bff.infrastructure.in.api;
 
-
 import com.joutio.bff.application.AccountDeletionService;
-import com.joutio.bff.application.PlayerReads;
 import com.joutio.microservice.core.domain.model.security.JoutioPrincipal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,18 +13,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.concurrent.CompletableFuture;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class MeControllerTest {
@@ -38,7 +29,7 @@ class MeControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new MeController(mock(PlayerReads.class), accountDeletionService)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new MeController(accountDeletionService)).build();
         JoutioPrincipal principal = new JoutioPrincipal() {
             @Override
             public String getUserId() {
@@ -68,5 +59,4 @@ class MeControllerTest {
 
         verify(accountDeletionService).requestCode(USER_ID);
     }
-
 }

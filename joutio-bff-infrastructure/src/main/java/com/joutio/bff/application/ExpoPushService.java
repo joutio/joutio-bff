@@ -1,14 +1,23 @@
 package com.joutio.bff.application;
 
+import com.joutio.bff.application.ExpoPushGateway;
+import com.joutio.bff.application.ExpoPushStore;
+import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.notification.domain.event.NotificationEvent.NotificationCreatedEvent;
-import com.joutio.notification.domain.model.NotificationType;
+import com.joutio.notification.domain.identifier.PlayerIdentifier;
 import com.joutio.notification.domain.model.NotificationCategory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
+import com.joutio.notification.domain.model.NotificationType;
+import com.joutio.notification.domain.query.NotificationPreferences;
+import com.joutio.notification.domain.query.NotificationQuery;
+import org.axonframework.queryhandling.QueryGateway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -16,14 +25,14 @@ public class ExpoPushService {
     private static final Logger log = LoggerFactory.getLogger(ExpoPushService.class);
     private final ExpoPushStore store;
     private final ExpoPushGateway gateway;
-    private final PlayerReads notifications;
+    private final QueryGateway queryGateway;
     private final boolean enabled;
 
-    public ExpoPushService(ExpoPushStore store, ExpoPushGateway gateway, PlayerReads notifications,
+    public ExpoPushService(ExpoPushStore store, ExpoPushGateway gateway, QueryGateway queryGateway,
                            @Value("${joutio.expo-push.enabled:false}") boolean enabled) {
         this.store = store;
         this.gateway = gateway;
-        this.notifications = notifications;
+        this.queryGateway = queryGateway;
         this.enabled = enabled;
     }
 
@@ -67,7 +76,7 @@ public class ExpoPushService {
                     gameId = new com.joutio.notification.domain.identifier.GameIdentifier(delivery.notice().gameId());
                 }
                 NotificationCategory category = NotificationType.valueOf(delivery.notice().type()).category(gameId);
-                boolean enabled = !notifications.notificationPreferences(delivery.notice().userId())
+                boolean enabled = !preferences(delivery.notice().userId())
                         .get(2, TimeUnit.SECONDS)
                         .disabled()
                         .categories()
@@ -92,6 +101,12 @@ public class ExpoPushService {
             log.warn("Expo delivery {} failed ({})", delivery.id(), error.getClass().getSimpleName());
             retry(delivery, now);
         }
+    }
+
+    private CompletableFuture<NotificationPreferences> preferences(String userId) {
+        return queryGateway.query(
+                new NotificationQuery.GetNotificationPreferencesQuery(new PlayerIdentifier(userId)),
+                QueryResponseTypes.instanceOf(NotificationPreferences.class));
     }
 
     private void retry(ExpoPushStore.Delivery delivery, Instant now) {

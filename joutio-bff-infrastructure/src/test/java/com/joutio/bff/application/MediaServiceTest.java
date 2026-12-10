@@ -119,54 +119,6 @@ class MediaServiceTest {
                 .is(problem(BffError.MEDIA_QUOTA_EXCEEDED));
     }
 
-    @Test
-    void deletesOwnedAssetAndObjectWhenUnreferenced() {
-        MediaAsset asset = asset("uploads/abc.jpg");
-        when(repository.findById(asset.id())).thenReturn(Optional.of(asset));
-        when(repository.countByObjectKey(asset.objectKey())).thenReturn(0L);
-
-        service.delete(USER_ID, asset.id());
-
-        verify(repository).delete(asset);
-        verify(storage).delete(asset.objectKey());
-    }
-
-    @Test
-    void keepsSharedObjectWhenAnotherAssetReferencesIt() {
-        MediaAsset asset = asset("uploads/shared.jpg");
-        when(repository.findById(asset.id())).thenReturn(Optional.of(asset));
-        when(repository.countByObjectKey(asset.objectKey())).thenReturn(1L);
-
-        service.delete(USER_ID, asset.id());
-
-        verify(repository).delete(asset);
-        verify(storage, never()).delete(anyString());
-    }
-
-    @Test
-    void rejectsDeletionOfAnotherUsersAsset() {
-        MediaAsset asset = asset("uploads/abc.jpg");
-        when(repository.findById(asset.id())).thenReturn(Optional.of(asset));
-
-        assertThatThrownBy(() -> service.delete("user-2", asset.id()))
-                .is(problem(BffError.MEDIA_NOT_OWNER));
-        verify(repository, never()).delete(any());
-    }
-
-    @Test
-    void rejectsDeletionOfUnknownAsset() {
-        UUID id = UUID.randomUUID();
-        when(repository.findById(id)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.delete(USER_ID, id))
-                .is(problem(BffError.MEDIA_NOT_FOUND));
-    }
-
-    private static MediaAsset asset(String objectKey) {
-        return new MediaAsset(UUID.randomUUID(), objectKey, PUBLIC_BASE + objectKey, "image/jpeg",
-                100, 100, 50, "sha", USER_ID, Instant.now());
-    }
-
     private static MockMultipartFile file(byte[] content) {
         return new MockMultipartFile("file", "cover.png", "image/png", content);
     }

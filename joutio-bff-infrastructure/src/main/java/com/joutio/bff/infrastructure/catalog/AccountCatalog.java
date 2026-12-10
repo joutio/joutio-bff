@@ -1,17 +1,17 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.query.Access;
-import com.joutio.bff.application.query.Query;
-import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.identity.domain.model.TermsVersion;
-import com.joutio.identity.domain.query.UserAccount;
-import com.joutio.identity.domain.query.UserAccountEvent;
-import com.joutio.identity.domain.query.UserStatus;
-import com.joutio.identity.domain.query.UserStatusEvent;
-import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.bff.application.AccountDeletionService;
 import com.joutio.bff.application.command.Command;
+import com.joutio.bff.application.query.Access;
+import com.joutio.bff.application.query.Query;
+import com.joutio.bff.application.query.Read;
 import com.joutio.identity.domain.command.UserCommand;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.TermsVersion;
+import com.joutio.identity.domain.query.AccountPolicy;
+import com.joutio.identity.domain.query.UserAccount;
+import com.joutio.identity.domain.query.UserQuery;
+import com.joutio.identity.domain.query.UserStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.context.annotation.Bean;
@@ -34,27 +34,25 @@ public class AccountCatalog {
     }
 
     /**
-     * Le compte vu par son joueur ({@link UserAccount}), puis chacun de ses faits ({@link UserAccountEvent}). Le
-     * client le juge avec les règles en vigueur ({@code GET /api/account-policy}).
+     * Le compte vu par son joueur ({@link UserAccount}). Le client le juge avec les règles en vigueur
+     * ({@code GET /api/account-policy}).
      */
     @Bean
-    Query<UserAccount, UserAccountEvent> account() {
-        return Query.events("account",
+    Query<UserAccount> account() {
+        return Query.of("account",
                         key -> new UserQuery.GetUserQuery(new UserIdentifier(key)),
                         UserAccount.class,
-                        UserAccount::version,
-                        UserAccountEvent.class)
+                        UserAccount::version)
                 .access(Access.SELF);
     }
 
     /** Ce que les autres joueurs voient du compte : suspendu, Premium ; {@code null} pour un compte supprimé. */
     @Bean
-    Query<UserStatus, UserStatusEvent> userStatus() {
-        return Query.events("user-status",
+    Query<UserStatus> userStatus() {
+        return Query.of("user-status",
                         key -> new UserQuery.GetUserStatusQuery(new UserIdentifier(key)),
                         UserStatus.class,
-                        UserStatus::version,
-                        UserStatusEvent.class)
+                        UserStatus::version)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -91,5 +89,12 @@ public class AccountCatalog {
         return Command.prepared("delete-account", DeleteAccountRequest.class,
                         (user, body) -> deletion.command(user, body.code()))
                 .then(deletion::awaitDeleted);
+    }
+
+    /** CGU en vigueur et date depuis laquelle la date de naissance est exigée, communes à tous. */
+    @Bean
+    Read<Read.NoParams> accountPolicy() {
+        return Read.one("account-policy", Read.NoParams.class, AccountPolicy.class)
+                .query((_, _) -> new UserQuery.GetAccountPolicyQuery());
     }
 }

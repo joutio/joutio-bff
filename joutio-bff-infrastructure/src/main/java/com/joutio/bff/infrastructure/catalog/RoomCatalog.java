@@ -3,20 +3,19 @@ package com.joutio.bff.infrastructure.catalog;
 import com.joutio.bff.application.Matchmakings;
 import com.joutio.bff.application.RoomService;
 import com.joutio.bff.application.command.Command;
-import com.joutio.matchmaking.domain.command.MatchmakingCommand;
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.Query;
+import com.joutio.bff.application.query.Read;
+import com.joutio.matchmaking.domain.command.MatchmakingCommand;
 import com.joutio.matchmaking.domain.command.RoomCommand;
-import com.joutio.matchmaking.domain.event.MatchmakingEvent;
-import com.joutio.matchmaking.domain.event.RoomEvent;
 import com.joutio.matchmaking.domain.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
 import com.joutio.matchmaking.domain.model.MatchmakingCancelReason;
 import com.joutio.matchmaking.domain.model.RoomCancelReason;
 import com.joutio.matchmaking.domain.query.Matchmaking;
-import com.joutio.matchmaking.domain.query.Room;
 import com.joutio.matchmaking.domain.query.MatchmakingQuery;
+import com.joutio.matchmaking.domain.query.Room;
 import com.joutio.matchmaking.domain.query.RoomQuery;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.context.annotation.Bean;
@@ -44,19 +43,19 @@ public class RoomCatalog {
     public record TicketRequest(@NotBlank String ticketId) {
     }
 
-    /** La salle, puis ses événements. Tout joueur connecté : le lien de partage ouvre la salle au premier venu. */
+    /** La salle. Tout joueur connecté : le lien de partage ouvre la salle au premier venu. */
     @Bean
-    Query<Room, RoomEvent> room() {
-        return Query.events("room", key -> new RoomQuery.GetRoomQuery(new RoomIdentifier(key)), Room.class, Room::version, RoomEvent.class)
+    Query<Room> room() {
+        return Query.of("room", key -> new RoomQuery.GetRoomQuery(new RoomIdentifier(key)), Room.class, Room::version)
                 .access(Access.AUTHENTICATED);
     }
 
-    /** Un ticket d'appariement, puis ses événements. */
+    /** Un ticket d'appariement. */
     @Bean
-    Query<Matchmaking, MatchmakingEvent> matchmaking() {
-        return Query.events("matchmaking",
+    Query<Matchmaking> matchmaking() {
+        return Query.of("matchmaking",
                         key -> new MatchmakingQuery.GetMatchmakingQuery(new MatchmakingIdentifier(key)), Matchmaking.class,
-                        Matchmaking::version, MatchmakingEvent.class)
+                        Matchmaking::version)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -132,5 +131,12 @@ public class RoomCatalog {
                         new PlayerIdentifier(user),
                         MatchmakingCancelReason.PLAYER_CANCELLED,
                         Instant.now()));
+    }
+
+    /** Salles non terminales du joueur connecté, invitations comprises ; chacune se suit par {@code room}. */
+    @Bean
+    Read<Read.NoParams> myRooms() {
+        return Read.list("my-rooms", Read.NoParams.class, Room.class)
+                .query((user, _) -> new RoomQuery.GetRoomsByPlayerQuery(new PlayerIdentifier(user)));
     }
 }

@@ -89,23 +89,6 @@ public class MediaService {
         return toView(asset);
     }
 
-    public void delete(String userId, UUID mediaId) {
-        MediaAsset asset = repository.findById(mediaId)
-                .orElseThrow(() -> BffError.MEDIA_NOT_FOUND.problem().with("mediaId", mediaId.toString()));
-        if (!asset.uploadedBy().equals(userId)) {
-            throw BffError.MEDIA_NOT_OWNER.problem().with("mediaId", mediaId.toString());
-        }
-        repository.delete(asset);
-        if (repository.countByObjectKey(asset.objectKey()) == 0) {
-            try {
-                storage.delete(asset.objectKey());
-            } catch (RuntimeException e) {
-                // L'objet reste orphelin dans le bucket : sans gravité (clé immuable, pas de référence).
-                logger.warn("Objet média orphelin non supprimé : {}", asset.objectKey(), e);
-            }
-        }
-    }
-
     /** Supprime toutes les images personnelles d'un compte (les objets partagés restent). */
     @org.springframework.transaction.annotation.Transactional
     public void deleteAllForUser(String userId) {

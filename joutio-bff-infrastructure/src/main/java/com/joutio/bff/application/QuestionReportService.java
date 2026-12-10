@@ -9,11 +9,10 @@ import com.joutio.game.domain.query.GameRound;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.theme.domain.command.QuestionReportCommand;
-import com.joutio.theme.domain.exception.QuestionReportProblems;
+import com.joutio.theme.domain.exception.QuestionProblems;
 import com.joutio.theme.domain.identifier.GameIdentifier;
 import com.joutio.theme.domain.identifier.PlayerIdentifier;
 import com.joutio.theme.domain.identifier.QuestionIdentifier;
-import com.joutio.theme.domain.identifier.QuestionReportIdentifier;
 import com.joutio.theme.domain.identifier.QuestionReportThreadIdentifier;
 import com.joutio.theme.domain.model.ImageAlt;
 import com.joutio.theme.domain.model.MediaUrl;
@@ -28,11 +27,8 @@ import com.joutio.theme.domain.model.QuestionText;
 import com.joutio.theme.domain.model.ReportComment;
 import com.joutio.theme.domain.query.Question;
 import com.joutio.theme.domain.query.QuestionQuery;
-import com.joutio.theme.domain.query.QuestionReport;
-import com.joutio.theme.domain.query.QuestionReportQuery;
 import com.joutio.theme.domain.query.Topic;
 import com.joutio.theme.domain.query.TopicQuery;
-import com.joutio.theme.domain.exception.QuestionProblems;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -62,12 +58,6 @@ public class QuestionReportService {
                                         @NotNull Language language) {
     }
 
-    /**
-     * Où se trouve un signalement (lien d'une notification) : son sujet et sa question. Le contenu se lit ensuite dans
-     * le fil {@code question-report-thread}, réservé à l'équipe du sujet.
-     */
-    public record ReportDetail(String topicId, String questionId) {
-    }
 
     private record Played(Question question, Game game, GameRound round) {
     }
@@ -98,7 +88,7 @@ public class QuestionReportService {
         CompletableFuture<Game> gameFuture = queryGateway.query(
                         new GameQuery.GetGameQuery(new com.joutio.game.domain.identifier.GameIdentifier(request.gameId())),
                         QueryResponseTypes.instanceOf(Game.class))
-                .thenApply(game -> GameService.found(game, request.gameId()));
+                .thenApply(game -> Games.found(game, request.gameId()));
         return questionFuture
                 .thenCombine(gameFuture, (question, game) -> played(question, game, reporterId))
                 .thenCompose(played -> queryGateway.query(
@@ -107,17 +97,6 @@ public class QuestionReportService {
                         .thenApply(topic -> command(played, topic, reporterId, request, reportedAt)));
     }
 
-    public CompletableFuture<ReportDetail> reportLocation(String reportId) {
-        return queryGateway.query(
-                        new QuestionReportQuery.GetQuestionReportQuery(new QuestionReportIdentifier(reportId)),
-                        QueryResponseTypes.instanceOf(QuestionReport.class))
-                .thenApply(report -> {
-                    if (report == null) {
-                        throw new QuestionReportProblems.QuestionReportNotFoundProblem(reportId);
-                    }
-                    return new ReportDetail(report.topicId().value(), report.questionId().value());
-                });
-    }
 
     private static QuestionReportCommand.ReportQuestionCommand command(Played played,
                                                                       @Nullable Topic topic,

@@ -10,8 +10,6 @@ import com.joutio.bff.infrastructure.in.api.response.MediaView;
 import com.joutio.microservice.security.SecurityHelper;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -19,14 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.net.URI;
-import java.util.UUID;
 
 /**
  * {@code /api/media} — upload d'images (JPEG/PNG, ≤ 5 Mo par défaut) vers le stockage objet
  * MinIO, normalisées et référencées par URL publique immuable. L'URL retournée est ensuite
- * attachée aux entités via les endpoints existants (`PUT .../image-url`, bannière de sujet/profil).
- * Suppression : propriétaire de l'image uniquement.
- */
+ * attachée aux entités via les endpoints existants (`PUT .../image-url`, bannière de sujet/profil). */
 @RestController
 @RequestMapping("/api/media")
 public class MediaController {
@@ -70,11 +65,5 @@ public class MediaController {
         }
         String trimmed = value.trim();
         return trimmed.length() <= max ? trimmed : trimmed.substring(0, max);
-    }
-
-    @DeleteMapping("/{mediaId}")
-    public ResponseEntity<Void> delete(@PathVariable UUID mediaId) {
-        mediaService.delete(SecurityHelper.getUserId(), mediaId);
-        return ResponseEntity.noContent().build();
     }
 }

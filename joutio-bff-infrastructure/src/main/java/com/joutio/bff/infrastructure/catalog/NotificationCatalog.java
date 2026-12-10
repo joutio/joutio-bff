@@ -1,31 +1,39 @@
 package com.joutio.bff.infrastructure.catalog;
 
+import com.joutio.bff.application.Searches;
 import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.PairKey;
 import com.joutio.bff.application.query.Query;
+import com.joutio.bff.application.query.Read;
+import com.joutio.microservice.core.infrastructure.in.api.request.FilterRequest;
 import com.joutio.notification.domain.command.NotificationCommand;
 import com.joutio.notification.domain.command.NotificationPreferenceCommand.DisableNotificationCategoryCommand;
 import com.joutio.notification.domain.command.NotificationPreferenceCommand.EnableNotificationCategoryCommand;
-import com.joutio.notification.domain.event.NotificationEvent;
 import com.joutio.notification.domain.identifier.NotificationIdentifier;
 import com.joutio.notification.domain.identifier.PlayerIdentifier;
 import com.joutio.notification.domain.model.NotificationCategory;
 import com.joutio.notification.domain.query.Notification;
 import com.joutio.notification.domain.query.NotificationInbox;
-import com.joutio.notification.domain.query.NotificationInboxEvent;
+import com.joutio.notification.domain.query.NotificationPreferences;
 import com.joutio.notification.domain.query.NotificationQuery;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Inbox (notification) : la boîte ({@code notification-inbox}, non-lues) et chaque notification ({@code notification},
- * clé {@code joueur:notificationId}) en ressources, et les commandes de l'inbox. La page elle-même est une lecture REST
- * relue à l'ouverture ({@code GET /api/notifications}), chaque ligne suivie ensuite par sa requête. Le destinataire
+ * clé {@code joueur:notificationId}) en ressources, et les commandes de l'inbox. La page elle-même est une lecture
+ * ponctuelle relue à l'ouverture ({@code notifications}), chaque ligne suivie ensuite par sa requête. Le destinataire
  * seul agit sur une notification : l'agrégat le vérifie.
  */
 @Configuration(proxyBeanMethods = false)
@@ -40,18 +48,17 @@ public class NotificationCatalog {
     }
 
     @Bean
-    Query<NotificationInbox, NotificationInboxEvent> notificationInbox() {
-        return Query.events("notification-inbox",
+    Query<NotificationInbox> notificationInbox() {
+        return Query.of("notification-inbox",
                         key -> new NotificationQuery.GetNotificationInboxQuery(new PlayerIdentifier(key)),
                         NotificationInbox.class,
-                        NotificationInbox::version,
-                        NotificationInboxEvent.class)
+                        NotificationInbox::version)
                 .access(Access.SELF);
     }
 
     @Bean
-    Query<Notification, NotificationEvent> notification() {
-        return Query.events("notification",
+    Query<Notification> notification() {
+        return Query.of("notification",
                         key -> {
                             PairKey pair = PairKey.parse(key);
                             return new NotificationQuery.GetNotificationQuery(
@@ -59,8 +66,7 @@ public class NotificationCatalog {
                                     new NotificationIdentifier(pair.second()));
                         },
                         Notification.class,
-                        Notification::version,
-                        NotificationEvent.class)
+                        Notification::version)
                 .access(Access.VIEWER);
     }
 
@@ -121,5 +127,38 @@ public class NotificationCatalog {
                         new PlayerIdentifier(user),
                         body.category(),
                         Instant.now()));
+    }
+
+    public record NotificationsParams(@Nullable Boolean unread,
+                                      @Nullable @Min(0) Integer page,
+                                      @Nullable @Min(1) @Max(100) Integer size) {
+
+        public NotificationsParams {
+            unread = Objects.requireNonNullElse(unread, false);
+            page = Objects.requireNonNullElse(page, 0);
+            size = Objects.requireNonNullElse(size, 20);
+        }
+    }
+
+    /** Une page de la boîte, la plus récente d'abord ; la pastille est {@code notification-inbox}. */
+    @Bean
+    Read<NotificationsParams> notifications() {
+        return Read.page("notifications", NotificationsParams.class, Notification.class)
+                .query((user, params) -> {
+                    List<FilterRequest> filters = new ArrayList<>();
+                    if (params.unread()) {
+                        filters.add(Searches.equalTo("unread", true));
+                    }
+                    return new NotificationQuery.SearchNotificationsQuery(
+                            new PlayerIdentifier(user),
+                            Searches.of(filters, Searches.descending("createdAt"), params.page(), params.size()));
+                });
+    }
+
+    /** Les catégories coupées ; toutes les autres sont actives. */
+    @Bean
+    Read<Read.NoParams> notificationPreferences() {
+        return Read.one("notification-preferences", Read.NoParams.class, NotificationPreferences.class)
+                .query((user, _) -> new NotificationQuery.GetNotificationPreferencesQuery(new PlayerIdentifier(user)));
     }
 }

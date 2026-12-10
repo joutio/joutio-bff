@@ -4,6 +4,10 @@ import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.command.CommandResult;
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.bff.application.query.Query;
+import com.joutio.bff.application.query.Read;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import io.swagger.v3.oas.models.media.ArraySchema;
+import io.swagger.v3.oas.models.media.BooleanSchema;
 import com.joutio.microservice.core.infrastructure.in.api.response.ExceptionResponse;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.core.jackson.ModelResolver;
@@ -15,9 +19,7 @@ import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.Paths;
 import io.swagger.v3.oas.models.info.Info;
-import io.swagger.v3.oas.models.media.ComposedSchema;
 import io.swagger.v3.oas.models.media.Content;
-import io.swagger.v3.oas.models.media.Discriminator;
 import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
@@ -44,13 +46,12 @@ import java.util.TreeMap;
 
 /**
  * L'OpenAPI du catalogue du BFF (ADR 0002) : une route par requête et par commande, et les schémas de leurs
- * {@code *Response}, {@code *EventResponse} et corps, tirés des types Java. Le client en génère ses types.
+ * valeurs et corps, tirés des types Java. Le client en génère ses types.
  *
  * <ul>
- *   <li>{@code GET /api/queries/<requête>/{key}} → {@code <Requête>Value} ({@code payload} = le {@code *Response}) ;</li>
- *   <li>{@code <Requête>Event} : union des événements poussés sur {@code /topic/queries/<requête>/{key}}, discriminée
- *   par {@code type} (nom simple du {@code *EventResponse}) ; la destination est portée par
- *   {@code x-joutio-topic} ;</li>
+ *   <li>{@code GET /api/queries/<requête>/{key}} → {@code <Requête>QueryValue} ({@code payload} = le record), aussi
+ *   poussée sur {@code /topic/queries/<requête>/{key}} ({@code x-joutio-topic}) ;</li>
+ *   <li>{@code GET /api/queries/<lecture>?…} (paramètres du record) → {@code <Lecture>QueryResult} ;</li>
  *   <li>{@code POST /api/commands/<nom>} → {@code CommandResult} ;</li>
  *   <li>{@code BffErrorType} : les types d'erreur du catalogue {@link BffError}.</li>
  * </ul>
@@ -71,14 +72,22 @@ final class CatalogOpenApi {
         converters.addConverter(new SingleValueConverter(Json.mapper()));
     }
 
-    static OpenAPI of(String version, Collection<Query<?, ?>> queries, Collection<Command<?>> commands) {
-        return new CatalogOpenApi().build(version, queries, commands);
+    static OpenAPI of(String version,
+                      Collection<Query<?>> queries,
+                      Collection<Read<?>> reads,
+                      Collection<Command<?>> commands) {
+        return new CatalogOpenApi().build(version, queries, reads, commands);
     }
 
-    private OpenAPI build(String version, Collection<Query<?, ?>> queries, Collection<Command<?>> commands) {
+    private OpenAPI build(String version,
+                          Collection<Query<?>> queries,
+                          Collection<Read<?>> reads,
+                          Collection<Command<?>> commands) {
         Paths paths = new Paths();
         queries.stream().sorted(Comparator.comparing(Query::name)).forEach(query -> paths.addPathItem(
                 "/api/queries/" + query.name() + "/{key}", queryPath(query)));
+        reads.stream().sorted(Comparator.comparing(Read::name)).forEach(read -> paths.addPathItem(
+                "/api/queries/" + read.name(), readPath(read)));
         commands.stream().sorted(Comparator.comparing(Command::name)).forEach(command -> paths.addPathItem(
                 "/api/commands/" + command.name(), commandPath(command)));
         ref(CommandResult.class);
@@ -91,7 +100,7 @@ final class CatalogOpenApi {
                 .components(new Components().schemas(schemas));
     }
 
-    private PathItem queryPath(Query<?, ?> query) {
+    private PathItem queryPath(Query<?> query) {
         String name = pascal(query.name());
         Schema<?> value = new ObjectSchema()
                 .addProperty("query", new StringSchema()._enum(List.of(query.name())))
@@ -100,11 +109,6 @@ final class CatalogOpenApi {
                 .addProperty("payload", ref(query.responseType()))
                 .required(List.of("query", "key", "version", "payload"));
         schemas.put(name + "QueryValue", value);
-        // Une ressource unitaire pousse sa valeur entière ; une liste pousse ses événements.
-        String pushed = query.whole() ? name + "QueryValue" : name + "QueryEvent";
-        if (!query.whole()) {
-            schemas.put(name + "QueryEvent", events(query, name));
-        }
         Operation read = new Operation()
                 .operationId("query" + name)
                 .addParametersItem(new Parameter().in("path").name("key").required(true).schema(new StringSchema()))
@@ -112,29 +116,65 @@ final class CatalogOpenApi {
                         .addApiResponse("200", json("Valeur courante", "#/components/schemas/" + name + "QueryValue"))
                         .addApiResponse("default", problem()));
         read.addExtension("x-joutio-topic", "/topic/queries/" + query.name() + "/{key}");
-        read.addExtension("x-joutio-event", "#/components/schemas/" + pushed);
+        read.addExtension("x-joutio-event", "#/components/schemas/" + name + "QueryValue");
         return new PathItem().get(read);
     }
 
-    /** Union des événements de la requête, un variant par {@code *EventResponse}, discriminée par {@code type}. */
-    private Schema<?> events(Query<?, ?> query, String name) {
-        Class<?> eventType = query.eventType();
-        Class<?>[] variants = eventType.isSealed() ? eventType.getPermittedSubclasses() : new Class<?>[]{eventType};
-        ComposedSchema union = new ComposedSchema();
-        Discriminator discriminator = new Discriminator().propertyName("type");
-        Arrays.stream(variants).sorted(Comparator.comparing(Class::getSimpleName)).forEach(variant -> {
-            String variantName = name + "QueryEvent" + variant.getSimpleName();
-            schemas.put(variantName, new ObjectSchema()
-                    .addProperty("query", new StringSchema()._enum(List.of(query.name())))
-                    .addProperty("key", new StringSchema())
-                    .addProperty("version", new IntegerSchema().format("int64"))
-                    .addProperty("type", new StringSchema()._enum(List.of(variant.getSimpleName())))
-                    .addProperty("payload", ref(variant))
-                    .required(List.of("query", "key", "version", "type", "payload")));
-            union.addOneOfItem(new Schema<>().$ref("#/components/schemas/" + variantName));
-            discriminator.mapping(variant.getSimpleName(), "#/components/schemas/" + variantName);
-        });
-        return union.discriminator(discriminator);
+    private PathItem readPath(Read<?> read) {
+        String name = pascal(read.name());
+        schemas.put(name + "QueryResult", result(read));
+        Operation operation = new Operation()
+                .operationId("query" + name)
+                .responses(new ApiResponses()
+                        .addApiResponse("200", json("Résultat", "#/components/schemas/" + name + "QueryResult"))
+                        .addApiResponse("default", problem()));
+        for (RecordComponent component : read.paramsType().getRecordComponents()) {
+            boolean required = !component.getAnnotatedType().isAnnotationPresent(Nullable.class);
+            operation.addParametersItem(new Parameter()
+                    .in("query")
+                    .name(component.getName())
+                    .required(required)
+                    .schema(parameter(component.getGenericType())));
+        }
+        return new PathItem().get(operation);
+    }
+
+    private Schema<?> result(Read<?> read) {
+        Schema<?> element = read.responseType() == Integer.class ? new IntegerSchema() : ref(read.responseType());
+        return switch (read.shape()) {
+            case ONE -> element;
+            case LIST -> new ArraySchema().items(element);
+            case PAGE -> page(element);
+        };
+    }
+
+    /** La page de recherche du SDK, typée par son élément. */
+    private Schema<?> page(Schema<?> element) {
+        ref(SearchResponse.class);
+        Schema<?> page = new ObjectSchema();
+        Map<String, Schema> properties = schemas.get("SearchResponse").getProperties();
+        properties.forEach(page::addProperty);
+        page.addProperty("content", new ArraySchema().items(element));
+        page.setRequired(List.copyOf(properties.keySet()));
+        return page;
+    }
+
+    /** Un paramètre d'URL : texte, nombre, booléen, énumération, date ou liste de ceux-ci. */
+    private static Schema<?> parameter(Type type) {
+        if (type instanceof ParameterizedType list) {
+            return new ArraySchema().items(parameter(list.getActualTypeArguments()[0]));
+        }
+        Class<?> value = (Class<?>) type;
+        if (value.isEnum()) {
+            return new StringSchema()._enum(Arrays.stream(value.getEnumConstants()).map(String::valueOf).toList());
+        }
+        if (value == Boolean.class || value == boolean.class) {
+            return new BooleanSchema();
+        }
+        if (value == Integer.class || value == int.class) {
+            return new IntegerSchema();
+        }
+        return new StringSchema();
     }
 
     private PathItem commandPath(Command<?> command) {
@@ -161,6 +201,7 @@ final class CatalogOpenApi {
     /** Champs requis, et {@code nullable} selon {@link Nullable}, pour le record et ceux qu'il contient. */
     private void nullability(Type type, Set<Class<?>> seen) {
         if (type instanceof ParameterizedType parameterized) {
+            requiredPage(parameterized);
             Arrays.stream(parameterized.getActualTypeArguments()).forEach(argument -> nullability(argument, seen));
             return;
         }
@@ -170,6 +211,10 @@ final class CatalogOpenApi {
         Schema<?> schema = schemas.get(new NestedNames().name(record));
         Map<String, Schema> properties = schema == null ? null : schema.getProperties();
         if (properties == null) {
+            // Un value object à un attribut n'a pas de schéma à lui : ses contenus sont à parcourir.
+            if (record.getRecordComponents().length == 1) {
+                nullability(record.getRecordComponents()[0].getGenericType(), seen);
+            }
             return;
         }
         List<String> required = new ArrayList<>();
@@ -187,6 +232,18 @@ final class CatalogOpenApi {
             nullability(component.getGenericType(), seen);
         }
         schema.setRequired(required.isEmpty() ? null : required);
+    }
+
+    /** Les champs d'une page contenue dans un record ({@code SearchResponse<E>}) sont tous écrits. */
+    private void requiredPage(ParameterizedType type) {
+        if (type.getRawType() != SearchResponse.class
+                || !(type.getActualTypeArguments()[0] instanceof Class<?> element)) {
+            return;
+        }
+        Schema<?> page = schemas.get("SearchResponse" + new NestedNames().name(element));
+        if (page != null && page.getProperties() != null) {
+            page.setRequired(List.copyOf(page.getProperties().keySet()));
+        }
     }
 
     private static ApiResponse json(String description, String schemaRef) {
@@ -210,7 +267,7 @@ final class CatalogOpenApi {
         return out.toString();
     }
 
-    /** Noms de schéma uniques pour les types imbriqués : {@code UserEventResponse.Suspended} → {@code UserEventResponseSuspended}. */
+    /** Noms de schéma uniques pour les types imbriqués : {@code UserAccount.Suspension} → {@code UserAccountSuspension}. */
     static final class NestedNames extends TypeNameResolver {
 
         String name(Class<?> type) {

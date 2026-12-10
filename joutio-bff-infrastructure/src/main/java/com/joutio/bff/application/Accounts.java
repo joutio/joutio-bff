@@ -2,9 +2,7 @@ package com.joutio.bff.application;
 
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.query.UserAccount;
-import com.joutio.identity.domain.query.UserAccountEvent;
 import com.joutio.identity.domain.query.UserQuery;
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import jakarta.annotation.PreDestroy;
 import org.axonframework.queryhandling.QueryGateway;
@@ -25,9 +23,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Comptes des joueurs actifs sur ce pod, tels qu'identity les sert ({@link UserQuery.GetUserQuery}) : un abonnement
- * par joueur, ouvert à sa première requête et fermé après {@value #IDLE_MINUTES} min sans requête. Chaque fait du
- * compte ({@link UserAccountEvent} : suspension, réintégration, suppression, Premium) le fait relire : identity émet
- * après avoir projeté, la relecture voit donc le fait.
+ * par joueur, ouvert à sa première requête et fermé après {@value #IDLE_MINUTES} min sans requête. Identity pousse le
+ * compte entier à chaque changement (suspension, réintégration, suppression, Premium).
  *
  * <p>Une fois la valeur initiale reçue, {@link #current(String)} répond sans aucun appel. Un abonnement perdu ou en
  * échec est retiré : la requête suivante le rouvre.</p>
@@ -103,12 +100,12 @@ public class Accounts {
 
     /** Ouvre l'abonnement hors de la map : un échec immédiat retire l'entrée sans la modifier en cours de calcul. */
     private void open(Entry entry) {
-        SubscriptionQueryResult<UserAccount, EventEnvelope> result;
+        SubscriptionQueryResult<UserAccount, UserAccount> result;
         try {
             result = queryGateway.subscriptionQuery(
                     new UserQuery.GetUserQuery(new UserIdentifier(entry.userId)),
                     QueryResponseTypes.instanceOf(UserAccount.class),
-                    QueryResponseTypes.instanceOf(EventEnvelope.class));
+                    QueryResponseTypes.instanceOf(UserAccount.class));
         } catch (RuntimeException failure) {
             entry.failed(failure);
             return;
@@ -116,7 +113,7 @@ public class Accounts {
         entry.result = result;
         // Un compte inconnu n'a pas de valeur initiale : l'abonnement se termine sans elle.
         result.initialResult().subscribe(entry::initial, entry::failed, entry::opened);
-        result.updates().subscribe(entry::update, entry::failed, entry::lost);
+        result.updates().subscribe(entry::refreshed, entry::failed, entry::lost);
     }
 
     /** L'abonnement d'un joueur et la dernière valeur de son compte. */
@@ -126,7 +123,7 @@ public class Accounts {
         private final CompletableFuture<UserAccount> initial = new CompletableFuture<>();
         private volatile CompletableFuture<UserAccount> ready = initial;
         private volatile long lastUse;
-        private SubscriptionQueryResult<UserAccount, EventEnvelope> result;
+        private SubscriptionQueryResult<UserAccount, UserAccount> result;
         private UserAccount value;
         /** Dernier compte reçu avant la valeur initiale. */
         private UserAccount pending;
@@ -147,23 +144,6 @@ public class Accounts {
             if (!loaded) {
                 initial(null);
             }
-        }
-
-        /** Un fait du compte : le compte est relu, sans bloquer. */
-        void update(EventEnvelope envelope) {
-            if (!(envelope.payload() instanceof UserAccountEvent)) {
-                return;
-            }
-            queryGateway.query(
-                            new UserQuery.GetUserQuery(new UserIdentifier(userId)),
-                            QueryResponseTypes.instanceOf(UserAccount.class))
-                    .whenComplete((account, failure) -> {
-                        if (failure != null) {
-                            failed(failure);
-                            return;
-                        }
-                        refreshed(account);
-                    });
         }
 
         /** Seule une version supérieure remplace la valeur. */

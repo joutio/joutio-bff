@@ -1,6 +1,8 @@
 package com.joutio.bff.infrastructure.in.api;
 
+import com.joutio.bff.application.command.Caller;
 import com.joutio.bff.application.query.QueryValue;
+import com.joutio.bff.application.query.Reads;
 import com.joutio.bff.application.query.Queries;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -16,6 +19,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,11 +27,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class QueryControllerTest {
 
     private final Queries queries = mock(Queries.class);
+    private final Reads reads = mock(Reads.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new QueryController(queries)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new QueryController(queries, reads)).build();
         TestSecurity.authenticate("user-1");
     }
 
@@ -52,5 +57,31 @@ class QueryControllerTest {
                 .andExpect(jsonPath("$.key").value("user-1"))
                 .andExpect(jsonPath("$.version").value(7))
                 .andExpect(jsonPath("$.payload.points").value(120));
+    }
+
+    @Test
+    void answers_a_one_shot_read_with_its_result() throws Exception {
+        when(reads.read("topic-completion", new Caller("user-1", false), Map.of("topicId", List.of("t1"))))
+                .thenReturn(CompletableFuture.completedFuture(12));
+
+        MvcResult result = mockMvc.perform(get("/api/queries/topic-completion").param("topicId", "t1"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(result))
+                .andExpect(status().isOk())
+                .andExpect(content().string("12"));
+    }
+
+    @Test
+    void answers_no_content_when_there_is_nothing_to_read() throws Exception {
+        when(reads.read("topic-rank", new Caller("user-1", false), Map.of("topicId", List.of("t1"))))
+                .thenReturn(CompletableFuture.completedFuture(null));
+
+        MvcResult result = mockMvc.perform(get("/api/queries/topic-rank").param("topicId", "t1"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(result)).andExpect(status().isNoContent());
     }
 }

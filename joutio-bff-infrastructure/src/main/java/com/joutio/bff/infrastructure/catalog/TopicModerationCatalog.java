@@ -1,9 +1,12 @@
 package com.joutio.bff.infrastructure.catalog;
 
 import com.joutio.bff.application.Requesters;
-import com.joutio.bff.application.command.Caller;
+import com.joutio.bff.application.Searches;
 import com.joutio.bff.application.command.Command;
+import com.joutio.bff.application.query.Read;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
+import com.joutio.microservice.core.infrastructure.in.api.request.FilterRequest;
+import com.joutio.microservice.core.infrastructure.in.api.request.SortRequest;
 import com.joutio.theme.domain.command.QuestionCommand;
 import com.joutio.theme.domain.command.QuestionReportCommand;
 import com.joutio.theme.domain.command.TopicCommand;
@@ -13,10 +16,21 @@ import com.joutio.theme.domain.identifier.QuestionIdentifier;
 import com.joutio.theme.domain.identifier.QuestionReportIdentifier;
 import com.joutio.theme.domain.identifier.TopicIdentifier;
 import com.joutio.theme.domain.model.ModerationNote;
+import com.joutio.theme.domain.model.QuestionDifficulty;
+import com.joutio.theme.domain.model.QuestionStatus;
 import com.joutio.theme.domain.model.QuestionSuspensionReason;
 import com.joutio.theme.domain.model.Requester;
+import com.joutio.theme.domain.model.SearchText;
+import com.joutio.theme.domain.query.EditorQuestion;
+import com.joutio.theme.domain.query.QuestionQuery;
 import com.joutio.theme.domain.query.QuestionReport;
 import com.joutio.theme.domain.query.QuestionReportQuery;
+import com.joutio.theme.domain.query.QuestionReportStats;
+import com.joutio.theme.domain.query.StaffQuestionDetail;
+import com.joutio.theme.domain.query.StaffTopicOption;
+import com.joutio.theme.domain.query.TopicQuery;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.axonframework.queryhandling.QueryGateway;
@@ -25,6 +39,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -140,5 +157,141 @@ public class TopicModerationCatalog {
 
     private static Requester staff(String userId) {
         return Requester.staff(new PlayerIdentifier(userId));
+    }
+
+    /** Tri du catalogue des questions. */
+    public enum QuestionSort {
+        RECENT_UPDATED,
+        RECENT_CREATED
+    }
+
+    /** Une file de signalements : les ouverts seulement, ou tout ce qui a été signalé. */
+    public enum QuestionReportQueue {
+        OPEN,
+        ALL
+    }
+
+    /** Tri d'une file de signalements. */
+    public enum QuestionReportSort {
+        /** Le dernier signalement le plus récent d'abord. */
+        RECENT_REPORT,
+        /** Le plus de signalements ouverts d'abord. */
+        MOST_REPORTS
+    }
+
+    /** Le catalogue complet des questions : {@code q} cherche dans les textes, sans accents ni casse. */
+    public record AdminQuestionsParams(@Nullable String q,
+                                       @Nullable String topicId,
+                                       @Nullable QuestionStatus status,
+                                       @Nullable QuestionDifficulty difficulty,
+                                       @Nullable Boolean reportedOnly,
+                                       @Nullable QuestionSort sort,
+                                       @Nullable @Min(0) Integer page,
+                                       @Nullable @Min(1) @Max(100) Integer size) {
+
+        public AdminQuestionsParams {
+            reportedOnly = Objects.requireNonNullElse(reportedOnly, false);
+            sort = Objects.requireNonNullElse(sort, QuestionSort.RECENT_UPDATED);
+            page = Objects.requireNonNullElse(page, 0);
+            size = Objects.requireNonNullElse(size, 20);
+        }
+    }
+
+    public record AdminQuestionParams(@NotBlank String questionId) {
+    }
+
+    public record AdminQuestionReportsParams(@Nullable QuestionReportQueue status,
+                                             @Nullable String topicId,
+                                             @Nullable Boolean suspended,
+                                             @Nullable QuestionReportSort sort,
+                                             @Nullable @Min(0) Integer page,
+                                             @Nullable @Min(1) @Max(100) Integer size) {
+
+        public AdminQuestionReportsParams {
+            status = Objects.requireNonNullElse(status, QuestionReportQueue.OPEN);
+            suspended = Objects.requireNonNullElse(suspended, false);
+            sort = Objects.requireNonNullElse(sort, QuestionReportSort.RECENT_REPORT);
+            page = Objects.requireNonNullElse(page, 0);
+            size = Objects.requireNonNullElse(size, 20);
+        }
+    }
+
+    @Bean
+    Read<AdminQuestionsParams> adminQuestions() {
+        return Read.page("admin-questions", AdminQuestionsParams.class, EditorQuestion.class)
+                .query((_, params) -> {
+                    List<FilterRequest> filters = new ArrayList<>();
+                    if (params.q() != null && !params.q().isBlank()) {
+                        filters.add(Searches.contains("searchText", SearchText.of(params.q()).value()));
+                    }
+                    if (params.topicId() != null) {
+                        filters.add(Searches.equalTo("topicId", params.topicId()));
+                    }
+                    if (params.status() != null) {
+                        filters.add(Searches.equalTo("status", params.status().name()));
+                    }
+                    if (params.difficulty() != null) {
+                        filters.add(Searches.equalTo("difficulty", params.difficulty().name()));
+                    }
+                    if (params.reportedOnly()) {
+                        filters.add(Searches.greaterThan("totalReports", 0));
+                    }
+                    SortRequest order = Searches.descending("updatedAt");
+                    if (params.sort() == QuestionSort.RECENT_CREATED) {
+                        order = Searches.descending("createdAt");
+                    }
+                    return new QuestionQuery.SearchEditorQuestionsQuery(
+                            Searches.of(filters, order, params.page(), params.size()));
+                })
+                .admin();
+    }
+
+    /** La file des questions signalées, groupée par question. */
+    @Bean
+    Read<AdminQuestionReportsParams> adminQuestionReports() {
+        return Read.page("admin-question-reports", AdminQuestionReportsParams.class, EditorQuestion.class)
+                .query((_, params) -> {
+                    String counted = "totalReports";
+                    if (params.status() == QuestionReportQueue.OPEN) {
+                        counted = "openReports";
+                    }
+                    List<FilterRequest> filters = new ArrayList<>();
+                    filters.add(Searches.greaterThan(counted, 0));
+                    if (params.topicId() != null) {
+                        filters.add(Searches.equalTo("topicId", params.topicId()));
+                    }
+                    if (params.suspended()) {
+                        filters.add(Searches.equalTo("status", QuestionStatus.SUSPENDED.name()));
+                    }
+                    SortRequest order = Searches.descending("lastReportedAt");
+                    if (params.sort() == QuestionReportSort.MOST_REPORTS) {
+                        order = Searches.descending("openReports");
+                    }
+                    return new QuestionQuery.SearchEditorQuestionsQuery(
+                            Searches.of(filters, order, params.page(), params.size()));
+                })
+                .admin();
+    }
+
+    @Bean
+    Read<AdminQuestionParams> adminQuestion() {
+        return Read.one("admin-question", AdminQuestionParams.class, StaffQuestionDetail.class)
+                .query((_, params) -> new QuestionQuery.GetStaffQuestionDetailQuery(
+                        new QuestionIdentifier(params.questionId())))
+                .admin();
+    }
+
+    @Bean
+    Read<Read.NoParams> adminQuestionTopics() {
+        return Read.list("admin-question-topics", Read.NoParams.class, StaffTopicOption.class)
+                .query((_, _) -> new TopicQuery.GetStaffTopicOptionsQuery())
+                .admin();
+    }
+
+    @Bean
+    Read<Read.NoParams> adminQuestionReportStats() {
+        return Read.one("admin-question-report-stats", Read.NoParams.class, QuestionReportStats.class)
+                .query((_, _) -> new QuestionReportQuery.GetQuestionReportStatsQuery())
+                .admin();
     }
 }
