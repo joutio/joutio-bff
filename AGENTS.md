@@ -26,15 +26,13 @@ y est documentée dans le même commit.
 - `application/query` : le catalogue des requêtes ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md)).
   `QuerySource` (ce que relaie le pont : destination, règle d'accès locale, requête, messages `Outgoing` versionnés),
   dont la seule forme est :
-  - `Query` : une ressource, déclarée en bean ([avenant du 2026-12-01](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-01)) :
-    - valeur entière, `Query.of(nom, GetXQuery::new, X.class, X::version)` : `QueryValue` à l'ouverture et à chaque
-      nouvelle valeur (seule `presence`, hors event store) ;
-    - agrégat servi tel quel ([avenant du 2026-12-03](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-03--le-record-du-domaine-et-ses-événements)),
-      `Query.events("game", GetGameQuery::new, Game.class, Game::version, GameEvent.class)` : le record du domaine, puis
-      ses événements (`game`, `room`, `matchmaking`, `topic`, `topic-popularity`, `topic-moderation`, `topic-follow`,
-      `question-report-thread`, `profile`, `profile-settings`, `player-popularity`, `player-follow`, `player-block`,
-      `account`, `user-status`, `duel-progress`, `badge-progress`, `rewards`, `topic-progress`, `game-reward`,
-      `notification-inbox`, `notification`).
+  - `Query` : une ressource, déclarée en bean ([avenant du 2026-12-01](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-01)),
+    agrégat servi tel quel ([avenant du 2026-12-03](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-03--le-record-du-domaine-et-ses-événements)),
+    `Query.events("game", GetGameQuery::new, Game.class, Game::version, GameEvent.class)` : le record du domaine, puis
+    ses événements (`game`, `room`, `matchmaking`, `topic`, `topic-popularity`, `topic-moderation`, `topic-follow`,
+    `question-report-thread`, `profile`, `profile-settings`, `player-popularity`, `player-follow`, `player-block`,
+    `account`, `user-status`, `presence`, `duel-progress`, `badge-progress`, `rewards`, `topic-progress`,
+    `game-reward`, `notification-inbox`, `notification`).
 
   `Queries` résout une destination et lit une valeur (`GET /api/queries/<requête>/{clé}`).
 - `application/command` : `Command.of(nom, Body.class, (user, body) -> commande)`, déclarée en bean, ou
