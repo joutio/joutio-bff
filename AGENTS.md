@@ -19,7 +19,7 @@ y est documentée dans le même commit.
   connecté, `found` : partie introuvable tant que game ne l'a pas projetée), `RoomService.rooms` (salles du joueur
   connecté, `GET /api/rooms`) ; `TopicReads` relaie aussi les listes de sujets lues une fois (`GET /api/topics/followed`,
   `/mine`, `/{id}/reported-questions`) ; `PlayerReads`, `TopicReads` et `AdminReads` (lectures REST non
-  vivantes, chacune relais d'une seule requête) ; `Accounts` (compte des joueurs actifs : le record `User` de `GetUserQuery`, tenu par les `UserEvent`, qui portent chacun le compte entier ; `null` pour un compte inconnu) ; règles
+  vivantes, chacune relais d'une seule requête) ; `Accounts` (compte des joueurs actifs : le record `UserAccount` de identity, tenu par ses événements ; `null` pour un compte inconnu) ; `SearchContents` (contenu d'une `SearchResponse` relue en records typés) ; `PresenceSessions` (sessions STOMP de présence comptées dans `presence_session` : la première d'un joueur, ou d'un joueur dans une salle, envoie l'entrée, la dernière la sortie ; renouvellement par pod, balayage des pods morts) ; règles
   `*Policy`/`*Guard` (`PremiumAccessPolicy`, qui interroge identity, `DuelLimitPolicy`, `DuelCreationGuard`,
   `TopicCreationLimitPolicy`, `AvatarEntitlementPolicy`) ; `TopicPlayability` (un départ exige un sujet publié) ;
   médias, push, partage, contenus illicites.
@@ -50,7 +50,7 @@ y est documentée dans le même commit.
 - `infrastructure/in/api` : contrôleurs minces (lectures REST, médias, push, télémétrie), `*Request` ; `BffProblemExceptionHandler` (statut du
   catalogue, délai du bus en `503 urn:joutio:bff:upstream:timeout`), passé avant le gestionnaire du SDK.
 - `infrastructure/in/websocket` : `PresenceChannelListener` (canaux de présence → commandes de
-  salle et de ticket), sessions de présence joueur, abonnements `/topic/` à destination exacte
+  salle et de ticket, via `PresenceSessions`), `PresenceSessionListener` (connexion, déconnexion après la grâce, renouvellement et balayage), abonnements `/topic/` à destination exacte
   (`TopicChannelConfiguration`) ;
   `QueryChannelConfiguration` (accès aux requêtes avant le broker, suivi des abonnements après lui),
   `QuerySubscriptions` (pont : un `subscriptionQuery` par destination et par pod, compté par références, fermé 5 s
@@ -77,9 +77,10 @@ Tables :
 - `media_asset` : déclaration de droits, sha256, quota ;
 - `push_subscription` ;
 - `expo_push_subscription` et `expo_push_delivery` ;
-- `content_notice`.
+- `content_notice` ;
+- `presence_session` : sessions STOMP de présence (joueur, salle éventuelle, pod, dernier renouvellement).
 
-Schéma dans `V1__init_bff.sql`.
+Schéma dans `V1__init_bff.sql`, puis `V2__presence_session.sql`.
 
 ## Configuration
 

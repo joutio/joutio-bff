@@ -1,6 +1,13 @@
 package com.joutio.bff.application;
 
 import com.joutio.notification.domain.event.NotificationEvent;
+import com.joutio.notification.domain.identifier.GameIdentifier;
+import com.joutio.notification.domain.identifier.NotificationIdentifier;
+import com.joutio.notification.domain.identifier.NotificationSourceIdentifier;
+import com.joutio.notification.domain.identifier.PlayerIdentifier;
+import com.joutio.notification.domain.identifier.TopicIdentifier;
+import com.joutio.notification.domain.model.ActorPseudonym;
+import com.joutio.notification.domain.model.ActorSnapshot;
 import com.joutio.notification.domain.model.NotificationType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -144,17 +151,24 @@ class WebPushDispatcherTest {
                                                                     String sourceId,
                                                                     String actorId,
                                                                     String gameId) {
+        ActorSnapshot actor = null;
+        if (actorId != null) {
+            actor = new ActorSnapshot(new PlayerIdentifier(actorId), new ActorPseudonym("Bob"));
+        }
+        GameIdentifier game = null;
+        if (gameId != null) {
+            game = new GameIdentifier(gameId);
+        }
         return new NotificationEvent.NotificationCreatedEvent(
-                "notification-1",
-                USER_ID,
+                new NotificationIdentifier("notification-1"),
+                new PlayerIdentifier(USER_ID),
                 type,
-                actorId,
-                actorId == null ? null : "Bob",
-                sourceId,
-                "topic-1",
-                gameId,
+                actor,
+                new NotificationSourceIdentifier(sourceId),
+                new TopicIdentifier("topic-1"),
+                game,
+                null,
                 Instant.parse("2026-01-01T11:00:00Z"),
-                Instant.parse("2026-01-01T10:00:00Z"),
-                null);
+                Instant.parse("2026-01-01T10:00:00Z"));
     }
 }

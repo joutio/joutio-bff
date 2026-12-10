@@ -1,19 +1,24 @@
 package com.joutio.bff.application;
 
+import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.User;
-import com.joutio.identity.domain.model.UserSuspension;
-import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.identity.domain.query.UserQuery;
-import com.joutio.player.domain.model.PlayerProfile;
-import com.joutio.player.domain.query.ProfileQuery;
-import com.joutio.theme.domain.model.TopicCategory;
-import com.joutio.theme.domain.model.Topic;
-import com.joutio.theme.domain.model.TopicStatus;
-import com.joutio.theme.domain.query.TopicQuery;
+import com.joutio.identity.domain.query.UserStatus;
 import com.joutio.microservice.core.domain.model.i18n.Language;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.model.PlayerBio;
+import com.joutio.player.domain.model.Pseudonym;
+import com.joutio.player.domain.query.PlayerProfile;
+import com.joutio.player.domain.query.ProfileQuery;
+import com.joutio.theme.domain.model.TopicDescriptions;
+import com.joutio.theme.domain.model.TopicName;
+import com.joutio.theme.domain.model.TopicNames;
+import com.joutio.theme.domain.model.TopicStatus;
+import com.joutio.theme.domain.query.Topic;
+import com.joutio.theme.domain.query.TopicQuery;
 import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.QueryGateway;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -36,8 +41,7 @@ class SharePageProfileTest {
 
     @Test
     void activePlayer_isShownWithPseudonymAndBio() {
-        stub(account(AccountStatus.ACTIVE, null),
-                profile("Nadia", "Quiz addict"));
+        stub(status(AccountStatus.ACTIVE, null), profile("Nadia", "Quiz addict"));
 
         SharePageService.SharePage page = pages.profile("u1").join();
 
@@ -48,49 +52,63 @@ class SharePageProfileTest {
 
     @Test
     void suspendedPlayer_givesTheGenericPage() {
-        stub(account(AccountStatus.SUSPENDED, Instant.now().plusSeconds(3600)),
-                profile("Nadia", null));
+        stub(status(AccountStatus.SUSPENDED, Instant.now().plusSeconds(3600)), profile("Nadia", null));
 
         assertThat(pages.profile("u1").join().title()).isEqualTo("Joutio");
     }
 
     @Test
     void unknownPlayer_givesTheGenericPage() {
-        stub(account(AccountStatus.ACTIVE, null), null);
+        stub(status(AccountStatus.ACTIVE, null), null);
 
         assertThat(pages.profile("u1").join().title()).isEqualTo("Joutio");
     }
 
     @Test
     void draftTopic_givesTheGenericPage() {
+        Topic draft = topic(TopicStatus.DRAFT);
+        Topic published = topic(TopicStatus.PUBLISHED);
         when(queryGateway.query(any(TopicQuery.GetTopicQuery.class), any(ResponseType.class)))
-                .thenReturn(CompletableFuture.completedFuture(topic(TopicStatus.DRAFT)));
+                .thenReturn(CompletableFuture.completedFuture(draft));
         assertThat(pages.topic("t1").join().appPath()).isEqualTo("/topics");
 
         when(queryGateway.query(any(TopicQuery.GetTopicQuery.class), any(ResponseType.class)))
-                .thenReturn(CompletableFuture.completedFuture(topic(TopicStatus.PUBLISHED)));
+                .thenReturn(CompletableFuture.completedFuture(published));
         assertThat(pages.topic("t1").join().title()).isEqualTo("Histoire sur Joutio : viens me défier !");
     }
 
-    private static User account(AccountStatus status, Instant until) {
-        UserSuspension suspension = status == AccountStatus.SUSPENDED ? new UserSuspension("s1", UserSuspensionReason.SPAM, null, "admin", Instant.parse("2026-01-01T00:00:00Z"), until, null, null, null, null) : null;
-        return new User("u1", "u1@joutio.test", java.util.Set.of(), Instant.parse("2026-01-01T00:00:00Z"), status,
-                suspension, null, null, null, null, 1);
+    private static UserStatus status(AccountStatus status, @Nullable Instant suspendedUntil) {
+        return new UserStatus(new UserIdentifier("u1"), status, suspendedUntil, false, null, 1);
     }
 
-    private void stub(User status, PlayerProfile profile) {
-        when(queryGateway.query(any(UserQuery.GetUserQuery.class), any(ResponseType.class)))
+    private void stub(UserStatus status, @Nullable PlayerProfile profile) {
+        when(queryGateway.query(any(UserQuery.GetUserStatusQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(status));
         when(queryGateway.query(any(ProfileQuery.GetProfileQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(profile));
     }
 
-    private static PlayerProfile profile(String pseudonym, String bio) {
-        return new PlayerProfile("u1", pseudonym, null, bio, null, null, null, 3);
+    private static PlayerProfile profile(String pseudonym, @Nullable String bio) {
+        PlayerBio playerBio = null;
+        if (bio != null) {
+            playerBio = new PlayerBio(bio);
+        }
+        return new PlayerProfile(
+                new PlayerIdentifier("u1"),
+                new Pseudonym(pseudonym),
+                null,
+                playerBio,
+                null,
+                null,
+                null,
+                3);
     }
 
     private static Topic topic(TopicStatus status) {
-        return Topic.builder().topicId("t1").names(Map.of(Language.FR, "Histoire")).category(TopicCategory.values()[0])
-                .status(status).creatorId("creator").version(1).build();
+        Topic topic = mock(Topic.class);
+        when(topic.status()).thenReturn(status);
+        when(topic.names()).thenReturn(new TopicNames(Map.of(Language.FR, new TopicName("Histoire"))));
+        when(topic.descriptions()).thenReturn(TopicDescriptions.NONE);
+        return topic;
     }
 }

@@ -2,10 +2,12 @@ package com.joutio.bff.infrastructure.catalog;
 
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.Query;
-import com.joutio.identity.domain.event.UserEvent;
-import com.joutio.identity.domain.event.UserStatusEvent;
-import com.joutio.identity.domain.model.User;
-import com.joutio.identity.domain.model.UserStatus;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.TermsVersion;
+import com.joutio.identity.domain.query.UserAccount;
+import com.joutio.identity.domain.query.UserAccountEvent;
+import com.joutio.identity.domain.query.UserStatus;
+import com.joutio.identity.domain.query.UserStatusEvent;
 import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.bff.application.AccountDeletionService;
 import com.joutio.bff.application.command.Command;
@@ -32,19 +34,26 @@ public class AccountCatalog {
     }
 
     /**
-     * Le compte tel qu'identity le stocke ({@link User}), puis chaque {@link UserEvent}, qui porte le compte entier.
-     * Le client le juge avec les règles en vigueur ({@code GET /api/account-policy}).
+     * Le compte vu par son joueur ({@link UserAccount}), puis chacun de ses faits ({@link UserAccountEvent}). Le
+     * client le juge avec les règles en vigueur ({@code GET /api/account-policy}).
      */
     @Bean
-    Query<User, UserEvent> account() {
-        return Query.events("account", UserQuery.GetUserQuery::new, User.class, User::version, UserEvent.class)
+    Query<UserAccount, UserAccountEvent> account() {
+        return Query.events("account",
+                        key -> new UserQuery.GetUserQuery(new UserIdentifier(key)),
+                        UserAccount.class,
+                        UserAccount::version,
+                        UserAccountEvent.class)
                 .access(Access.SELF);
     }
 
     /** Ce que les autres joueurs voient du compte : suspendu, Premium ; {@code null} pour un compte supprimé. */
     @Bean
     Query<UserStatus, UserStatusEvent> userStatus() {
-        return Query.events("user-status", UserQuery.GetUserStatusQuery::new, UserStatus.class, UserStatus::version,
+        return Query.events("user-status",
+                        key -> new UserQuery.GetUserStatusQuery(new UserIdentifier(key)),
+                        UserStatus.class,
+                        UserStatus::version,
                         UserStatusEvent.class)
                 .access(Access.AUTHENTICATED);
     }
@@ -53,14 +62,24 @@ public class AccountCatalog {
     @Bean
     Command<BirthDateRequest> setBirthDate() {
         return Command.of("set-birth-date", BirthDateRequest.class,
-                (user, body) -> new UserCommand.SetBirthDateCommand(user, body.birthDate(), user, Instant.now()));
+                (user, body) -> {
+                    UserIdentifier userId = new UserIdentifier(user);
+                    return new UserCommand.UpdateBirthDateCommand(
+                            userId,
+                            body.birthDate(),
+                            userId,
+                            Instant.now());
+                });
     }
 
     /** Acceptation explicite d'une version des CGU (preuve du consentement, conservée dans identity). */
     @Bean
     Command<TermsRequest> acceptTerms() {
         return Command.of("accept-terms", TermsRequest.class,
-                (user, body) -> new UserCommand.AcceptTermsCommand(user, body.version(), Instant.now()));
+                (user, body) -> new UserCommand.AcceptTermsCommand(
+                        new UserIdentifier(user),
+                        new TermsVersion(body.version()),
+                        Instant.now()));
     }
 
     /**

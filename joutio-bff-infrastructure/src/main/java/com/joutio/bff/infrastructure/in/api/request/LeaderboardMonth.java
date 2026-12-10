@@ -2,6 +2,7 @@ package com.joutio.bff.infrastructure.in.api.request;
 
 import com.joutio.bff.application.problem.BffError;
 
+import java.time.YearMonth;
 import java.util.regex.Pattern;
 
 /**
@@ -15,10 +16,10 @@ public final class LeaderboardMonth {
     }
 
     /**
-     * @return le mois normalisé, ou {@code null} si absent (le service retombe sur le mois courant).
+     * @return le mois, ou {@code null} si absent (le mois courant).
      * @throws com.joutio.bff.application.problem.BffProblem {@code INVALID_REQUEST_PARAMETER} si le format n'est pas {@code YYYY-MM}.
      */
-    public static String validate(String month) {
+    public static YearMonth validate(String month) {
         if (month == null || month.isBlank()) {
             return null;
         }
@@ -27,6 +28,6 @@ public final class LeaderboardMonth {
             throw BffError.INVALID_REQUEST_PARAMETER.problem("month must use the YYYY-MM format")
                     .with("parameter", "month");
         }
-        return normalized;
+        return YearMonth.parse(normalized);
     }
 }

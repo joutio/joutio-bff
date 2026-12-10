@@ -2,7 +2,8 @@ package com.joutio.bff.infrastructure.in.api.request;
 
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.theme.domain.model.QuestionChoice;
-import com.joutio.theme.domain.model.QuestionRules;
+import com.joutio.theme.domain.model.ImageAlt;
+import com.joutio.theme.domain.model.QuestionText;
 import org.jspecify.annotations.Nullable;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -18,9 +19,9 @@ import java.util.List;
  */
 public record QuestionContentRequest(
         @NotNull Language language,
-        @NotBlank @Size(max = QuestionRules.MAX_TEXT_LENGTH) String text,
+        @NotBlank @Size(max = QuestionText.MAX_LENGTH) String text,
         @NotEmpty @Size(min = 4, max = 4) @Valid List<AnswerRequest> answers,
-        @Nullable @Size(max = QuestionRules.MAX_IMAGE_ALT_LENGTH) String imageAlt
+        @Nullable @Size(max = ImageAlt.MAX_LENGTH) String imageAlt
 ) {
 
     public record AnswerRequest(

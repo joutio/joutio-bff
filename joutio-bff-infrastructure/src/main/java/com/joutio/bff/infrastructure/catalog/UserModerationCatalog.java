@@ -4,10 +4,15 @@ import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.command.UserReportCommand;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
+import com.joutio.identity.domain.identifier.UserReportIdentifier;
+import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
+import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
+import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.model.PremiumSource;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
 import com.joutio.identity.domain.model.UserReportResolution;
-import com.joutio.identity.domain.model.UserReportRules;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -17,6 +22,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
+import java.util.UUID;
 import java.time.Instant;
 
 /**
@@ -34,13 +40,13 @@ public class UserModerationCatalog {
     public record SuspendUserRequest(
             @NotBlank String userId,
             @NotNull UserSuspensionReason reason,
-            @Nullable @Size(max = UserReportRules.MAX_NOTE_LENGTH) String note,
+            @Nullable @Size(max = ModerationNote.MAX_LENGTH) String note,
             @Nullable Integer durationHours,
             boolean permanent) {
     }
 
     public record ReinstateUserRequest(@NotBlank String userId,
-                                       @Nullable @Size(max = UserReportRules.MAX_NOTE_LENGTH) String note) {
+                                       @Nullable @Size(max = ModerationNote.MAX_LENGTH) String note) {
     }
 
     /** {@code premiumUntil} absent : sans échéance. */
@@ -48,7 +54,7 @@ public class UserModerationCatalog {
     }
 
     public record RevokePremiumRequest(@NotBlank String userId,
-                                       @Nullable @Size(max = UserReportRules.MAX_NOTE_LENGTH) String note) {
+                                       @Nullable @Size(max = ModerationNote.MAX_LENGTH) String note) {
     }
 
     /** Un signalement, par son fil ({@code threadId} du signalement lu dans le dossier). */
@@ -56,44 +62,68 @@ public class UserModerationCatalog {
             @NotBlank String threadId,
             @NotBlank String reportId,
             @NotNull UserReportResolution resolution,
-            @Nullable @Size(max = UserReportRules.MAX_NOTE_LENGTH) String note) {
+            @Nullable @Size(max = ModerationNote.MAX_LENGTH) String note) {
     }
 
     @Bean
     Command<SuspendUserRequest> suspendUser() {
         return Command.of("suspend-user", SuspendUserRequest.class, (admin, body) -> {
             Instant now = Instant.now();
-            return new UserCommand.SuspendUserCommand(body.userId(), body.reason(), note(body.note()), admin,
-                    suspensionEnd(now, body), now);
+            return new UserCommand.SuspendUserCommand(
+                    new UserIdentifier(body.userId()),
+                    new UserSuspensionIdentifier(UUID.randomUUID().toString()),
+                    body.reason(),
+                    note(body.note()),
+                    new UserIdentifier(admin),
+                    suspensionEnd(now, body),
+                    now);
         }).admin();
     }
 
     @Bean
     Command<ReinstateUserRequest> reinstateUser() {
         return Command.of("reinstate-user", ReinstateUserRequest.class, (admin, body) ->
-                new UserCommand.ReinstateUserCommand(body.userId(), SuspensionReinstatementReason.MANUAL,
-                        note(body.note()), admin, Instant.now())).admin();
+                new UserCommand.ReinstateUserCommand(
+                        new UserIdentifier(body.userId()),
+                        SuspensionReinstatementReason.MANUAL,
+                        note(body.note()),
+                        new UserIdentifier(admin),
+                        Instant.now())).admin();
     }
 
     /** Support, testeurs, gestes commerciaux : source {@code MANUAL}. */
     @Bean
     Command<GrantPremiumRequest> grantPremium() {
         return Command.of("grant-premium", GrantPremiumRequest.class, (admin, body) ->
-                new UserCommand.GrantPremiumCommand(body.userId(), PremiumSource.MANUAL, body.premiumUntil(), admin,
+                new UserCommand.GrantPremiumCommand(
+                        new UserIdentifier(body.userId()),
+                        new UserPremiumIdentifier(UUID.randomUUID().toString()),
+                        PremiumSource.MANUAL,
+                        body.premiumUntil(),
+                        new UserIdentifier(admin),
                         Instant.now())).admin();
     }
 
     @Bean
     Command<RevokePremiumRequest> revokePremium() {
         return Command.of("revoke-premium", RevokePremiumRequest.class, (admin, body) ->
-                new UserCommand.RevokePremiumCommand(body.userId(), note(body.note()), admin, Instant.now())).admin();
+                new UserCommand.RevokePremiumCommand(
+                        new UserIdentifier(body.userId()),
+                        note(body.note()),
+                        new UserIdentifier(admin),
+                        Instant.now())).admin();
     }
 
     @Bean
     Command<ResolveUserReportRequest> resolveUserReport() {
         return Command.of("resolve-user-report", ResolveUserReportRequest.class, (admin, body) ->
-                new UserReportCommand.ResolveUserReportCommand(body.threadId(), body.reportId(), body.resolution(),
-                        admin, note(body.note()), Instant.now())).admin();
+                new UserReportCommand.ResolveUserReportCommand(
+                        new UserReportThreadIdentifier(body.threadId()),
+                        new UserReportIdentifier(body.reportId()),
+                        body.resolution(),
+                        new UserIdentifier(admin),
+                        note(body.note()),
+                        Instant.now())).admin();
     }
 
     static @Nullable Instant suspensionEnd(Instant now, SuspendUserRequest request) {
@@ -115,7 +145,10 @@ public class UserModerationCatalog {
         return now.plus(Duration.ofHours(hours));
     }
 
-    private static @Nullable String note(@Nullable String note) {
-        return note == null || note.isBlank() ? null : note.trim();
+    private static @Nullable ModerationNote note(@Nullable String note) {
+        if (note == null || note.isBlank()) {
+            return null;
+        }
+        return new ModerationNote(note);
     }
 }

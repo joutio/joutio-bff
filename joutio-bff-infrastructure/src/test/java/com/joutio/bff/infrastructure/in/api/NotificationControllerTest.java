@@ -1,7 +1,11 @@
 package com.joutio.bff.infrastructure.in.api;
 
 import com.joutio.bff.application.PlayerReads;
-import com.joutio.notification.domain.model.NotificationPage;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import com.joutio.notification.domain.identifier.PlayerIdentifier;
+import com.joutio.notification.domain.model.DisabledCategories;
+import com.joutio.notification.domain.query.NotificationPreferences;
+import java.util.Set;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
@@ -39,9 +43,9 @@ class NotificationControllerTest {
     @Test
     void list_relays_the_page_of_the_connected_player() throws Exception {
         when(reads.notifications(USER_ID, true, 0, 20)).thenReturn(
-                CompletableFuture.completedFuture(new NotificationPage(List.of(), 0, 20, 0, 0, true, true)));
+                CompletableFuture.completedFuture(new SearchResponse<>(List.of(), 0, 20, 0, 0, List.of(), true, true, true)));
 
-        MvcResult result = mockMvc.perform(get("/api/notifications").param("unreadOnly", "true"))
+        MvcResult result = mockMvc.perform(get("/api/notifications").param("unread", "true"))
                 .andExpect(request().asyncStarted())
                 .andReturn();
 
@@ -51,7 +55,8 @@ class NotificationControllerTest {
 
     @Test
     void preferences_are_those_of_the_connected_player() throws Exception {
-        when(reads.notificationPreferences(USER_ID)).thenReturn(CompletableFuture.completedFuture(List.of()));
+        when(reads.notificationPreferences(USER_ID)).thenReturn(CompletableFuture.completedFuture(new NotificationPreferences(
+                new PlayerIdentifier(USER_ID), new DisabledCategories(Set.of()), 1)));
 
         MvcResult result = mockMvc.perform(get("/api/notification-preferences"))
                 .andExpect(request().asyncStarted())

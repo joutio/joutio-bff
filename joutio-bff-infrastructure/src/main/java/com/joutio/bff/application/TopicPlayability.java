@@ -2,8 +2,9 @@ package com.joutio.bff.application;
 
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.theme.domain.exception.TopicProblems;
-import com.joutio.theme.domain.model.Topic;
+import com.joutio.theme.domain.identifier.TopicIdentifier;
 import com.joutio.theme.domain.model.TopicStatus;
+import com.joutio.theme.domain.query.Topic;
 import com.joutio.theme.domain.query.TopicQuery;
 import org.axonframework.queryhandling.QueryGateway;
 
@@ -16,9 +17,10 @@ public final class TopicPlayability {
     }
 
     public static CompletableFuture<Void> requirePlayable(QueryGateway queries, String topicId) {
-        return queries.query(new TopicQuery.GetTopicByIdQuery(topicId), QueryResponseTypes.instanceOf(Topic.class))
+        TopicIdentifier id = new TopicIdentifier(topicId);
+        return queries.query(new TopicQuery.GetTopicQuery(id), QueryResponseTypes.instanceOf(Topic.class))
                 .thenAccept(topic -> {
-                    if (topic.status() != TopicStatus.PUBLISHED) {
+                    if (topic == null || topic.status() != TopicStatus.PUBLISHED) {
                         throw new TopicProblems.TopicUnavailableProblem(topicId);
                     }
                 });

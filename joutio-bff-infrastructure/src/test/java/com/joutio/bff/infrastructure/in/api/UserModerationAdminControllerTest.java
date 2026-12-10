@@ -2,9 +2,8 @@ package com.joutio.bff.infrastructure.in.api;
 
 import com.joutio.bff.application.AdminReads;
 import com.joutio.bff.infrastructure.in.api.problem.BffProblemExceptionHandler;
-import com.joutio.identity.domain.model.AdminUserFilter;
-import com.joutio.identity.domain.model.AdminUserPage;
-import com.joutio.identity.domain.model.UserReportStats;
+import com.joutio.identity.domain.query.UserReportStats;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +15,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
@@ -60,8 +60,9 @@ class UserModerationAdminControllerTest {
 
     @Test
     void catalogue_passes_the_ids_found_by_pseudonym() throws Exception {
-        when(adminReads.users(eq(new AdminUserFilter(null, List.of("u1", "u2"), null, true)), eq(0), eq(20)))
-                .thenReturn(CompletableFuture.completedFuture(AdminUserPage.of(List.of(), 0, 20, 0)));
+        when(adminReads.users(isNull(), eq(List.of("u1", "u2")), isNull(), eq(true), eq(0), eq(20)))
+                .thenReturn(CompletableFuture.completedFuture(
+                        new SearchResponse<>(List.of(), 0, 20, 0, 0, List.of(), true, true, true)));
 
         MvcResult result = mockMvc.perform(get("/api/admin/users")
                         .param("userIds", "u1", "u2")

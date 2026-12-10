@@ -1,9 +1,10 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
 import com.joutio.bff.application.Matchmakings;
-import com.joutio.bff.application.RoomService;
-import com.joutio.matchmaking.domain.exception.RoomExceptions;
-import com.joutio.matchmaking.domain.model.RoomLeaveReason;
+import com.joutio.bff.application.PresenceSessions;
+import com.joutio.matchmaking.domain.exception.RoomProblems;
+import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
+import com.joutio.matchmaking.domain.model.MatchmakingCancelReason;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -38,18 +39,18 @@ class PresenceChannelListenerTest {
 
     private static final Principal USER = () -> "u1";
 
-    private final RoomService rooms = mock(RoomService.class);
+    private final PresenceSessions sessions = mock(PresenceSessions.class);
     private final Matchmakings tickets = mock(Matchmakings.class);
     private final SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
     private final PresenceChannelListener listener =
-            new PresenceChannelListener(rooms, tickets, messaging, Duration.ofMillis(50), Duration.ofMillis(600));
+            new PresenceChannelListener(sessions, tickets, messaging, Duration.ofMillis(600));
 
     PresenceChannelListenerTest() {
-        when(rooms.join(anyString(), anyString(), anyString()))
+        when(sessions.enterRoom(anyString(), anyString(), anyString()))
                 .thenReturn(CompletableFuture.completedFuture(null));
-        when(rooms.leave(anyString(), anyString(), anyString(), any()))
+        when(sessions.retryEnterRoom(anyString(), anyString()))
                 .thenReturn(CompletableFuture.completedFuture(null));
-        when(tickets.cancel(anyString(), anyString(), anyString()))
+        when(tickets.cancel(anyString(), anyString(), any()))
                 .thenReturn(CompletableFuture.completedFuture(null));
     }
 
@@ -62,7 +63,7 @@ class PresenceChannelListenerTest {
     void subscribingToARoomChannel_entersTheRoomWithTheSession() {
         listener.onSubscribe(subscribe("s1", "sub-1", "/topic/rooms/r1/presence"));
 
-        verify(rooms).join("r1", "u1", "s1");
+        verify(sessions).enterRoom("s1", "u1", "r1");
     }
 
     @Test
@@ -70,7 +71,7 @@ class PresenceChannelListenerTest {
         listener.onSubscribe(subscribe("s1", "sub-1", "/topic/rooms/r1"));
         listener.onSubscribe(subscribe("s1", "sub-2", "/topic/matchmaking/tickets/k1"));
 
-        verify(rooms, never()).join(anyString(), anyString(), anyString());
+        verify(sessions, never()).enterRoom(anyString(), anyString(), anyString());
         assertThat(listener.openChannels()).isZero();
     }
 
@@ -80,28 +81,28 @@ class PresenceChannelListenerTest {
 
         listener.onUnsubscribe(unsubscribe("s1", "sub-1"));
 
-        verify(rooms).leave("r1", "u1", "s1", RoomLeaveReason.LEFT);
+        verify(sessions).leaveRoom("s1", "u1", "r1");
         assertThat(listener.openChannels()).isZero();
     }
 
     @Test
-    void disconnecting_leavesTheRoomAfterTheGrace() {
+    void disconnecting_leavesTheRoomToTheSession() {
         listener.onSubscribe(subscribe("s1", "sub-1", "/topic/rooms/r1/presence"));
 
         listener.onDisconnect(disconnect("s1"));
 
-        verify(rooms, never()).leave(anyString(), anyString(), anyString(), any());
-        verify(rooms, timeout(1000)).leave("r1", "u1", "s1", RoomLeaveReason.DISCONNECTED);
+        verify(sessions, never()).leaveRoom(anyString(), anyString(), anyString());
+        assertThat(listener.openChannels()).isZero();
     }
 
     @Test
     void leavingTheSearchScreen_cancelsTheTicket() {
         listener.onSubscribe(subscribe("s1", "sub-1", "/topic/matchmaking/tickets/k1/presence"));
-        verify(rooms, never()).join(anyString(), anyString(), anyString());
+        verify(sessions, never()).enterRoom(anyString(), anyString(), anyString());
 
         listener.onUnsubscribe(unsubscribe("s1", "sub-1"));
 
-        verify(tickets).cancel("u1", "k1", "PLAYER_LEFT");
+        verify(tickets).cancel("u1", "k1", MatchmakingCancelReason.PLAYER_LEFT);
     }
 
     @Test
@@ -110,16 +111,15 @@ class PresenceChannelListenerTest {
 
         listener.onDisconnect(disconnect("s1"));
 
-        verify(tickets).cancel("u1", "k1", "PLAYER_LEFT");
+        verify(tickets).cancel("u1", "k1", MatchmakingCancelReason.PLAYER_LEFT);
     }
 
     @Test
     @SuppressWarnings("unchecked")
     void refusedEntry_isPushedToThePlayer() {
-        when(rooms.join("r1", "u1", "s1"))
-                .thenReturn(
-                        CompletableFuture.failedFuture(
-                                new IllegalStateException("Cette salle a déjà un second participant")));
+        when(sessions.enterRoom("s1", "u1", "r1"))
+                .thenReturn(CompletableFuture.failedFuture(
+                        new IllegalStateException("Cette salle a déjà un second participant")));
 
         listener.onSubscribe(subscribe("s1", "sub-1", "/topic/rooms/r1/presence"));
 
@@ -127,24 +127,26 @@ class PresenceChannelListenerTest {
         verify(messaging).convertAndSendToUser(eq("u1"), eq("/queue/room-presence"), payload.capture());
         Map<String, Object> body = (Map<String, Object>) payload.getValue();
         assertThat(body).containsEntry("roomId", "r1").containsKey("problem");
+        verify(sessions).abandonRoom("s1", "u1", "r1");
     }
 
     @Test
     void roomNotYetProjected_isRetriedUntilItExists() {
-        when(rooms.join("r1", "u1", "s1"))
-                .thenReturn(CompletableFuture.failedFuture(notFound()))
+        when(sessions.enterRoom("s1", "u1", "r1")).thenReturn(CompletableFuture.failedFuture(notFound()));
+        when(sessions.retryEnterRoom("u1", "r1"))
                 .thenReturn(CompletableFuture.failedFuture(notFound()))
                 .thenReturn(CompletableFuture.completedFuture(null));
 
         listener.onSubscribe(subscribe("s1", "sub-1", "/topic/rooms/r1/presence"));
 
-        verify(rooms, timeout(2000).times(3)).join("r1", "u1", "s1");
+        verify(sessions, timeout(2000).times(2)).retryEnterRoom("u1", "r1");
         verify(messaging, never()).convertAndSendToUser(anyString(), anyString(), any(Object.class));
     }
 
     @Test
     void roomStillUnknownAfterTheGrace_isRefused() {
-        when(rooms.join("r1", "u1", "s1")).thenReturn(CompletableFuture.failedFuture(notFound()));
+        when(sessions.enterRoom("s1", "u1", "r1")).thenReturn(CompletableFuture.failedFuture(notFound()));
+        when(sessions.retryEnterRoom("u1", "r1")).thenReturn(CompletableFuture.failedFuture(notFound()));
 
         listener.onSubscribe(subscribe("s1", "sub-1", "/topic/rooms/r1/presence"));
 
@@ -154,18 +156,19 @@ class PresenceChannelListenerTest {
 
     @Test
     void leavingDuringTheGrace_stopsTheRetries() {
-        when(rooms.join("r1", "u1", "s1")).thenReturn(CompletableFuture.failedFuture(notFound()));
+        when(sessions.enterRoom("s1", "u1", "r1")).thenReturn(CompletableFuture.failedFuture(notFound()));
+        when(sessions.retryEnterRoom("u1", "r1")).thenReturn(CompletableFuture.failedFuture(notFound()));
 
         listener.onSubscribe(subscribe("s1", "sub-1", "/topic/rooms/r1/presence"));
         listener.onUnsubscribe(unsubscribe("s1", "sub-1"));
 
         verify(messaging, after(1000).never())
                 .convertAndSendToUser(anyString(), anyString(), any(Object.class));
-        verify(rooms, atMost(2)).join("r1", "u1", "s1");
+        verify(sessions, atMost(1)).retryEnterRoom("u1", "r1");
     }
 
-    private static RoomExceptions.RoomNotFoundProblem notFound() {
-        return new RoomExceptions.RoomNotFoundProblem("r1");
+    private static RoomProblems.RoomNotFoundProblem notFound() {
+        return new RoomProblems.RoomNotFoundProblem(new RoomIdentifier("r1"));
     }
 
     @Test
@@ -174,7 +177,7 @@ class PresenceChannelListenerTest {
                 frame(SimpMessageType.SUBSCRIBE, "s1", "sub-1", "/topic/rooms/r1/presence");
         listener.onSubscribe(new SessionSubscribeEvent(this, message, null));
 
-        verify(rooms, never()).join(anyString(), anyString(), anyString());
+        verify(sessions, never()).enterRoom(anyString(), anyString(), anyString());
     }
 
     private SessionSubscribeEvent subscribe(String session, String subscription, String destination) {

@@ -20,7 +20,7 @@ public class ExpoNotificationPublisher {
         this.service=service; this.store=store;
     }
     @EventHandler public void on(NotificationEvent.NotificationCreatedEvent event) { service.enqueue(event); }
-    @EventHandler public void on(NotificationEvent.NotificationDeletedEvent event) { store.cancel(event.notificationId()); }
-    @EventHandler public void on(UserEvent.UserAccountDeletedEvent event) { store.deleteUser(event.userId()); }
-    @EventHandler public void on(UserEvent.UserSuspendedEvent event) { store.deleteUser(event.userId()); }
+    @EventHandler public void on(NotificationEvent.NotificationDeletedEvent event) { store.cancel(event.notificationId().value()); }
+    @EventHandler public void on(UserEvent.UserAccountDeletedEvent event) { store.deleteUser(event.userId().value()); }
+    @EventHandler public void on(UserEvent.UserSuspendedEvent event) { store.deleteUser(event.userId().value()); }
 }

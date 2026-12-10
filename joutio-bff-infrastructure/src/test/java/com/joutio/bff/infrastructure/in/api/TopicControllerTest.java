@@ -6,9 +6,10 @@ import com.joutio.bff.application.TopicReads;
 import com.joutio.bff.infrastructure.in.api.problem.BffProblemExceptionHandler;
 import com.joutio.bff.infrastructure.in.api.request.LeaderboardPeriod;
 import com.joutio.bff.application.LeaderboardScope;
-import com.joutio.bff.infrastructure.in.api.response.PageResponse;
+import com.joutio.bff.application.TopicListService.TopicSort;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import java.time.YearMonth;
 import com.joutio.theme.domain.model.TopicCategory;
-import com.joutio.leaderboard.domain.model.LeaderboardPage;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,8 +63,9 @@ class TopicControllerTest {
 
     @Test
     void list_uses_default_pagination() throws Exception {
-        when(topicViewService.list(eq(USER_ID), isNull(), isNull(), eq(false), isNull(), eq(0), eq(24)))
-                .thenReturn(CompletableFuture.completedFuture(PageResponse.of(List.of(), 0, 24, 0)));
+        when(topicViewService.list(eq(USER_ID), isNull(), isNull(), eq(false), eq(TopicSort.POPULAR), eq(0), eq(24)))
+                .thenReturn(CompletableFuture.completedFuture(
+                        new SearchResponse<>(List.of(), 0, 24, 0, 0, List.of(), true, true, true)));
 
         MvcResult result = mockMvc.perform(get("/api/topics"))
                 .andExpect(request().asyncStarted())
@@ -98,9 +100,9 @@ class TopicControllerTest {
     @Test
     void leaderboard_passes_requested_month() throws Exception {
         when(topicReads.board(eq(USER_ID), eq("topic-1"), eq(LeaderboardPeriod.MONTHLY),
-                eq("2026-08"), eq(LeaderboardScope.WORLD), eq(0), eq(25)))
-                .thenReturn(CompletableFuture.completedFuture(
-                        new TopicReads.Board(new LeaderboardPage(List.of(), 0, 25, 0, 0), null)));
+                eq(YearMonth.of(2026, 8)), eq(LeaderboardScope.WORLD), eq(0), eq(25)))
+                .thenReturn(CompletableFuture.completedFuture(new TopicReads.Board(
+                        new SearchResponse<>(List.of(), 0, 25, 0, 0, List.of(), true, true, true), null)));
 
         MvcResult result = mockMvc.perform(get("/api/topics/topic-1/leaderboard")
                         .param("period", "MONTHLY")
@@ -113,7 +115,7 @@ class TopicControllerTest {
                 .andExpect(jsonPath("$.page.totalElements").value(0));
 
         verify(topicReads).board(USER_ID, "topic-1", LeaderboardPeriod.MONTHLY,
-                "2026-08", LeaderboardScope.WORLD, 0, 25);
+                YearMonth.of(2026, 8), LeaderboardScope.WORLD, 0, 25);
     }
 
 }

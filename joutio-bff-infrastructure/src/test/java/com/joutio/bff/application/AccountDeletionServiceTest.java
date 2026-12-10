@@ -3,10 +3,11 @@ package com.joutio.bff.application;
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.domain.query.UserAccount;
 import com.joutio.identity.domain.query.UserQuery;
 import java.time.Instant;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import org.axonframework.messaging.responsetypes.ResponseType;
@@ -25,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 class AccountDeletionServiceTest {
 
-    private static final User ACCOUNT = new User("u1", "u1@joutio.io", Set.of(), Instant.parse("2026-01-01T00:00:00Z"));
+    private static final UserAccount ACCOUNT = account(AccountStatus.ACTIVE);
 
     private final IdentityAuthClient auth = mock(IdentityAuthClient.class);
     private final QueryGateway queryGateway = mock(QueryGateway.class);
@@ -39,7 +40,7 @@ class AccountDeletionServiceTest {
 
         UserCommand.DeleteAccountCommand command = service.command("u1", "123456").join();
 
-        assertThat(command.userId()).isEqualTo("u1");
+        assertThat(command.userId()).isEqualTo(new UserIdentifier("u1"));
     }
 
     @Test
@@ -54,19 +55,34 @@ class AccountDeletionServiceTest {
 
     @Test
     void waits_until_identity_has_projected_the_deletion() {
-        account(ACCOUNT, ACCOUNT.withStatus(AccountStatus.DELETED, null));
+        account(ACCOUNT, account(AccountStatus.DELETED));
 
         service.awaitDeleted("u1").join();
 
-        verify(queryGateway, times(2)).query(isA(UserQuery.FindUserQuery.class), any(ResponseType.class));
+        verify(queryGateway, times(2)).query(isA(UserQuery.GetUserQuery.class), any(ResponseType.class));
+    }
+
+    private static UserAccount account(AccountStatus status) {
+        return new UserAccount(
+                new UserIdentifier("u1"),
+                new EmailAddress("u1@joutio.io"),
+                Set.of(),
+                Instant.parse("2026-01-01T00:00:00Z"),
+                status,
+                null,
+                null,
+                null,
+                null,
+                null,
+                1);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private void account(User first, User... next) {
+    private void account(UserAccount first, UserAccount... next) {
         CompletableFuture[] following = java.util.Arrays.stream(next)
-                .map(user -> CompletableFuture.completedFuture(Optional.of(user)))
+                .map(CompletableFuture::completedFuture)
                 .toArray(CompletableFuture[]::new);
-        when((CompletableFuture) queryGateway.query(isA(UserQuery.FindUserQuery.class), any(ResponseType.class)))
-                .thenReturn(CompletableFuture.completedFuture(Optional.of(first)), following);
+        when((CompletableFuture) queryGateway.query(isA(UserQuery.GetUserQuery.class), any(ResponseType.class)))
+                .thenReturn(CompletableFuture.completedFuture(first), following);
     }
 }

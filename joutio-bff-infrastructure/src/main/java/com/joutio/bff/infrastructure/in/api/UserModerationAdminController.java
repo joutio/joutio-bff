@@ -2,14 +2,13 @@ package com.joutio.bff.infrastructure.in.api;
 
 import com.joutio.bff.application.AdminReads;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.AdminUserDetailResponse;
-import com.joutio.identity.domain.model.AdminUserFilter;
-import com.joutio.identity.domain.model.AdminUserPage;
-import com.joutio.identity.domain.model.UserReportSort;
-import com.joutio.identity.domain.model.UserReportStats;
-import com.joutio.identity.domain.model.UserReportStatus;
-import com.joutio.identity.domain.model.UserReportSummaryFilter;
-import com.joutio.player.domain.model.PlayerProfile;
+import com.joutio.bff.application.AdminReads.ReportQueue;
+import com.joutio.bff.application.AdminReads.ReportSort;
+import com.joutio.identity.domain.query.AdminUser;
+import com.joutio.identity.domain.query.AdminUserDetail;
+import com.joutio.identity.domain.query.UserReportStats;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import com.joutio.player.domain.query.PlayerProfile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,14 +38,13 @@ public class UserModerationAdminController {
     }
 
     @GetMapping("/user-reports")
-    public CompletableFuture<ResponseEntity<AdminUserPage>> reportedUsers(
-            @RequestParam(defaultValue = "OPEN") UserReportStatus status,
+    public CompletableFuture<ResponseEntity<SearchResponse<AdminUser>>> reportedUsers(
+            @RequestParam(defaultValue = "OPEN") ReportQueue status,
             @RequestParam(required = false) Boolean suspended,
-            @RequestParam(defaultValue = "RECENT_REPORT") UserReportSort sort,
+            @RequestParam(defaultValue = "RECENT_REPORT") ReportSort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return adminReads.reportedUsers(new UserReportSummaryFilter(status, suspended), sort, safePage(page),
-                        safeSize(size))
+        return adminReads.reportedUsers(status, suspended, sort, safePage(page), safeSize(size))
                 .thenApply(ResponseEntity::ok);
     }
 
@@ -60,19 +58,19 @@ public class UserModerationAdminController {
      * comptes trouvés par pseudonyme ({@code /player-suggestions}), vide = aucun.
      */
     @GetMapping("/users")
-    public CompletableFuture<ResponseEntity<AdminUserPage>> users(
+    public CompletableFuture<ResponseEntity<SearchResponse<AdminUser>>> users(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) List<String> userIds,
             @RequestParam(required = false) AccountStatus status,
             @RequestParam(defaultValue = "false") boolean reportedOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return adminReads.users(new AdminUserFilter(q, userIds, status, reportedOnly), safePage(page), safeSize(size))
+        return adminReads.users(q, userIds, status, reportedOnly, safePage(page), safeSize(size))
                 .thenApply(ResponseEntity::ok);
     }
 
     @GetMapping("/users/{userId}")
-    public CompletableFuture<ResponseEntity<AdminUserDetailResponse>> user(@PathVariable String userId) {
+    public CompletableFuture<ResponseEntity<AdminUserDetail>> user(@PathVariable String userId) {
         return adminReads.user(userId).thenApply(ResponseEntity::ok);
     }
 

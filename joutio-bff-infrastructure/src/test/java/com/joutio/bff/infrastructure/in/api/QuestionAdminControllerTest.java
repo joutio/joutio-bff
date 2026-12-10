@@ -2,9 +2,11 @@ package com.joutio.bff.infrastructure.in.api;
 
 import com.joutio.bff.application.AdminReads;
 import com.joutio.bff.infrastructure.in.api.problem.BffProblemExceptionHandler;
-import com.joutio.theme.domain.model.QuestionEditorPage;
-import com.joutio.theme.domain.model.QuestionReportStats;
-import com.joutio.theme.domain.model.QuestionReportStatus;
+import com.joutio.bff.application.AdminReads.QuestionSort;
+import com.joutio.bff.application.AdminReads.ReportQueue;
+import com.joutio.bff.application.AdminReads.ReportSort;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import com.joutio.theme.domain.query.QuestionReportStats;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,8 +18,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
@@ -47,9 +49,10 @@ class QuestionAdminControllerTest {
 
     @Test
     void reported_questions_relay_the_page_of_theme() throws Exception {
-        when(adminReads.reportedQuestions(argThat(filter -> filter.status() == QuestionReportStatus.OPEN), any(),
+        when(adminReads.reportedQuestions(eq(ReportQueue.OPEN), isNull(), isNull(), eq(ReportSort.RECENT_REPORT),
                 eq(0), eq(20)))
-                .thenReturn(CompletableFuture.completedFuture(QuestionEditorPage.of(List.of(), 0, 20, 0)));
+                .thenReturn(CompletableFuture.completedFuture(
+                        new SearchResponse<>(List.of(), 0, 20, 0, 0, List.of(), true, true, true)));
 
         MvcResult result = mockMvc.perform(get("/api/admin/question-reports"))
                 .andExpect(request().asyncStarted())
@@ -77,8 +80,9 @@ class QuestionAdminControllerTest {
 
     @Test
     void page_size_is_capped() throws Exception {
-        when(adminReads.questions(any(), any(), eq(0), eq(100)))
-                .thenReturn(CompletableFuture.completedFuture(QuestionEditorPage.of(List.of(), 0, 100, 0)));
+        when(adminReads.questions(any(), any(), any(), any(), eq(false), eq(QuestionSort.RECENT_UPDATED), eq(0), eq(100)))
+                .thenReturn(CompletableFuture.completedFuture(
+                        new SearchResponse<>(List.of(), 0, 100, 0, 0, List.of(), true, true, true)));
 
         MvcResult result = mockMvc.perform(get("/api/admin/questions").param("size", "500"))
                 .andExpect(request().asyncStarted())

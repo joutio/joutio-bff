@@ -1,11 +1,12 @@
 package com.joutio.bff.application;
 
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.player.domain.model.PlayerProfile;
+import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
+import com.joutio.player.domain.query.PlayerProfile;
 import com.joutio.player.domain.query.ProfileQuery;
-import com.joutio.theme.domain.model.TopicCardResponse;
-import com.joutio.theme.domain.model.TopicCardsPage;
-import com.joutio.theme.domain.model.TopicSort;
+import com.joutio.theme.domain.model.SearchText;
+import com.joutio.theme.domain.model.TopicStatus;
+import com.joutio.theme.domain.query.TopicCard;
 import com.joutio.theme.domain.query.TopicQuery;
 import org.axonframework.queryhandling.QueryGateway;
 import org.springframework.stereotype.Service;
@@ -28,22 +29,35 @@ public class SuggestionService {
 
     private final QueryGateway queryGateway;
 
-    public SuggestionService(QueryGateway queryGateway) {
+    private final SearchContents contents;
+
+    public SuggestionService(QueryGateway queryGateway, SearchContents contents) {
         this.queryGateway = queryGateway;
+        this.contents = contents;
     }
 
     public CompletableFuture<Suggestions> suggest(String query, int limit) {
         if (query == null || query.isBlank()) {
             return CompletableFuture.completedFuture(Suggestions.NONE);
         }
+        SearchRequest request = Searches.of(
+                List.of(
+                        Searches.equalTo("status", TopicStatus.PUBLISHED.name()),
+                        Searches.contains("searchText", SearchText.of(query).value())),
+                Searches.descending("followers"),
+                0,
+                limit);
         CompletableFuture<List<String>> topics = queryGateway.query(
-                        new TopicQuery.GetTopicCardsPageQuery(query, null, null, TopicSort.POPULAR, 0, limit),
-                        QueryResponseTypes.instanceOf(TopicCardsPage.class))
-                .thenApply(page -> page.content().stream().map(TopicCardResponse::topicId).toList());
+                        new TopicQuery.SearchTopicCardsQuery(request),
+                        QueryResponseTypes.searchResponseOf(TopicCard.class))
+                .thenApply(page -> contents.of(page, TopicCard.class)
+                        .stream()
+                        .map(card -> card.topicId().value())
+                        .toList());
         CompletableFuture<List<String>> players = queryGateway.query(
                         new ProfileQuery.GetProfileSuggestionsQuery(query, limit),
                         QueryResponseTypes.multipleInstancesOf(PlayerProfile.class))
-                .thenApply(profiles -> profiles.stream().map(PlayerProfile::userId).toList());
+                .thenApply(profiles -> profiles.stream().map(profile -> profile.playerId().value()).toList());
         return topics.thenCombine(players, Suggestions::new);
     }
 }

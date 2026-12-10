@@ -3,8 +3,9 @@ package com.joutio.bff.infrastructure.in.api;
 import com.joutio.bff.application.PlayerReads;
 import com.joutio.bff.infrastructure.in.api.request.PageParams;
 import com.joutio.microservice.security.SecurityHelper;
-import com.joutio.notification.domain.model.NotificationPage;
-import com.joutio.notification.domain.model.NotificationPreference;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import com.joutio.notification.domain.query.Notification;
+import com.joutio.notification.domain.query.NotificationPreferences;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -29,16 +30,16 @@ public class NotificationController {
     }
 
     @GetMapping("/api/notifications")
-    public CompletableFuture<ResponseEntity<NotificationPage>> list(
-            @RequestParam(defaultValue = "false") boolean unreadOnly,
+    public CompletableFuture<ResponseEntity<SearchResponse<Notification>>> list(
+            @RequestParam(defaultValue = "false") boolean unread,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         PageParams.validate(page, size, MAX_PAGE_SIZE);
-        return reads.notifications(SecurityHelper.getUserId(), unreadOnly, page, size).thenApply(ResponseEntity::ok);
+        return reads.notifications(SecurityHelper.getUserId(), unread, page, size).thenApply(ResponseEntity::ok);
     }
 
     @GetMapping("/api/notification-preferences")
-    public CompletableFuture<ResponseEntity<List<NotificationPreference>>> preferences() {
+    public CompletableFuture<ResponseEntity<NotificationPreferences>> preferences() {
         return reads.notificationPreferences(SecurityHelper.getUserId()).thenApply(ResponseEntity::ok);
     }
 }

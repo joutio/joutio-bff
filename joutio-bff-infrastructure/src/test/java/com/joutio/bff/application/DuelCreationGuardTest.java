@@ -1,9 +1,9 @@
 package com.joutio.bff.application;
 
 import com.joutio.bff.application.problem.BffError;
-import com.joutio.matchmaking.domain.model.Room;
 import com.joutio.matchmaking.domain.model.RoomOrigin;
 import com.joutio.matchmaking.domain.model.RoomStatus;
+import com.joutio.matchmaking.domain.query.Room;
 import com.joutio.matchmaking.domain.query.RoomQuery;
 import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.QueryGateway;
@@ -11,7 +11,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -32,8 +31,6 @@ class DuelCreationGuardTest {
     private static final String ME = "me";
     private static final String OTHER = "other";
     private static final String TOPIC = "topic-1";
-    private static final Instant NOW = Instant.now();
-
     private final QueryGateway queryGateway = mock(QueryGateway.class);
     private final DuelLimitPolicy limits = mock(DuelLimitPolicy.class);
     private final DuelCreationGuard guard = new DuelCreationGuard(queryGateway, limits);
@@ -151,23 +148,11 @@ class DuelCreationGuardTest {
     }
 
     private static Room bot(String id, String initiator, String topic) {
-        return room(id, initiator, null, topic, RoomOrigin.BOT, RoomStatus.WAITING_PLAYERS).toBuilder()
-                .vsBot(true)
-                .build();
+        return room(id, initiator, "joutio-system", topic, RoomOrigin.BOT, RoomStatus.WAITING_PLAYERS);
     }
 
     private static Room room(
             String id, String initiator, String opponent, String topic, RoomOrigin origin, RoomStatus status) {
-        return Room.builder()
-                .roomId(id)
-                .topicId(topic)
-                .initiatorId(initiator)
-                .opponentId(opponent)
-                .origin(origin)
-                .status(status)
-                .createdAt(NOW)
-                .expiresAt(NOW.plusSeconds(60))
-                .updatedAt(NOW)
-                .build();
+        return TestRooms.room(id, initiator, opponent, topic, origin, status);
     }
 }

@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.in.api.request;
 
 import com.joutio.theme.domain.model.QuestionChoice;
-import com.joutio.theme.domain.model.QuestionRules;
+import com.joutio.theme.domain.model.MediaUrl;
 import org.jspecify.annotations.Nullable;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -20,7 +20,7 @@ public record CreateQuestionRequest(
         @NotBlank String topicId,
         @NotEmpty @Valid List<QuestionContentRequest> contents,
         @NotNull QuestionChoice correctAnswer,
-        @Nullable @Size(max = QuestionRules.MAX_IMAGE_URL_LENGTH)
+        @Nullable @Size(max = MediaUrl.MAX_LENGTH)
         @Pattern(regexp = "^https?://.+", message = "doit être une URL http(s)") String imageUrl
 ) {
 }

@@ -62,10 +62,16 @@ public class ExpoPushService {
                     return;
                 }
                 // Préférence relue à l'envoi : coupée après la création de la notification, elle l'emporte encore.
-                NotificationCategory category = NotificationType.valueOf(delivery.notice().type())
-                        .category(delivery.notice().gameId());
-                boolean enabled = notifications.notificationPreferences(delivery.notice().userId()).get(2, TimeUnit.SECONDS)
-                        .stream().noneMatch(p -> p.category() == category && !p.enabled());
+                com.joutio.notification.domain.identifier.GameIdentifier gameId = null;
+                if (delivery.notice().gameId() != null) {
+                    gameId = new com.joutio.notification.domain.identifier.GameIdentifier(delivery.notice().gameId());
+                }
+                NotificationCategory category = NotificationType.valueOf(delivery.notice().type()).category(gameId);
+                boolean enabled = !notifications.notificationPreferences(delivery.notice().userId())
+                        .get(2, TimeUnit.SECONDS)
+                        .disabled()
+                        .categories()
+                        .contains(category);
                 if (!enabled) {
                     store.finish(delivery.id());
                     return;

@@ -1,23 +1,24 @@
 package com.joutio.bff.application;
 
+import com.joutio.leaderboard.domain.identifier.PlayerIdentifier;
+import com.joutio.leaderboard.domain.model.CountryCode;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.player.domain.model.FollowDirection;
-import com.joutio.player.domain.model.FollowPage;
-import com.joutio.player.domain.model.PlayerProfile;
+import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
+import com.joutio.player.domain.query.PlayerFollow;
+import com.joutio.player.domain.query.PlayerProfile;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.player.domain.query.RelationQuery;
 import org.axonframework.queryhandling.QueryGateway;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Résout la portée d'un classement (monde / abonnements / pays) côté BFF : le service
- * leaderboard reçoit directement les {@code memberIds} / {@code country} déjà résolus.
- * Composition asynchrone (aucun {@code join} bloquant).
+ * Résout la portée d'un classement (monde, abonnements, pays) côté BFF, depuis player : leaderboard reçoit la portée
+ * déjà résolue ({@code LeaderboardScope} de son domaine). Composition asynchrone, sans {@code join} bloquant.
  */
 @Service
 public class LeaderboardScopeService {
@@ -26,33 +27,52 @@ public class LeaderboardScopeService {
     static final int MAX_FOLLOWED = 200;
 
     private final QueryGateway queryGateway;
+    private final SearchContents contents;
 
-    public LeaderboardScopeService(QueryGateway queryGateway) {
+    public LeaderboardScopeService(QueryGateway queryGateway, SearchContents contents) {
         this.queryGateway = queryGateway;
+        this.contents = contents;
     }
 
-    public CompletableFuture<ScopeFilter> resolve(LeaderboardScope scope, String requesterId) {
+    public CompletableFuture<com.joutio.leaderboard.domain.model.LeaderboardScope> resolve(LeaderboardScope scope,
+                                                                                         String requesterId) {
         return switch (scope) {
-            case WORLD -> CompletableFuture.completedFuture(ScopeFilter.world());
-            case FOLLOWING -> queryGateway.query(new RelationQuery.GetFollowsQuery(requesterId,
-                            FollowDirection.FOLLOWING, 0, MAX_FOLLOWED), QueryResponseTypes.instanceOf(FollowPage.class))
-                    .thenApply(follows -> {
-                        LinkedHashSet<String> memberIds = new LinkedHashSet<>(follows.userIds());
-                        memberIds.add(requesterId);
-                        return new ScopeFilter(new ArrayList<>(memberIds), null);
-                    });
-            case COUNTRY -> queryGateway.query(new ProfileQuery.GetProfileQuery(requesterId),
-                            QueryResponseTypes.instanceOf(PlayerProfile.class))
-                    .thenApply(profile -> profile == null || profile.country() == null
-                            ? ScopeFilter.world()
-                            : new ScopeFilter(null, profile.country()));
+            case WORLD -> CompletableFuture.completedFuture(com.joutio.leaderboard.domain.model.LeaderboardScope.world());
+            case FOLLOWING -> following(requesterId);
+            case COUNTRY -> country(requesterId);
         };
     }
 
-    public record ScopeFilter(List<String> memberIds, String country) {
+    /** Le lecteur et ses abonnements. */
+    private CompletableFuture<com.joutio.leaderboard.domain.model.LeaderboardScope> following(String requesterId) {
+        SearchRequest request = Searches.of(
+                List.of(Searches.equalTo("followerId", requesterId)),
+                Searches.descending("changedAt"),
+                0,
+                MAX_FOLLOWED);
+        return queryGateway.query(new RelationQuery.GetFollowsQuery(request),
+                        QueryResponseTypes.searchResponseOf(PlayerFollow.class))
+                .thenApply(page -> {
+                    Set<PlayerIdentifier> members = new LinkedHashSet<>();
+                    members.add(new PlayerIdentifier(requesterId));
+                    for (PlayerFollow follow : contents.of(page, PlayerFollow.class)) {
+                        members.add(new PlayerIdentifier(follow.followedId().value()));
+                    }
+                    return com.joutio.leaderboard.domain.model.LeaderboardScope.membersOf(List.copyOf(members));
+                });
+    }
 
-        static ScopeFilter world() {
-            return new ScopeFilter(null, null);
-        }
+    /** Le pays du profil du lecteur ; sans pays, le monde. */
+    private CompletableFuture<com.joutio.leaderboard.domain.model.LeaderboardScope> country(String requesterId) {
+        ProfileQuery.GetProfileQuery query =
+                new ProfileQuery.GetProfileQuery(new com.joutio.player.domain.identifier.PlayerIdentifier(requesterId));
+        return queryGateway.query(query, QueryResponseTypes.instanceOf(PlayerProfile.class))
+                .thenApply(profile -> {
+                    if (profile == null || profile.country() == null) {
+                        return com.joutio.leaderboard.domain.model.LeaderboardScope.world();
+                    }
+                    CountryCode country = new CountryCode(profile.country().value());
+                    return com.joutio.leaderboard.domain.model.LeaderboardScope.countryOf(country);
+                });
     }
 }

@@ -1,7 +1,7 @@
 package com.joutio.bff.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.query.UserAccount;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
 import org.axonframework.messaging.responsetypes.ResponseType;
@@ -20,8 +20,8 @@ class SearchResponseTypeSerializationTest {
 
     @Test
     void searchResponseType_survives_the_distributed_query_wire_format() {
-        ResponseType<SearchResponse<User>> responseType =
-                QueryResponseTypes.searchResponseOf(User.class);
+        ResponseType<SearchResponse<UserAccount>> responseType =
+                QueryResponseTypes.searchResponseOf(UserAccount.class);
 
         SerializedObject<byte[]> serialized = serializer.serialize(responseType, byte[].class);
         Object roundTrip = serializer.deserialize(new SimpleSerializedObject<>(
@@ -31,6 +31,6 @@ class SearchResponseTypeSerializationTest {
                 serialized.getType().getRevision()));
 
         assertThat(roundTrip).isInstanceOf(ResponseType.class);
-        assertThat(((ResponseType<?>) roundTrip).getExpectedResponseType()).isEqualTo(User.class);
+        assertThat(((ResponseType<?>) roundTrip).getExpectedResponseType()).isEqualTo(UserAccount.class);
     }
 }

@@ -1,69 +1,87 @@
 package com.joutio.bff.application;
 
-import com.joutio.player.domain.model.PlayerProfile;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-
-import com.joutio.player.domain.model.FollowDirection;
-import com.joutio.player.domain.model.FollowPage;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.joutio.leaderboard.domain.model.CountryCode;
+import com.joutio.leaderboard.domain.model.LeaderboardScope;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.model.Pseudonym;
+import com.joutio.player.domain.query.PlayerFollow;
+import com.joutio.player.domain.query.PlayerProfile;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.player.domain.query.RelationQuery;
 import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.QueryGateway;
+import org.junit.jupiter.api.Test;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class LeaderboardScopeServiceTest {
 
     private final QueryGateway queryGateway = mock(QueryGateway.class);
-    private final LeaderboardScopeService service = new LeaderboardScopeService(queryGateway);
+    private final LeaderboardScopeService service = new LeaderboardScopeService(queryGateway,
+            new SearchContents(new ObjectMapper().findAndRegisterModules()));
 
     @Test
     void world_hasNoFilter() {
-        LeaderboardScopeService.ScopeFilter filter = service.resolve(LeaderboardScope.WORLD, "me").join();
+        LeaderboardScope scope = service.resolve(com.joutio.bff.application.LeaderboardScope.WORLD, "me").join();
 
-        assertThat(filter.memberIds()).isNull();
-        assertThat(filter.country()).isNull();
+        assertThat(scope).isEqualTo(LeaderboardScope.world());
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void following_includesTheRequester() {
-        when(queryGateway.query(eq(new RelationQuery.GetFollowsQuery("me", FollowDirection.FOLLOWING, 0,
-                LeaderboardScopeService.MAX_FOLLOWED)), any(ResponseType.class)))
-                .thenReturn(CompletableFuture.completedFuture(new FollowPage(List.of("friend-1"), 0, 1, 1)));
+        PlayerFollow follow = mock(PlayerFollow.class);
+        when(follow.followedId()).thenReturn(new PlayerIdentifier("friend-1"));
+        when(queryGateway.query(any(RelationQuery.GetFollowsQuery.class), any(ResponseType.class)))
+                .thenReturn(CompletableFuture.completedFuture(
+                        new SearchResponse<>(List.of(follow), 0, 200, 1, 1, List.of(), true, true, false)));
 
-        LeaderboardScopeService.ScopeFilter filter = service.resolve(LeaderboardScope.FOLLOWING, "me").join();
+        LeaderboardScope scope = service.resolve(com.joutio.bff.application.LeaderboardScope.FOLLOWING, "me").join();
 
-        assertThat(filter.memberIds()).containsExactly("friend-1", "me");
-        assertThat(filter.country()).isNull();
+        assertThat(scope).isEqualTo(LeaderboardScope.membersOf(List.of(
+                new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("me"),
+                new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("friend-1"))));
     }
 
     @Test
     void country_filtersOnRequesterCountry() {
-        when(queryGateway.query(eq(new ProfileQuery.GetProfileQuery("me")), any(ResponseType.class))).thenReturn(CompletableFuture.completedFuture(
-                new PlayerProfile("me", "Me", null, null, "DE", null, null, 1)));
+        profile(new com.joutio.player.domain.model.CountryCode("DE"));
 
-        LeaderboardScopeService.ScopeFilter filter = service.resolve(LeaderboardScope.COUNTRY, "me").join();
+        LeaderboardScope scope = service.resolve(com.joutio.bff.application.LeaderboardScope.COUNTRY, "me").join();
 
-        assertThat(filter.memberIds()).isNull();
-        assertThat(filter.country()).isEqualTo("DE");
+        assertThat(scope).isEqualTo(LeaderboardScope.countryOf(new CountryCode("DE")));
     }
 
     @Test
     void country_withoutCountry_fallsBackToWorld() {
-        when(queryGateway.query(eq(new ProfileQuery.GetProfileQuery("me")), any(ResponseType.class))).thenReturn(CompletableFuture.completedFuture(
-                new PlayerProfile("me", "Me", null, null, null, null, null, 1)));
+        profile(null);
 
-        LeaderboardScopeService.ScopeFilter filter = service.resolve(LeaderboardScope.COUNTRY, "me").join();
+        LeaderboardScope scope = service.resolve(com.joutio.bff.application.LeaderboardScope.COUNTRY, "me").join();
 
-        assertThat(filter.memberIds()).isNull();
-        assertThat(filter.country()).isNull();
+        assertThat(scope).isEqualTo(LeaderboardScope.world());
+    }
+
+    @SuppressWarnings("unchecked")
+    private void profile(com.joutio.player.domain.model.CountryCode country) {
+        PlayerProfile profile = new PlayerProfile(
+                new PlayerIdentifier("me"),
+                new Pseudonym("Reader"),
+                null,
+                null,
+                country,
+                null,
+                null,
+                1);
+        when(queryGateway.query(eq(new ProfileQuery.GetProfileQuery(new PlayerIdentifier("me"))), any(ResponseType.class)))
+                .thenReturn(CompletableFuture.completedFuture(profile));
     }
 }

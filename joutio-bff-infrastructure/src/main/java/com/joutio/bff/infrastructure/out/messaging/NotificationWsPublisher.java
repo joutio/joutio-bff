@@ -1,14 +1,15 @@
 package com.joutio.bff.infrastructure.out.messaging;
 
 import com.joutio.notification.domain.event.NotificationEvent.NotificationCreatedEvent;
+import com.joutio.notification.domain.model.NotificationType;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * Pousse chaque notification créée sur {@code /topic/notifications/{userId}} (le record {@code Notification}, acteur masqué
- * pour un signalement) : l'app en fait un toast. L'inbox se relit à l'ouverture et son badge suit la ressource
+ * Pousse chaque notification créée sur {@code /topic/notifications/{userId}} (le fait {@code NotificationCreatedEvent},
+ * acteur masqué pour un signalement) : l'app en fait un toast. L'inbox se relit à l'ouverture et son badge suit la ressource
  * {@code notification-inbox}.
  *
  * <p>Groupe <b>instance-scopé</b> ({@code notification-ws}, suffixé par pod via le SDK) : chaque réplique ne connaît
@@ -28,6 +29,20 @@ public class NotificationWsPublisher {
 
     @EventHandler
     public void on(NotificationCreatedEvent event) {
-        messagingTemplate.convertAndSend(DESTINATION_PREFIX + event.userId(), event.notification());
+        NotificationCreatedEvent shown = event;
+        if (event.type() == NotificationType.QUESTION_REPORTED) {
+            shown = new NotificationCreatedEvent(
+                    event.notificationId(),
+                    event.recipientId(),
+                    event.type(),
+                    null,
+                    event.sourceId(),
+                    event.topicId(),
+                    event.gameId(),
+                    event.topicUnpublishReason(),
+                    event.expiresAt(),
+                    event.createdAt());
+        }
+        messagingTemplate.convertAndSend(DESTINATION_PREFIX + event.recipientId().value(), shown);
     }
 }

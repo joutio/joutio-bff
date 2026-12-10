@@ -2,9 +2,9 @@ package com.joutio.bff.infrastructure.in.api;
 
 import com.joutio.bff.application.AccountDeletionService;
 import com.joutio.bff.application.PlayerReads;
-import com.joutio.identity.domain.model.AccountPolicy;
+import com.joutio.identity.domain.query.AccountPolicy;
 import com.joutio.microservice.security.SecurityHelper;
-import com.joutio.player.domain.model.PlayerBlock;
+import com.joutio.player.domain.query.PlayerBlock;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;

@@ -1,15 +1,22 @@
 package com.joutio.bff.application;
 
-import com.joutio.matchmaking.domain.model.Room;
+import com.joutio.matchmaking.domain.query.Room;
 import com.joutio.matchmaking.domain.query.RoomQuery;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.AccountStatusRules;
+import com.joutio.identity.domain.query.UserStatus;
 import com.joutio.identity.domain.query.UserQuery;
-import com.joutio.player.domain.model.PlayerProfile;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.query.PlayerProfile;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.theme.domain.model.Topic;
+import com.joutio.theme.domain.identifier.TopicIdentifier;
+import com.joutio.theme.domain.model.MediaUrl;
+import com.joutio.theme.domain.model.TopicDescription;
+import com.joutio.theme.domain.model.TopicName;
+import com.joutio.theme.domain.query.Topic;
 import com.joutio.theme.domain.model.TopicStatus;
 import com.joutio.theme.domain.query.TopicQuery;
 import org.axonframework.queryhandling.QueryGateway;
@@ -44,48 +51,72 @@ public class SharePageService {
     }
 
     public CompletableFuture<SharePage> profile(String userId) {
-        CompletableFuture<User> status = queryGateway.query(new UserQuery.GetUserQuery(userId),
-                QueryResponseTypes.instanceOf(User.class));
-        CompletableFuture<PlayerProfile> profile = queryGateway.query(new ProfileQuery.GetProfileQuery(userId),
+        CompletableFuture<UserStatus> status = queryGateway.query(
+                new UserQuery.GetUserStatusQuery(new UserIdentifier(userId)),
+                QueryResponseTypes.instanceOf(UserStatus.class));
+        CompletableFuture<PlayerProfile> profile = queryGateway.query(
+                new ProfileQuery.GetProfileQuery(new PlayerIdentifier(userId)),
                 QueryResponseTypes.instanceOf(PlayerProfile.class));
         return status.thenCombine(profile, (account, player) -> {
                     if (account == null || player == null || !visible(account, Instant.now())) {
                         return generic(Kind.PROFILE, "/");
                     }
+                    String pseudonym = player.pseudonym().value();
+                    String description = "Rejoins " + pseudonym + " sur " + TAGLINE;
+                    if (player.bio() != null && !player.bio().value().isBlank()) {
+                        description = player.bio().value();
+                    }
+                    String banner = null;
+                    if (player.bannerUrl() != null) {
+                        banner = player.bannerUrl().value();
+                    }
                     return new SharePage(
                             Kind.PROFILE,
-                            player.pseudonym() + " te défie sur Joutio",
-                            player.bio() != null && !player.bio().isBlank() ? player.bio()
-                                    : "Rejoins " + player.pseudonym() + " sur " + TAGLINE,
-                            image(player.bannerUrl()),
+                            pseudonym + " te défie sur Joutio",
+                            description,
+                            image(banner),
                             "/players/" + userId);
                 })
                 .exceptionally(_ -> generic(Kind.PROFILE, "/"));
     }
 
     public CompletableFuture<SharePage> topic(String topicId) {
-        return queryGateway.query(new TopicQuery.GetTopicQuery(topicId), QueryResponseTypes.instanceOf(Topic.class))
+        TopicQuery.GetTopicQuery query = new TopicQuery.GetTopicQuery(new TopicIdentifier(topicId));
+        return queryGateway.query(query, QueryResponseTypes.instanceOf(Topic.class))
                 .thenApply(topic -> {
                     if (topic == null || topic.status() != TopicStatus.PUBLISHED) {
                         return generic(Kind.TOPIC, "/topics");
                     }
-                    String name = topic.names().getOrDefault(Language.FR,
-                            topic.names().values().stream().findFirst().orElse(null));
-                    String description = topic.descriptions().getOrDefault(Language.FR,
-                            topic.descriptions().values().stream().findFirst().orElse(null));
+                    TopicName name = topic.names().in(Language.FR);
+                    TopicDescription description = topic.descriptions().in(Language.FR);
+                    String descriptionText = TAGLINE;
+                    if (description != null) {
+                        descriptionText = description.value();
+                    }
+                    MediaUrl picture = topic.bannerUrl();
+                    if (picture == null) {
+                        picture = topic.imageUrl();
+                    }
+                    String pictureUrl = null;
+                    if (picture != null) {
+                        pictureUrl = picture.value();
+                    }
                     return new SharePage(
                             Kind.TOPIC,
-                            (name == null ? "Un sujet" : name) + " sur Joutio : viens me défier !",
-                            description != null && !description.isBlank() ? description : TAGLINE,
-                            image(topic.bannerUrl() != null ? topic.bannerUrl() : topic.imageUrl()),
-                            "/topics/" + topic.topicId());
+                            name.value() + " sur Joutio : viens me défier !",
+                            descriptionText,
+                            image(pictureUrl),
+                            "/topics/" + topicId);
                 })
                 .exceptionally(_ -> generic(Kind.TOPIC, "/topics"));
     }
 
     /** Un compte supprimé ou suspendu à cet instant ne se montre pas. */
-    private static boolean visible(User account, Instant now) {
-        return account.status() != AccountStatus.DELETED && !account.suspended(now);
+    private static boolean visible(UserStatus account, Instant now) {
+        if (account.status() == AccountStatus.DELETED) {
+            return false;
+        }
+        return !AccountStatusRules.isSuspended(account.status(), account.suspendedUntil(), now);
     }
 
     /**
@@ -94,7 +125,7 @@ public class SharePageService {
      */
     public CompletableFuture<SharePage> room(String roomId) {
         return queryGateway
-                .query(new RoomQuery.GetRoomQuery(roomId), QueryResponseTypes.instanceOf(Room.class))
+                .query(new RoomQuery.GetRoomQuery(new com.joutio.matchmaking.domain.identifier.RoomIdentifier(roomId)), QueryResponseTypes.instanceOf(Room.class))
                 .thenApply(room -> room != null && room.status().isOpen())
                 .exceptionally(_ -> false)
                 .thenApply(open -> open

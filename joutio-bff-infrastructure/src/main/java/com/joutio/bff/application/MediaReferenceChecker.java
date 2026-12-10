@@ -35,20 +35,20 @@ public class MediaReferenceChecker {
         if (urls == null || urls.isEmpty()) {
             return CompletableFuture.completedFuture(Map.of());
         }
-        CompletableFuture<List<com.joutio.theme.domain.model.ImageReferenceCount>> themeCounts =
+        CompletableFuture<List<com.joutio.theme.domain.query.ImageReferenceCount>> themeCounts =
                 queryGateway.query(new TopicQuery.CountImageReferencesQuery(urls),
                         QueryResponseTypes.multipleInstancesOf(
-                                com.joutio.theme.domain.model.ImageReferenceCount.class));
-        CompletableFuture<List<com.joutio.player.domain.model.ImageReferenceCount>> profileCounts =
+                                com.joutio.theme.domain.query.ImageReferenceCount.class));
+        CompletableFuture<List<com.joutio.player.domain.query.ImageReferenceCount>> profileCounts =
                 queryGateway.query(new ProfileQuery.CountImageReferencesQuery(urls),
                         QueryResponseTypes.multipleInstancesOf(
-                                com.joutio.player.domain.model.ImageReferenceCount.class));
+                                com.joutio.player.domain.query.ImageReferenceCount.class));
         return themeCounts.thenCombine(profileCounts, (theme, profiles) -> merge(urls, theme, profiles));
     }
 
     private static Map<String, Long> merge(List<String> urls,
-                                           List<com.joutio.theme.domain.model.ImageReferenceCount> themeCounts,
-                                           List<com.joutio.player.domain.model.ImageReferenceCount> profileCounts) {
+                                           List<com.joutio.theme.domain.query.ImageReferenceCount> themeCounts,
+                                           List<com.joutio.player.domain.query.ImageReferenceCount> profileCounts) {
         Map<String, Long> counts = new HashMap<>();
         urls.forEach(url -> counts.put(url, 0L));
         themeCounts.forEach(count -> counts.merge(count.imageUrl(), count.count(), Long::sum));

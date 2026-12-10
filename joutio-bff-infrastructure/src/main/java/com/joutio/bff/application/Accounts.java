@@ -1,7 +1,8 @@
 package com.joutio.bff.application;
 
-import com.joutio.identity.domain.event.UserEvent;
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.query.UserAccount;
+import com.joutio.identity.domain.query.UserAccountEvent;
 import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
@@ -24,9 +25,9 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Comptes des joueurs actifs sur ce pod, tels qu'identity les sert ({@link UserQuery.GetUserQuery}) : un abonnement
- * par joueur, ouvert à sa première requête, tenu à jour par les {@link UserEvent} d'identity, qui portent chacun le
- * compte entier (suspension, réintégration, suppression, Premium), et fermé après {@value #IDLE_MINUTES} min sans
- * requête.
+ * par joueur, ouvert à sa première requête et fermé après {@value #IDLE_MINUTES} min sans requête. Chaque fait du
+ * compte ({@link UserAccountEvent} : suspension, réintégration, suppression, Premium) le fait relire : identity émet
+ * après avoir projeté, la relecture voit donc le fait.
  *
  * <p>Une fois la valeur initiale reçue, {@link #current(String)} répond sans aucun appel. Un abonnement perdu ou en
  * échec est retiré : la requête suivante le rouvre.</p>
@@ -64,7 +65,7 @@ public class Accounts {
      * Le compte du joueur : immédiat s'il est déjà suivi, sinon dès la valeur initiale ; {@code null} si identity ne
      * le connaît pas.
      */
-    public CompletableFuture<User> current(String userId) {
+    public CompletableFuture<UserAccount> current(String userId) {
         boolean[] created = {false};
         Entry entry = entries.computeIfAbsent(userId, id -> {
             created[0] = true;
@@ -102,11 +103,11 @@ public class Accounts {
 
     /** Ouvre l'abonnement hors de la map : un échec immédiat retire l'entrée sans la modifier en cours de calcul. */
     private void open(Entry entry) {
-        SubscriptionQueryResult<User, EventEnvelope> result;
+        SubscriptionQueryResult<UserAccount, EventEnvelope> result;
         try {
             result = queryGateway.subscriptionQuery(
-                    new UserQuery.GetUserQuery(entry.userId),
-                    QueryResponseTypes.instanceOf(User.class),
+                    new UserQuery.GetUserQuery(new UserIdentifier(entry.userId)),
+                    QueryResponseTypes.instanceOf(UserAccount.class),
                     QueryResponseTypes.instanceOf(EventEnvelope.class));
         } catch (RuntimeException failure) {
             entry.failed(failure);
@@ -122,20 +123,20 @@ public class Accounts {
     private final class Entry {
 
         private final String userId;
-        private final CompletableFuture<User> initial = new CompletableFuture<>();
-        private volatile CompletableFuture<User> ready = initial;
+        private final CompletableFuture<UserAccount> initial = new CompletableFuture<>();
+        private volatile CompletableFuture<UserAccount> ready = initial;
         private volatile long lastUse;
-        private SubscriptionQueryResult<User, EventEnvelope> result;
-        private User value;
+        private SubscriptionQueryResult<UserAccount, EventEnvelope> result;
+        private UserAccount value;
         /** Dernier compte reçu avant la valeur initiale. */
-        private User pending;
+        private UserAccount pending;
         private boolean loaded;
 
         Entry(String userId) {
             this.userId = userId;
         }
 
-        synchronized void initial(User user) {
+        synchronized void initial(UserAccount user) {
             value = newest(user, pending);
             pending = null;
             loaded = true;
@@ -148,20 +149,34 @@ public class Accounts {
             }
         }
 
-        /** Chaque événement porte le compte entier : seule une version supérieure remplace la valeur. */
-        synchronized void update(EventEnvelope envelope) {
-            if (!(envelope.payload() instanceof UserEvent event)) {
+        /** Un fait du compte : le compte est relu, sans bloquer. */
+        void update(EventEnvelope envelope) {
+            if (!(envelope.payload() instanceof UserAccountEvent)) {
                 return;
             }
+            queryGateway.query(
+                            new UserQuery.GetUserQuery(new UserIdentifier(userId)),
+                            QueryResponseTypes.instanceOf(UserAccount.class))
+                    .whenComplete((account, failure) -> {
+                        if (failure != null) {
+                            failed(failure);
+                            return;
+                        }
+                        refreshed(account);
+                    });
+        }
+
+        /** Seule une version supérieure remplace la valeur. */
+        synchronized void refreshed(UserAccount account) {
             if (!loaded) {
-                pending = newest(pending, event.user());
+                pending = newest(pending, account);
                 return;
             }
-            value = newest(value, event.user());
+            value = newest(value, account);
             publish();
         }
 
-        private static User newest(User current, User candidate) {
+        private static UserAccount newest(UserAccount current, UserAccount candidate) {
             if (current == null) {
                 return candidate;
             }

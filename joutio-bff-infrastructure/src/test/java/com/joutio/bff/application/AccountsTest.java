@@ -1,10 +1,12 @@
 package com.joutio.bff.application;
 
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.event.UserEvent;
-import com.joutio.identity.domain.model.User;
-import com.joutio.identity.domain.model.UserSuspension;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.UserSuspensionReason;
+import com.joutio.identity.domain.query.UserAccount;
+import com.joutio.identity.domain.query.UserAccountEvent;
 import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import org.axonframework.messaging.responsetypes.ResponseType;
@@ -19,6 +21,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,21 +62,21 @@ class AccountsTest {
     }
 
     @Test
-    void keeps_the_newest_whole_account_whatever_the_arrival_order() {
+    @SuppressWarnings("unchecked")
+    void a_fact_of_the_account_makes_it_read_again_and_keeps_the_newest() {
         accounts.current("u1");
         Subscription subscription = subscriptions.getFirst();
-        subscription.updates.tryEmitNext(event(suspended(3)));
-        subscription.updates.tryEmitNext(event(suspended(5)));
         subscription.initial.tryEmitValue(active(4));
 
-        User account = accounts.current("u1").join();
+        when(gateway.query(any(UserQuery.GetUserQuery.class), any(ResponseType.class)))
+                .thenReturn(CompletableFuture.completedFuture(suspended(5)));
+        subscription.updates.tryEmitNext(fact());
+        assertThat(accounts.current("u1").join().status()).isEqualTo(AccountStatus.SUSPENDED);
 
-        assertThat(account.version()).isEqualTo(5);
-        assertThat(account.suspended(NOW)).isTrue();
-
-        subscription.updates.tryEmitNext(event(active(6)));
-        subscription.updates.tryEmitNext(event(suspended(5)));
-        assertThat(accounts.current("u1").join().suspended(NOW)).isFalse();
+        when(gateway.query(any(UserQuery.GetUserQuery.class), any(ResponseType.class)))
+                .thenReturn(CompletableFuture.completedFuture(active(3)));
+        subscription.updates.tryEmitNext(fact());
+        assertThat(accounts.current("u1").join().version()).isEqualTo(5);
     }
 
     @Test
@@ -110,20 +113,38 @@ class AccountsTest {
         assertThat(subscriptions.getFirst().cancelled).isTrue();
     }
 
-    private static User active(long version) {
-        return new User("u1", "u1@joutio.test", Set.of(), NOW, AccountStatus.ACTIVE, null, null, null, null, null,
+    private static UserAccount active(long version) {
+        return account(AccountStatus.ACTIVE, null, version);
+    }
+
+    private static UserAccount suspended(long version) {
+        UserAccount.Suspension suspension = new UserAccount.Suspension(
+                new UserSuspensionIdentifier("s1"),
+                UserSuspensionReason.SPAM,
+                Instant.parse("2026-01-01T00:00:00Z"),
+                null);
+        return account(AccountStatus.SUSPENDED, suspension, version);
+    }
+
+    private static UserAccount account(AccountStatus status, UserAccount.Suspension suspension, long version) {
+        return new UserAccount(
+                new UserIdentifier("u1"),
+                new EmailAddress("u1@joutio.test"),
+                Set.of(),
+                NOW,
+                status,
+                suspension,
+                null,
+                null,
+                null,
+                null,
                 version);
     }
 
-    private static User suspended(long version) {
-        Instant until = null;
-        return new User("u1", "u1@joutio.test", Set.of(), NOW, AccountStatus.SUSPENDED, new UserSuspension("s1", UserSuspensionReason.SPAM, null, "admin", Instant.parse("2026-01-01T00:00:00Z"), until, null, null, null, null), null, null, null, null,
-                version);
-    }
-
-    /** Un événement du compte : seul le compte entier qu'il porte compte ici. */
-    private static EventEnvelope event(User user) {
-        return EventEnvelope.of("u1", user.version(), NOW, new UserEvent.UserLoggedInEvent("u1", NOW, user));
+    /** Un fait du compte : il ne porte pas le compte, qui est relu. */
+    private static EventEnvelope fact() {
+        return EventEnvelope.of("u1", 1, NOW,
+                new UserAccountEvent.UserAccountReinstatedEvent(new UserIdentifier("u1")));
     }
 
     private static final class Subscription {

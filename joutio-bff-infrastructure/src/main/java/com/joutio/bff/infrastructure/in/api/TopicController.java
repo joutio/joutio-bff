@@ -1,25 +1,24 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.ProfileEdits;
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.bff.application.TopicAuthoringService;
 import com.joutio.bff.application.TopicListService;
 import com.joutio.bff.application.TopicReads;
-import com.joutio.leaderboard.domain.model.LeaderboardRank;
-import com.joutio.theme.domain.model.ReportedQuestion;
-import com.joutio.theme.domain.model.Topic;
-import com.joutio.theme.domain.model.TopicCardResponse;
-import com.joutio.theme.domain.model.TopicFollow;
+import com.joutio.bff.application.TopicListService.TopicSort;
+import com.joutio.leaderboard.domain.query.LeaderboardRank;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import com.joutio.player.domain.query.PlayerTopicFollow;
+import com.joutio.theme.domain.query.EditorQuestion;
+import com.joutio.theme.domain.query.ReportedQuestion;
+import com.joutio.theme.domain.query.Topic;
+import com.joutio.theme.domain.query.TopicCard;
 import com.joutio.bff.infrastructure.in.api.request.LeaderboardMonth;
 import com.joutio.bff.infrastructure.in.api.request.LeaderboardPeriod;
 import com.joutio.bff.application.LeaderboardScope;
 import com.joutio.bff.infrastructure.in.api.request.PageParams;
-import com.joutio.bff.infrastructure.in.api.response.PageResponse;
-import com.joutio.theme.domain.model.QuestionEditorResponse;
 import com.joutio.bff.infrastructure.in.api.response.TopicFacetsView;
 import com.joutio.microservice.security.SecurityHelper;
 import com.joutio.theme.domain.model.TopicCategory;
-import com.joutio.theme.domain.model.TopicSort;
 
 
 import org.springframework.http.ResponseEntity;
@@ -30,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -41,6 +41,7 @@ import java.util.concurrent.CompletableFuture;
 public class TopicController {
 
     private static final int MAX_PAGE_SIZE = 100;
+    private static final int MAX_INTERESTS = 3;
     private static final int MAX_RECOMMENDED_PER_CATEGORY = 10;
     private static final int MAX_RECOMMENDED_EXCLUDED = 200;
 
@@ -58,11 +59,11 @@ public class TopicController {
     }
 
     @GetMapping
-    public CompletableFuture<ResponseEntity<PageResponse<TopicCardResponse>>> list(
+    public CompletableFuture<ResponseEntity<SearchResponse<TopicCard>>> list(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) TopicCategory category,
             @RequestParam(defaultValue = "false") boolean followed,
-            @RequestParam(required = false) TopicSort sort,
+            @RequestParam(defaultValue = "POPULAR") TopicSort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "24") int size) {
         PageParams.validate(page, size, MAX_PAGE_SIZE);
@@ -76,14 +77,19 @@ public class TopicController {
      * les plus suivis, hors {@code exclude} (200 ids au plus).
      */
     @GetMapping("/recommended")
-    public CompletableFuture<ResponseEntity<List<TopicCardResponse>>> recommended(
+    public CompletableFuture<ResponseEntity<List<TopicCard>>> recommended(
             @RequestParam List<TopicCategory> interests,
             @RequestParam(required = false) List<String> exclude,
             @RequestParam(defaultValue = "3") int perCategory) {
         if (interests.isEmpty()) {
             throw BffError.INVALID_INTERESTS.problem("At least one interest is required");
         }
-        ProfileEdits.validateInterests(interests);
+        if (interests.size() > MAX_INTERESTS) {
+            throw BffError.INVALID_INTERESTS.problem("At most " + MAX_INTERESTS + " interests are allowed");
+        }
+        if (Set.copyOf(interests).size() != interests.size()) {
+            throw BffError.INVALID_INTERESTS.problem("Interest codes must be unique");
+        }
         if (perCategory < 1 || perCategory > MAX_RECOMMENDED_PER_CATEGORY) {
             throw BffError.INVALID_REQUEST_PARAMETER.problem(
                     "perCategory must be between 1 and " + MAX_RECOMMENDED_PER_CATEGORY);
@@ -97,7 +103,7 @@ public class TopicController {
 
     /** Les sujets suivis du joueur connecté, lus à l'ouverture ; chacun se suit par {@code topic-follow}. */
     @GetMapping("/followed")
-    public CompletableFuture<ResponseEntity<List<TopicFollow>>> followed() {
+    public CompletableFuture<ResponseEntity<List<PlayerTopicFollow>>> followed() {
         return topicReads.followed(SecurityHelper.getUserId()).thenApply(ResponseEntity::ok);
     }
 
@@ -158,7 +164,7 @@ public class TopicController {
 
     /** Les questions de l'atelier : toutes pour un gestionnaire, les siennes pour un rédacteur (theme). */
     @GetMapping("/{topicId}/questions")
-    public CompletableFuture<ResponseEntity<List<QuestionEditorResponse>>> questions(@PathVariable String topicId) {
+    public CompletableFuture<ResponseEntity<List<EditorQuestion>>> questions(@PathVariable String topicId) {
         return topicAuthoringService.questions(topicId, SecurityHelper.getUserId()).thenApply(ResponseEntity::ok);
     }
 }

@@ -2,22 +2,22 @@ package com.joutio.bff.application;
 
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
-import com.joutio.theme.domain.model.Question;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import com.joutio.theme.domain.identifier.PlayerIdentifier;
+import com.joutio.theme.domain.identifier.TopicIdentifier;
 import com.joutio.theme.domain.model.QuestionStatus;
-import com.joutio.theme.domain.model.Topic;
-import com.joutio.theme.domain.model.TopicPage;
 import com.joutio.theme.domain.model.TopicStatus;
+import com.joutio.theme.domain.query.Question;
 import com.joutio.theme.domain.query.QuestionQuery;
+import com.joutio.theme.domain.query.Topic;
 import com.joutio.theme.domain.query.TopicQuery;
 import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.QueryGateway;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.IntStream;
 
 import static com.joutio.bff.application.problem.ProblemConditions.problem;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -26,6 +26,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/** Plafonds du plan : sujets publiés par créateur, questions par sujet, gel après expiration du Premium. */
+@SuppressWarnings("unchecked")
 class TopicCreationLimitPolicyTest {
 
     private static final String CREATOR = "creator";
@@ -37,29 +39,26 @@ class TopicCreationLimitPolicyTest {
 
     @Test
     void freeCreatorCanPublishFirstTopic() {
-        stub(false, topic("t1", CREATOR, TopicStatus.DRAFT), List.of(), questions(30, QuestionStatus.APPROVED));
+        stub(false, topic("t1", CREATOR, TopicStatus.DRAFT), 0, questions(30, QuestionStatus.APPROVED));
         assertThatCode(() -> policy.ensureCanPublish("t1").join()).doesNotThrowAnyException();
     }
 
     @Test
     void freeCreatorCannotPublishSecondTopic() {
-        stub(false, topic("t2", CREATOR, TopicStatus.DRAFT),
-                List.of(topic("t1", CREATOR, TopicStatus.PUBLISHED)), List.of());
+        stub(false, topic("t2", CREATOR, TopicStatus.DRAFT), 1, List.of());
         assertThatThrownBy(() -> policy.ensureCanPublish("t2").join())
                 .cause().is(problem(BffError.TOPIC_QUOTA_EXCEEDED));
     }
 
     @Test
     void premiumCreatorCanPublishUpToTen() {
-        List<Topic> published = new ArrayList<>();
-        IntStream.range(0, 9).forEach(i -> published.add(topic("p" + i, CREATOR, TopicStatus.PUBLISHED)));
-        stub(true, topic("t10", CREATOR, TopicStatus.DRAFT), published, List.of());
+        stub(true, topic("t10", CREATOR, TopicStatus.DRAFT), 9, List.of());
         assertThatCode(() -> policy.ensureCanPublish("t10").join()).doesNotThrowAnyException();
     }
 
     @Test
     void freeCreatorCannotPublishOversizedTopic() {
-        stub(false, topic("t1", CREATOR, TopicStatus.DRAFT), List.of(), questions(31, QuestionStatus.PENDING));
+        stub(false, topic("t1", CREATOR, TopicStatus.DRAFT), 0, questions(31, QuestionStatus.PENDING));
         assertThatThrownBy(() -> policy.ensureCanPublish("t1").join())
                 .cause().is(problem(BffError.QUESTION_QUOTA_EXCEEDED));
     }
@@ -69,8 +68,7 @@ class TopicCreationLimitPolicyTest {
         List<Question> list = new ArrayList<>(questions(29, QuestionStatus.APPROVED));
         list.addAll(questions(5, QuestionStatus.ARCHIVED));
         list.addAll(questions(5, QuestionStatus.REJECTED));
-        stub(false, topic("t1", CREATOR, TopicStatus.PUBLISHED),
-                List.of(topic("t1", CREATOR, TopicStatus.PUBLISHED)), list);
+        stub(false, topic("t1", CREATOR, TopicStatus.PUBLISHED), 1, list);
         assertThatCode(() -> policy.ensureCanAddQuestion("t1").join()).doesNotThrowAnyException();
     }
 
@@ -79,22 +77,20 @@ class TopicCreationLimitPolicyTest {
         List<Question> list = new ArrayList<>(questions(20, QuestionStatus.APPROVED));
         list.addAll(questions(9, QuestionStatus.PENDING));
         list.addAll(questions(1, QuestionStatus.SUSPENDED));
-        stub(false, topic("t1", CREATOR, TopicStatus.DRAFT), List.of(), list);
+        stub(false, topic("t1", CREATOR, TopicStatus.DRAFT), 0, list);
         assertThatThrownBy(() -> policy.ensureCanAddQuestion("t1").join())
                 .cause().is(problem(BffError.QUESTION_QUOTA_EXCEEDED));
     }
 
     @Test
     void premiumCreatorTopicAcceptsUpToHundredFifty() {
-        stub(true, topic("t1", CREATOR, TopicStatus.PUBLISHED), List.of(), questions(149, QuestionStatus.APPROVED));
+        stub(true, topic("t1", CREATOR, TopicStatus.PUBLISHED), 1, questions(149, QuestionStatus.APPROVED));
         assertThatCode(() -> policy.ensureCanAddQuestion("t1").join()).doesNotThrowAnyException();
     }
 
     @Test
     void expiredCreatorOverFreeLimitHasFrozenPublishedTopics() {
-        stub(false, topic("t1", CREATOR, TopicStatus.PUBLISHED),
-                List.of(topic("t1", CREATOR, TopicStatus.PUBLISHED), topic("t2", CREATOR, TopicStatus.PUBLISHED)),
-                List.of());
+        stub(false, topic("t1", CREATOR, TopicStatus.PUBLISHED), 2, List.of());
         assertThatThrownBy(() -> policy.ensureEditable("t1").join())
                 .cause().is(problem(BffError.TOPIC_OVER_QUOTA));
         assertThatThrownBy(() -> policy.ensureCanAddQuestion("t1").join())
@@ -103,56 +99,63 @@ class TopicCreationLimitPolicyTest {
 
     @Test
     void expiredCreatorKeepsDraftsEditable() {
-        stub(false, topic("d1", CREATOR, TopicStatus.DRAFT),
-                List.of(topic("t1", CREATOR, TopicStatus.PUBLISHED), topic("t2", CREATOR, TopicStatus.PUBLISHED)),
-                List.of());
+        stub(false, topic("d1", CREATOR, TopicStatus.DRAFT), 2, List.of());
         assertThatCode(() -> policy.ensureEditable("d1").join()).doesNotThrowAnyException();
     }
 
     @Test
     void freeCreatorWithinLimitCanEdit() {
-        stub(false, topic("t1", CREATOR, TopicStatus.PUBLISHED),
-                List.of(topic("t1", CREATOR, TopicStatus.PUBLISHED)), List.of());
+        stub(false, topic("t1", CREATOR, TopicStatus.PUBLISHED), 1, List.of());
         assertThatCode(() -> policy.ensureEditable("t1").join()).doesNotThrowAnyException();
     }
 
     @Test
     void premiumCreatorIsNeverFrozen() {
-        stub(true, topic("t1", CREATOR, TopicStatus.PUBLISHED),
-                List.of(topic("t1", CREATOR, TopicStatus.PUBLISHED), topic("t2", CREATOR, TopicStatus.PUBLISHED)),
-                List.of());
+        stub(true, topic("t1", CREATOR, TopicStatus.PUBLISHED), 2, List.of());
         assertThatCode(() -> policy.ensureEditable("t1").join()).doesNotThrowAnyException();
     }
 
     @Test
     void systemTopicsAreExempt() {
-        stub(false, topic("seed", JoutioConstants.SYSTEM_USER_ID, TopicStatus.PUBLISHED), List.of(),
+        stub(false, topic("seed", JoutioConstants.SYSTEM_USER_ID, TopicStatus.PUBLISHED), 0,
                 questions(500, QuestionStatus.APPROVED));
         assertThatCode(() -> policy.ensureCanAddQuestion("seed").join()).doesNotThrowAnyException();
         assertThatCode(() -> policy.ensureEditable("seed").join()).doesNotThrowAnyException();
     }
 
-    @SuppressWarnings("unchecked")
-    private void stub(boolean creatorPremium, Topic topic, List<Topic> creatorTopics, List<Question> questions) {
+    @Test
+    void unknownTopicIsExempt() {
+        stub(false, null, 5, List.of());
+        assertThatCode(() -> policy.ensureEditable("ghost").join()).doesNotThrowAnyException();
+    }
+
+    private void stub(boolean creatorPremium, Topic topic, long published, List<Question> questions) {
         when(premium.premium(any())).thenReturn(CompletableFuture.completedFuture(creatorPremium));
-        when(queries.query(any(TopicQuery.GetTopicByIdQuery.class), any(ResponseType.class)))
+        when(queries.query(any(TopicQuery.GetTopicQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(topic));
-        when(queries.query(any(TopicQuery.GetTopicsByCreatorQuery.class), any(ResponseType.class)))
-                .thenReturn(CompletableFuture.completedFuture(new TopicPage(creatorTopics, java.util.Map.of(), 0, 500,
-                        creatorTopics.size(), 1)));
-        when(queries.query(any(QuestionQuery.GetQuestionsByTopicIdQuery.class), any(ResponseType.class)))
+        SearchResponse<Topic> page = new SearchResponse<>(List.of(), 0, 1, published, (int) published, List.of(),
+                true, true, published == 0);
+        when(queries.query(any(TopicQuery.SearchTopicsQuery.class), any(ResponseType.class)))
+                .thenReturn(CompletableFuture.completedFuture(page));
+        when(queries.query(any(QuestionQuery.GetQuestionsByTopicQuery.class), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(questions));
     }
 
     private static Topic topic(String id, String creator, TopicStatus status) {
-        return Topic.builder().topicId(id).creatorId(creator).status(status).build();
+        Topic topic = mock(Topic.class);
+        when(topic.topicId()).thenReturn(new TopicIdentifier(id));
+        when(topic.creatorId()).thenReturn(new PlayerIdentifier(creator));
+        when(topic.status()).thenReturn(status);
+        return topic;
     }
 
     private static List<Question> questions(int count, QuestionStatus status) {
-        Question[] list = new Question[count];
+        Question question = mock(Question.class);
+        when(question.status()).thenReturn(status);
+        List<Question> list = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            list[i] = Question.builder().questionId(status + "-" + i).topicId("t").status(status).build();
+            list.add(question);
         }
-        return Arrays.asList(list);
+        return list;
     }
 }

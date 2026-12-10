@@ -19,7 +19,7 @@ class LeaderboardMonthTest {
 
     @Test
     void valid_month_isTrimmed() {
-        assertEquals("2026-08", LeaderboardMonth.validate(" 2026-08 "));
+        assertEquals(java.time.YearMonth.of(2026, 8), LeaderboardMonth.validate(" 2026-08 "));
     }
 
     @Test

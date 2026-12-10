@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.in.api;
 
 import com.joutio.bff.application.RoomService;
-import com.joutio.matchmaking.domain.model.Room;
+import com.joutio.matchmaking.domain.query.Room;
 import com.joutio.microservice.security.SecurityHelper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;

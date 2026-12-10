@@ -1,6 +1,7 @@
 package com.joutio.bff.application;
 
-import com.joutio.identity.domain.model.UserEntitlements;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.query.UserEntitlements;
 import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import org.axonframework.queryhandling.QueryGateway;
@@ -24,7 +25,7 @@ public class PremiumAccessPolicy {
 
     /** Utilisable pour un tiers : créateur d'un sujet, invité d'une équipe. */
     public CompletableFuture<Boolean> premium(String userId) {
-        return queryGateway.query(new UserQuery.GetUserEntitlementsQuery(userId),
+        return queryGateway.query(new UserQuery.GetUserEntitlementsQuery(new UserIdentifier(userId)),
                         QueryResponseTypes.instanceOf(UserEntitlements.class))
                 .thenApply(UserEntitlements::premium);
     }

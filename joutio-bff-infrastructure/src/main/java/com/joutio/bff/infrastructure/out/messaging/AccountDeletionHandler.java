@@ -23,7 +23,7 @@ public class AccountDeletionHandler {
 
     @EventHandler
     public void on(UserAccountDeletedEvent event) {
-        String userId = event.userId();
+        String userId = event.userId().value();
         pushSubscriptionRepository.deleteByUserId(userId);
         mediaService.deleteAllForUser(userId);
     }

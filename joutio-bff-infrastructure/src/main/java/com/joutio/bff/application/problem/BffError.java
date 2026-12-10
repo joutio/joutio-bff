@@ -79,6 +79,10 @@ public enum BffError {
             "Opponent suspended",
             "The opponent is suspended"),
     /** Défi interdit : l'adversaire a supprimé son compte. */
+    /** Profil de joueur introuvable (`404`). */
+    PLAYER_NOT_FOUND("urn:joutio:bff:player:notFound", ProblemCategory.BUSINESS_RESOURCE_MISSING,
+            "Player not found",
+            "No such player"),
     CHALLENGE_OPPONENT_DELETED("urn:joutio:bff:challenge:opponentDeleted", ProblemCategory.BUSINESS_INVALID_COMMAND,
             "Opponent deleted",
             "The opponent has deleted their account"),

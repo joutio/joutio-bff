@@ -46,6 +46,8 @@ class CatalogContractTest {
         try (var context = new AnnotationConfigApplicationContext()) {
             // Les préparations des commandes ne servent pas à décrire le contrat.
             context.registerBean(PremiumAccessPolicy.class, () -> mock(PremiumAccessPolicy.class));
+            context.registerBean(com.joutio.bff.application.Requesters.class,
+                    () -> mock(com.joutio.bff.application.Requesters.class));
             context.registerBean(TopicCreationLimitPolicy.class, () -> mock(TopicCreationLimitPolicy.class));
             context.registerBean(AccountDeletionService.class, () -> mock(AccountDeletionService.class));
             context.registerBean(ProfileEdits.class, () -> mock(ProfileEdits.class));

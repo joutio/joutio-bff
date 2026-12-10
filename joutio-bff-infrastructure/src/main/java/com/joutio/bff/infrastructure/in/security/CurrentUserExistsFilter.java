@@ -3,8 +3,8 @@ package com.joutio.bff.infrastructure.in.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.bff.application.Accounts;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.User;
-import com.joutio.identity.domain.model.UserSuspension;
+import com.joutio.identity.domain.model.AccountStatusRules;
+import com.joutio.identity.domain.query.UserAccount;
 import com.joutio.microservice.MicroserviceProperties;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.AsyncEvent;
@@ -25,6 +25,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import java.time.Instant;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.LinkedHashMap;
@@ -112,7 +113,7 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
             return;
         }
 
-        CompletableFuture<User> account = accounts.current(userId);
+        CompletableFuture<UserAccount> account = accounts.current(userId);
         if (account.isDone()) {
             Verdict verdict = verdict(userId, account);
             if (verdict == Verdict.PASS) {
@@ -127,7 +128,7 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
     }
 
     /** Suspend la requête jusqu'à la valeur initiale du compte, puis la relance ou la refuse. */
-    private void awaitThenDispatch(String userId, CompletableFuture<User> account,
+    private void awaitThenDispatch(String userId, CompletableFuture<UserAccount> account,
                                    HttpServletRequest request, HttpServletResponse response) {
         AsyncContext async = request.startAsync(request, response);
         async.setTimeout(LOOKUP_TIMEOUT_MS);
@@ -174,8 +175,8 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
 
     private enum Verdict { PASS, UNKNOWN, SUSPENDED }
 
-    private Verdict verdict(String userId, CompletableFuture<User> account) {
-        User value;
+    private Verdict verdict(String userId, CompletableFuture<UserAccount> account) {
+        UserAccount value;
         try {
             value = account.getNow(null);
         } catch (CompletionException | CancellationException failure) {
@@ -190,14 +191,19 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
             logger.warn("Deleted session rejected: user {}", userId);
             return Verdict.UNKNOWN;
         }
-        if (value.suspended(clock.instant())) {
+        UserAccount.Suspension suspension = value.suspension();
+        Instant suspendedUntil = null;
+        if (suspension != null) {
+            suspendedUntil = suspension.suspendedUntil();
+        }
+        if (AccountStatusRules.isSuspended(value.status(), suspendedUntil, clock.instant())) {
             logger.warn("Suspended session rejected: user {}", userId);
             return Verdict.SUSPENDED;
         }
         return Verdict.PASS;
     }
 
-    private void reject(Verdict verdict, User account, HttpServletRequest request,
+    private void reject(Verdict verdict, UserAccount account, HttpServletRequest request,
                         HttpServletResponse response) throws IOException {
         if (verdict == Verdict.SUSPENDED) {
             writeForbidden(request, response, account);
@@ -222,7 +228,7 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
         objectMapper.writeValue(response.getWriter(), body);
     }
 
-    private void writeForbidden(HttpServletRequest request, HttpServletResponse response, User account)
+    private void writeForbidden(HttpServletRequest request, HttpServletResponse response, UserAccount account)
             throws IOException {
         applyCorsHeaders(request, response);
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -234,7 +240,7 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
         body.put("status", HttpServletResponse.SC_FORBIDDEN);
         body.put("detail", "Ce compte est suspendu. Consulte l'email reçu pour connaître le motif et l'échéance.");
         body.put("instance", request.getRequestURI());
-        UserSuspension suspension = account.suspension();
+        UserAccount.Suspension suspension = account.suspension();
         if (suspension != null && suspension.suspendedUntil() != null) {
             body.put("suspendedUntil", suspension.suspendedUntil().toString());
         }

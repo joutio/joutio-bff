@@ -2,14 +2,7 @@ package com.joutio.bff.application;
 
 import com.joutio.bff.application.problem.BffError;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.joutio.progression.domain.model.RewardCode;
-import com.joutio.progression.domain.model.RewardGrant;
-import com.joutio.progression.domain.model.RewardSource;
-import com.joutio.progression.domain.model.PlayerRewards;
 import org.junit.jupiter.api.Test;
-
-import java.time.Instant;
-import java.util.List;
 
 import static com.joutio.bff.application.problem.ProblemConditions.problem;
 import static org.assertj.core.api.Assertions.assertThatNoException;
@@ -52,11 +45,4 @@ class AvatarEntitlementPolicyTest {
                 .is(problem(BffError.INVALID_AVATAR_OPTIONS));
     }
 
-    @Test
-    void rewardEntityIsNotNeededForThePolicyItself() {
-        var rewards = new PlayerRewards("u1", List.of(new RewardGrant(
-                RewardCode.MICAH_AVATAR, RewardSource.BADGE, Instant.now())), 1);
-        assertThatNoException().isThrownBy(() ->
-                policy.assertCanSave("{\"style\":\"micah\"}", false, rewards.has(RewardCode.MICAH_AVATAR)));
-    }
 }

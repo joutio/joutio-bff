@@ -3,6 +3,8 @@ package com.joutio.bff.infrastructure.catalog;
 import com.joutio.bff.application.command.Caller;
 import com.joutio.bff.application.problem.BffProblem;
 import com.joutio.identity.domain.command.UserCommand;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import org.junit.jupiter.api.Test;
 
@@ -34,8 +36,8 @@ class UserModerationCatalogTest {
                 .toCompletableFuture().join();
 
         UserCommand.SuspendUserCommand suspend = (UserCommand.SuspendUserCommand) command;
-        assertThat(suspend.requestedBy()).isEqualTo("admin-1");
-        assertThat(suspend.note()).isEqualTo("Insultes");
+        assertThat(suspend.requestedBy()).isEqualTo(new UserIdentifier("admin-1"));
+        assertThat(suspend.note()).isEqualTo(new ModerationNote("Insultes"));
         assertThat(Duration.between(suspend.suspendedAt(), suspend.suspendedUntil())).isEqualTo(Duration.ofDays(7));
     }
 

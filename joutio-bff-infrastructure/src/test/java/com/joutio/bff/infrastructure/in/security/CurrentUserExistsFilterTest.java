@@ -3,9 +3,11 @@ package com.joutio.bff.infrastructure.in.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.bff.application.Accounts;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.User;
-import com.joutio.identity.domain.model.UserSuspension;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.UserSuspensionReason;
+import com.joutio.identity.domain.query.UserAccount;
 import com.joutio.microservice.MicroserviceProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -203,7 +205,7 @@ class CurrentUserExistsFilterTest {
     @Test
     void firstRequestWaitsForTheAccountWithoutBlockingThenGoesOn() throws Exception {
         authenticate("user-1");
-        CompletableFuture<User> account = new CompletableFuture<>();
+        CompletableFuture<UserAccount> account = new CompletableFuture<>();
         when(accounts.current("user-1")).thenReturn(account);
         MockHttpServletRequest request = request("/api/me");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -220,7 +222,7 @@ class CurrentUserExistsFilterTest {
     @Test
     void firstRequestOfASuspendedAccountIsRejectedOnceTheAccountArrives() throws Exception {
         authenticate("suspended");
-        CompletableFuture<User> account = new CompletableFuture<>();
+        CompletableFuture<UserAccount> account = new CompletableFuture<>();
         when(accounts.current("suspended")).thenReturn(account);
         MockHttpServletRequest request = request("/api/me");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -233,14 +235,31 @@ class CurrentUserExistsFilterTest {
         assertNull(((MockAsyncContext) request.getAsyncContext()).getDispatchedPath());
     }
 
-    private static User active(String userId) {
+    private static UserAccount active(String userId) {
         return account(userId, AccountStatus.ACTIVE, null);
     }
 
-    private static User account(String userId, AccountStatus status, Instant until) {
-        UserSuspension suspension = status == AccountStatus.SUSPENDED ? new UserSuspension("s1", UserSuspensionReason.SPAM, null, "admin", Instant.parse("2026-01-01T00:00:00Z"), until, null, null, null, null) : null;
-        return new User(userId, userId + "@joutio.test", java.util.Set.of(), Instant.parse("2026-01-01T00:00:00Z"),
-                status, suspension, null, null, null, null, 1);
+    private static UserAccount account(String userId, AccountStatus status, Instant until) {
+        UserAccount.Suspension suspension = null;
+        if (status == AccountStatus.SUSPENDED) {
+            suspension = new UserAccount.Suspension(
+                    new UserSuspensionIdentifier("s1"),
+                    UserSuspensionReason.SPAM,
+                    Instant.parse("2026-01-01T00:00:00Z"),
+                    until);
+        }
+        return new UserAccount(
+                new UserIdentifier(userId),
+                new EmailAddress(userId + "@joutio.test"),
+                java.util.Set.of(),
+                Instant.parse("2026-01-01T00:00:00Z"),
+                status,
+                suspension,
+                null,
+                null,
+                null,
+                null,
+                1);
     }
 
     private static MockHttpServletRequest request(String uri) {

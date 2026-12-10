@@ -1,37 +1,46 @@
 package com.joutio.bff.application;
 
 import com.joutio.bff.application.problem.BffError;
-import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.User;
-import com.joutio.identity.domain.query.UserQuery;
-import com.joutio.player.domain.model.PlayerSettings;
-import com.joutio.player.domain.query.ProfileQuery;
-import com.joutio.player.domain.exception.ProfileProblems;
-import com.joutio.progression.domain.query.ProgressionQuery;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
-import org.jspecify.annotations.Nullable;
-import com.joutio.game.domain.model.BotDifficulty;
-import com.joutio.game.domain.model.Game;
-import com.joutio.game.domain.model.GamePlayerType;
+import com.joutio.game.domain.model.PlayerType;
+import com.joutio.game.domain.query.Game;
+import com.joutio.game.domain.query.GameParticipant;
 import com.joutio.game.domain.query.GameQuery;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.AccountStatus;
+import com.joutio.identity.domain.model.AccountStatusRules;
+import com.joutio.identity.domain.query.UserQuery;
+import com.joutio.identity.domain.query.UserStatus;
 import com.joutio.matchmaking.domain.command.RoomCommand;
-import com.joutio.matchmaking.domain.exception.RoomExceptions;
-import com.joutio.matchmaking.domain.model.Room;
+import com.joutio.matchmaking.domain.exception.RoomProblems;
+import com.joutio.matchmaking.domain.identifier.GameIdentifier;
+import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
+import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
+import com.joutio.matchmaking.domain.identifier.TopicIdentifier;
+import com.joutio.matchmaking.domain.model.BotDifficulty;
+import com.joutio.matchmaking.domain.model.PlayerName;
+import com.joutio.matchmaking.domain.model.PlayerSnapshot;
+import com.joutio.matchmaking.domain.model.Rating;
 import com.joutio.matchmaking.domain.model.RoomLeaveReason;
 import com.joutio.matchmaking.domain.model.RoomOrigin;
-import com.joutio.matchmaking.domain.model.RoomPlayer;
+import com.joutio.matchmaking.domain.model.RoomParticipantRole;
+import com.joutio.matchmaking.domain.model.TopicXp;
+import com.joutio.matchmaking.domain.query.Room;
+import com.joutio.matchmaking.domain.query.RoomParticipant;
 import com.joutio.matchmaking.domain.query.RoomQuery;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
-import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import com.joutio.progression.domain.model.DuelProgress;
 import com.joutio.microservice.core.domain.model.i18n.Language;
-import com.joutio.player.domain.model.PlayerProfile;
-import com.joutio.progression.domain.model.TopicProgress;
-
+import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
+import com.joutio.player.domain.query.PlayerProfile;
+import com.joutio.player.domain.query.PlayerSettings;
+import com.joutio.player.domain.query.ProfileQuery;
+import com.joutio.progression.domain.query.DuelProgress;
+import com.joutio.progression.domain.query.ProgressionQuery;
+import com.joutio.progression.domain.query.TopicProgress;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.queryhandling.QueryGateway;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -41,10 +50,10 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Salles : préparation des commandes de création du catalogue ({@code create-challenge}, {@code create-room},
- * {@code create-bot-room}), apparition et départ (présence STOMP), flux d'événements. La salle se lit au catalogue
- * ({@code room}, {@code rooms-by-player}). Un défi est une salle {@code INVITED} : l'invité l'accepte ou la refuse. Le
- * lien de partage se compose côté client ({@code go.joutio.com/j/{roomId}}). Les données préparées sont lues chez
- * leur propriétaire, sans cache.
+ * {@code create-bot-room}), entrée et départ (présence STOMP, première et dernière session du joueur dans la salle).
+ * La salle se lit au catalogue ({@code room}) ; les salles du joueur connecté par {@code GET /api/rooms}. Un défi est
+ * une salle {@code INVITED} : l'invité l'accepte ou la refuse. Les données préparées sont lues chez leur propriétaire,
+ * sans cache.
  */
 @Service
 public class RoomService {
@@ -68,7 +77,9 @@ public class RoomService {
     private final UserBlockService userBlockService;
     private final DuelCreationGuard duelCreationGuard;
 
-    public RoomService(QueryGateway queryGateway, CommandGateway commandGateway, UserBlockService userBlockService,
+    public RoomService(QueryGateway queryGateway,
+                       CommandGateway commandGateway,
+                       UserBlockService userBlockService,
                        DuelCreationGuard duelCreationGuard) {
         this.queryGateway = queryGateway;
         this.commandGateway = commandGateway;
@@ -84,27 +95,53 @@ public class RoomService {
      */
     public CompletableFuture<RoomCommand.CreateRoomCommand> challenge(String challengerId, ChallengeRequest request) {
         boolean rematch = request.gameId() != null && !request.gameId().isBlank();
-        return queryGateway.query(new UserQuery.GetUserQuery(request.opponentId()),
-                        QueryResponseTypes.instanceOf(User.class))
+        String opponentId = request.opponentId();
+        return queryGateway.query(
+                        new UserQuery.GetUserStatusQuery(new UserIdentifier(opponentId)),
+                        QueryResponseTypes.instanceOf(UserStatus.class))
                 .exceptionally(_ -> null)
                 .thenCompose(status -> {
-                    if (status != null && status.status() == AccountStatus.DELETED) {
-                        throw BffError.CHALLENGE_OPPONENT_DELETED.problem().with("opponentId", request.opponentId());
-                    }
-                    if (status != null && status.suspended(Instant.now())) {
-                        throw BffError.CHALLENGE_OPPONENT_SUSPENDED.problem().with("opponentId", request.opponentId());
-                    }
-                    return profile(request.opponentId());
+                    requireActiveOpponent(status, opponentId);
+                    return profile(opponentId);
                 })
                 .thenCompose(_ -> TopicPlayability.requirePlayable(queryGateway, request.topicId()))
-                .thenCompose(_ -> userBlockService.requireNotBlocked(challengerId, request.opponentId()))
-                .thenCompose(_ -> rematch ? validateRematch(challengerId, request)
-                        : CompletableFuture.completedFuture(null))
-                .thenCompose(_ -> duelCreationGuard.ensureChallengeAllowed(
-                        challengerId, request.opponentId(), request.topicId()))
-                .thenApply(_ -> new RoomCommand.CreateRoomCommand(UUID.randomUUID().toString(), request.topicId(),
-                        challengerId, request.opponentId(), false, null,
-                        rematch ? RoomOrigin.REMATCH : RoomOrigin.CHALLENGE, rematch ? request.gameId() : null));
+                .thenCompose(_ -> userBlockService.requireNotBlocked(challengerId, opponentId))
+                .thenCompose(_ -> {
+                    if (rematch) {
+                        return validateRematch(challengerId, request);
+                    }
+                    return CompletableFuture.<Void>completedFuture(null);
+                })
+                .thenCompose(_ -> duelCreationGuard.ensureChallengeAllowed(challengerId, opponentId, request.topicId()))
+                .thenApply(_ -> {
+                    RoomOrigin origin = RoomOrigin.CHALLENGE;
+                    GameIdentifier sourceGameId = null;
+                    if (rematch) {
+                        origin = RoomOrigin.REMATCH;
+                        sourceGameId = new GameIdentifier(request.gameId());
+                    }
+                    return new RoomCommand.CreateRoomCommand(
+                            newRoomId(),
+                            new TopicIdentifier(request.topicId()),
+                            new PlayerIdentifier(challengerId),
+                            new PlayerIdentifier(opponentId),
+                            origin,
+                            null,
+                            sourceGameId,
+                            Instant.now());
+                });
+    }
+
+    private static void requireActiveOpponent(@Nullable UserStatus status, String opponentId) {
+        if (status == null) {
+            return;
+        }
+        if (status.status() == AccountStatus.DELETED) {
+            throw BffError.CHALLENGE_OPPONENT_DELETED.problem().with("opponentId", opponentId);
+        }
+        if (AccountStatusRules.isSuspended(status.status(), status.suspendedUntil(), Instant.now())) {
+            throw BffError.CHALLENGE_OPPONENT_SUSPENDED.problem().with("opponentId", opponentId);
+        }
     }
 
     /**
@@ -112,136 +149,234 @@ public class RoomService {
      * humains et {@code opponentId} est l'autre joueur.
      */
     private CompletableFuture<Void> validateRematch(String challengerId, ChallengeRequest request) {
-        return queryGateway
-                .query(new GameQuery.GetGameQuery(request.gameId()), QueryResponseTypes.instanceOf(Game.class))
-                .thenApply(game -> GameService.found(game, request.gameId()))
+        String gameId = request.gameId();
+        return queryGateway.query(
+                        new GameQuery.GetGameQuery(new com.joutio.game.domain.identifier.GameIdentifier(gameId)),
+                        QueryResponseTypes.instanceOf(Game.class))
+                .thenApply(game -> GameService.found(game, gameId))
                 .thenAccept(game -> {
-                    boolean participated = challengerId.equals(game.player1Id()) || challengerId.equals(game.player2Id());
-                    if (!participated) {
+                    GameParticipant challenger = participant(game, challengerId);
+                    if (challenger == null) {
                         throw BffError.REMATCH_NOT_ALLOWED.problem()
-                                .with("gameId", request.gameId())
+                                .with("gameId", gameId)
                                 .with("playerId", challengerId);
                     }
-                    if (GamePlayerType.BOT.equals(game.opponent())) {
-                        throw BffError.INVALID_REMATCH.problem("A bot duel cannot be rematched with a challenge");
+                    for (GameParticipant participant : game.participants()) {
+                        if (participant.type() == PlayerType.BOT) {
+                            throw BffError.INVALID_REMATCH.problem("A bot duel cannot be rematched with a challenge");
+                        }
                     }
-                    String opponentId = challengerId.equals(game.player1Id()) ? game.player2Id() : game.player1Id();
-                    if (!opponentId.equals(request.opponentId())) {
+                    if (participant(game, request.opponentId()) == null) {
                         throw BffError.INVALID_REMATCH.problem(
                                 "opponentId must be the other player of the source game");
                     }
                 });
     }
 
+    private static @Nullable GameParticipant participant(Game game, String playerId) {
+        for (GameParticipant participant : game.participants()) {
+            if (participant.playerId().value().equals(playerId)) {
+                return participant;
+            }
+        }
+        return null;
+    }
+
     /** Salon partagé par lien : le premier qui entre devient l'adversaire. */
     public CompletableFuture<RoomCommand.CreateRoomCommand> room(String playerId, RoomRequest request) {
         return TopicPlayability.requirePlayable(queryGateway, request.topicId())
                 .thenCompose(_ -> duelCreationGuard.ensureRoomAllowed(playerId, request.topicId()))
-                .thenApply(_ -> new RoomCommand.CreateRoomCommand(UUID.randomUUID().toString(), request.topicId(),
-                        playerId, null, false, null, RoomOrigin.SHARED, null));
+                .thenApply(_ -> new RoomCommand.CreateRoomCommand(
+                        newRoomId(),
+                        new TopicIdentifier(request.topicId()),
+                        new PlayerIdentifier(playerId),
+                        null,
+                        RoomOrigin.SHARED,
+                        null,
+                        null,
+                        Instant.now()));
     }
 
     /**
-     * Salle contre le bot : le second joueur est le bot, joint automatiquement par la saga salle. Un salon privé
-     * ouvert sur le même sujet ne bloque pas l'entraînement : seuls les salons bot sont comptés dans leur quota.
+     * Salle contre le bot : le second joueur est le bot, présent dès la création. Un salon privé ouvert sur le même
+     * sujet ne bloque pas l'entraînement : seuls les salons bot sont comptés dans leur quota.
      */
     public CompletableFuture<RoomCommand.CreateRoomCommand> botRoom(String playerId, BotRoomRequest request) {
-        BotDifficulty difficulty = BotDifficulty.fromOrDefault(request.difficulty());
+        BotDifficulty difficulty = request.difficulty();
+        if (difficulty == null) {
+            difficulty = BotDifficulty.NORMAL;
+        }
+        BotDifficulty chosen = difficulty;
         return TopicPlayability.requirePlayable(queryGateway, request.topicId())
                 .thenCompose(_ -> duelCreationGuard.ensureBotRoomAllowed(playerId))
-                .thenApply(_ -> new RoomCommand.CreateRoomCommand(UUID.randomUUID().toString(), request.topicId(),
-                        playerId, JoutioConstants.SYSTEM_USER_ID, true, difficulty.name(), RoomOrigin.BOT, null));
+                .thenApply(_ -> new RoomCommand.CreateRoomCommand(
+                        newRoomId(),
+                        new TopicIdentifier(request.topicId()),
+                        new PlayerIdentifier(playerId),
+                        new PlayerIdentifier(JoutioConstants.SYSTEM_USER_ID),
+                        RoomOrigin.BOT,
+                        chosen,
+                        null,
+                        Instant.now()));
     }
 
     /**
-     * Le joueur <b>apparaît</b> dans la salle (canal de présence du salon, {@code presenceId} = session STOMP) :
-     * présence temps réel et, pour le second humain, enregistrement comme participant. Le {@code RoomPlayer} est préparé
-     * ici, lu chez ses propriétaires, et porté par la commande : la salle ne fait aucun I/O.
+     * Le joueur <b>entre</b> dans la salle (première session STOMP sur son canal de présence) : présence et, pour le
+     * second humain d'un salon partagé, enregistrement comme invité. L'instantané du joueur est préparé ici, lu chez
+     * ses propriétaires, et porté par la commande : la salle ne fait aucun I/O.
      */
-    public CompletableFuture<Void> join(String roomId, String playerId, String presenceId) {
+    public CompletableFuture<Void> enter(String roomId, String playerId) {
         return room(roomId)
-                .thenCompose(room -> (room.gameId() == null
-                        ? TopicPlayability.requirePlayable(queryGateway, room.topicId())
-                        : CompletableFuture.<Void>completedFuture(null))
-                        // Salon partagé d'un joueur en relation de blocage : refusé, sans dire pourquoi. Une salle
-                        // nominative a été vérifiée à sa création.
-                        .thenCompose(_ -> room.origin() != RoomOrigin.SHARED || playerId.equals(room.initiatorId())
-                                ? CompletableFuture.<Void>completedFuture(null)
-                                : userBlockService.requireNotBlocked(playerId, room.initiatorId()))
-                        .thenCompose(_ -> roomPlayer(playerId, room.topicId())))
-                .thenCompose(player -> commandGateway.send(
-                        new RoomCommand.JoinRoomCommand(roomId, playerId, player, presenceId)))
-                .thenAccept(_ -> {});
+                .thenCompose(room -> playable(room)
+                        .thenCompose(_ -> requireNotBlockedInSharedRoom(room, playerId))
+                        .thenCompose(_ -> snapshot(playerId, room.topicId().value())))
+                .thenCompose(snapshot -> commandGateway.send(new RoomCommand.EnterRoomCommand(
+                        new RoomIdentifier(roomId),
+                        new PlayerIdentifier(playerId),
+                        snapshot,
+                        Instant.now())))
+                .thenAccept(_ -> {
+                });
+    }
+
+    private CompletableFuture<Void> playable(Room room) {
+        if (room.gameId() != null) {
+            return CompletableFuture.completedFuture(null);
+        }
+        return TopicPlayability.requirePlayable(queryGateway, room.topicId().value());
     }
 
     /**
-     * Snapshot de profil du joueur qui apparaît, lu chez ses propriétaires. Une progression absente ne bloque pas
-     * l'entrée (repli Elo nul et XP de sujet 0), un profil introuvable, si.
+     * Salon partagé d'un joueur en relation de blocage avec son initiateur : refusé, sans dire pourquoi. Une salle
+     * nominative a été vérifiée à sa création.
      */
-    CompletableFuture<RoomPlayer> roomPlayer(String playerId, String topicId) {
+    private CompletableFuture<Void> requireNotBlockedInSharedRoom(Room room, String playerId) {
+        if (room.origin() != RoomOrigin.SHARED) {
+            return CompletableFuture.completedFuture(null);
+        }
+        String initiatorId = initiatorOf(room);
+        if (initiatorId == null || initiatorId.equals(playerId)) {
+            return CompletableFuture.completedFuture(null);
+        }
+        return userBlockService.requireNotBlocked(playerId, initiatorId);
+    }
+
+    /**
+     * Instantané du joueur qui entre, lu chez ses propriétaires. Une progression absente ne bloque pas l'entrée
+     * (Elo absent et XP de sujet 0), un profil introuvable, si.
+     */
+    CompletableFuture<PlayerSnapshot> snapshot(String playerId, String topicId) {
         CompletableFuture<PlayerProfile> profile = profile(playerId);
         CompletableFuture<Language> language = language(playerId);
-        CompletableFuture<DuelProgress> progression = progression(playerId).exceptionally(_ -> null);
-        CompletableFuture<TopicProgress> topicProgress = queryGateway.query(
+        CompletableFuture<@Nullable DuelProgress> progression = progression(playerId).exceptionally(_ -> null);
+        CompletableFuture<@Nullable TopicProgress> topicProgress = queryGateway.query(
                         new ProgressionQuery.GetTopicProgressQuery(
-                                ProgressionQuery.GetTopicProgressQuery.key(playerId, topicId)),
+                                new com.joutio.progression.domain.identifier.PlayerIdentifier(playerId),
+                                new com.joutio.progression.domain.identifier.TopicIdentifier(topicId)),
                         QueryResponseTypes.instanceOf(TopicProgress.class))
                 .exceptionally(_ -> null);
         return CompletableFuture.allOf(profile, language, progression, topicProgress).thenApply(_ -> {
-            DuelProgress progress = progression.join();
+            int xp = 0;
             TopicProgress topic = topicProgress.join();
-            return new RoomPlayer(profile.join().userId(), profile.join().pseudonym(), language.join(),
-                    topic == null ? 0 : Math.max(0, topic.xp()), progress == null ? null : progress.rating());
+            if (topic != null) {
+                xp = Math.max(0, topic.xp().value());
+            }
+            return new PlayerSnapshot(
+                    new PlayerName(profile.join().pseudonym().value()),
+                    language.join(),
+                    new TopicXp(xp),
+                    rating(progression.join()));
         });
     }
 
-    CompletableFuture<PlayerProfile> profile(String userId) {
-        return queryGateway.query(new ProfileQuery.GetProfileQuery(userId),
+    static @Nullable Rating rating(@Nullable DuelProgress progress) {
+        if (progress == null) {
+            return null;
+        }
+        return new Rating(Math.max(0, progress.rating().value()));
+    }
+
+    CompletableFuture<PlayerProfile> profile(String playerId) {
+        return queryGateway.query(
+                        new ProfileQuery.GetProfileQuery(new com.joutio.player.domain.identifier.PlayerIdentifier(playerId)),
                         QueryResponseTypes.instanceOf(PlayerProfile.class))
                 .thenApply(profile -> {
                     if (profile == null) {
-                        throw new ProfileProblems.ProfileNotFoundProblem(userId);
+                        throw BffError.PLAYER_NOT_FOUND.problem().with("playerId", playerId);
                     }
                     return profile;
                 });
     }
 
-    CompletableFuture<Language> language(String userId) {
-        return queryGateway.query(new ProfileQuery.GetProfileSettingsQuery(userId),
+    CompletableFuture<Language> language(String playerId) {
+        return queryGateway.query(
+                        new ProfileQuery.GetProfileSettingsQuery(
+                                new com.joutio.player.domain.identifier.PlayerIdentifier(playerId)),
                         QueryResponseTypes.instanceOf(PlayerSettings.class))
                 .thenApply(PlayerSettings::language);
     }
 
-    CompletableFuture<DuelProgress> progression(String userId) {
-        return queryGateway.query(new ProgressionQuery.GetDuelProgressQuery(userId),
+    CompletableFuture<DuelProgress> progression(String playerId) {
+        return queryGateway.query(
+                new ProgressionQuery.GetDuelProgressQuery(
+                        new com.joutio.progression.domain.identifier.PlayerIdentifier(playerId)),
                 QueryResponseTypes.instanceOf(DuelProgress.class));
     }
 
     /**
-     * Le joueur n'est plus présent ({@code PresenceChannelListener}). La salle est lue d'abord : une salle purgée
+     * Le joueur n'est plus présent (dernière session STOMP partie). La salle est lue d'abord : une salle purgée
      * répond 404, pas une {@code AggregateDeletedException} non mappée par le SDK.
      */
-    public CompletableFuture<Void> leave(String roomId, String playerId, String presenceId, RoomLeaveReason reason) {
+    public CompletableFuture<Void> leave(String roomId, String playerId, RoomLeaveReason reason) {
         return room(roomId)
-                .thenCompose(_ -> commandGateway.send(
-                        new RoomCommand.LeaveRoomCommand(roomId, playerId, presenceId, reason)))
-                .thenAccept(_ -> {});
+                .thenCompose(_ -> commandGateway.send(new RoomCommand.LeaveRoomCommand(
+                        new RoomIdentifier(roomId),
+                        new PlayerIdentifier(playerId),
+                        reason,
+                        Instant.now())))
+                .thenAccept(_ -> {
+                });
     }
 
     /** Salles non terminales du joueur, lues une fois. */
     public CompletableFuture<List<Room>> rooms(String playerId) {
-        return queryGateway.query(new RoomQuery.GetRoomsByPlayerQuery(playerId),
+        return queryGateway.query(
+                new RoomQuery.GetRoomsByPlayerQuery(new PlayerIdentifier(playerId)),
                 QueryResponseTypes.multipleInstancesOf(Room.class));
+    }
+
+    /** L'initiateur de la salle, ou {@code null}. */
+    static @Nullable String initiatorOf(Room room) {
+        return participantOf(room, RoomParticipantRole.INITIATOR);
+    }
+
+    /** L'invité nommé de la salle, ou {@code null}. */
+    static @Nullable String inviteeOf(Room room) {
+        return participantOf(room, RoomParticipantRole.INVITEE);
+    }
+
+    private static @Nullable String participantOf(Room room, RoomParticipantRole role) {
+        for (RoomParticipant participant : room.participants()) {
+            if (participant.role() == role) {
+                return participant.playerId().value();
+            }
+        }
+        return null;
     }
 
     /** La salle, ou {@code RoomNotFoundProblem} : {@code GetRoomQuery} répond {@code null} hors projection. */
     private CompletableFuture<Room> room(String roomId) {
-        return queryGateway.query(new RoomQuery.GetRoomQuery(roomId), QueryResponseTypes.instanceOf(Room.class))
+        RoomIdentifier id = new RoomIdentifier(roomId);
+        return queryGateway.query(new RoomQuery.GetRoomQuery(id), QueryResponseTypes.instanceOf(Room.class))
                 .thenApply(room -> {
                     if (room == null) {
-                        throw new RoomExceptions.RoomNotFoundProblem(roomId);
+                        throw new RoomProblems.RoomNotFoundProblem(id);
                     }
                     return room;
                 });
+    }
+
+    private static RoomIdentifier newRoomId() {
+        return new RoomIdentifier(UUID.randomUUID().toString());
     }
 }

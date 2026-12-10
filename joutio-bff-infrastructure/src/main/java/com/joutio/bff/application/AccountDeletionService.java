@@ -4,7 +4,9 @@ import com.joutio.bff.application.problem.BffError;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.query.UserAccount;
 import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import org.axonframework.queryhandling.QueryGateway;
@@ -60,7 +62,9 @@ public class AccountDeletionService {
                     }
                     throw failure instanceof CompletionException completion ? completion : new CompletionException(failure);
                 })
-                .thenApply(_ -> new UserCommand.DeleteAccountCommand(userId, UUID.randomUUID().toString(),
+                .thenApply(_ -> new UserCommand.DeleteAccountCommand(
+                        new UserIdentifier(userId),
+                        new AccountDeletionIdentifier(UUID.randomUUID().toString()),
                         Instant.now()));
     }
 
@@ -72,10 +76,10 @@ public class AccountDeletionService {
         return awaitDeletionProjected(userId, System.nanoTime() + DELETION_WAIT.toNanos());
     }
 
-    /** E-mail du compte, {@code null} s'il n'en a pas. */
+    /** E-mail du compte. */
     private CompletableFuture<String> email(String userId) {
         return user(userId)
-                .thenApply(user -> user.email() == null || user.email().isBlank() ? null : user.email());
+                .thenApply(user -> user.email().value());
     }
 
     /** Relit le statut toutes les {@code POLL} jusqu'à {@code DELETED} ou l'échéance, sans bloquer de thread. */
@@ -97,9 +101,16 @@ public class AccountDeletionService {
                 });
     }
 
-    private CompletableFuture<User> user(String userId) {
-        return queryGateway.query(new UserQuery.FindUserQuery(userId), QueryResponseTypes.optionalInstanceOf(User.class))
-                .thenApply(user -> user.orElseThrow(() -> new UserProblems.UserNotFoundProblem(userId)));
+    /** Le compte, ou {@code UserNotFoundProblem} : {@code GetUserQuery} répond {@code null} pour un compte inconnu. */
+    private CompletableFuture<UserAccount> user(String userId) {
+        UserIdentifier id = new UserIdentifier(userId);
+        return queryGateway.query(new UserQuery.GetUserQuery(id), QueryResponseTypes.instanceOf(UserAccount.class))
+                .thenApply(user -> {
+                    if (user == null) {
+                        throw new UserProblems.UserNotFoundProblem(id);
+                    }
+                    return user;
+                });
     }
 
     private static Throwable causeOf(Throwable failure) {

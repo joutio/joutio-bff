@@ -26,7 +26,7 @@ class UserBlockServiceTest {
     @SuppressWarnings("unchecked")
     void requireNotBlocked_refusesAPlayerInABlockRelation() {
         when(queryGateway.query(any(RelationQuery.GetBlockRelationsQuery.class), any(ResponseType.class)))
-                .thenReturn(CompletableFuture.completedFuture(List.of("other")));
+                .thenReturn(CompletableFuture.completedFuture(List.of(new com.joutio.player.domain.identifier.PlayerIdentifier("other"))));
 
         assertThatThrownBy(() -> service.requireNotBlocked("me", "other").join())
                 .isInstanceOf(CompletionException.class)
@@ -37,7 +37,7 @@ class UserBlockServiceTest {
     @SuppressWarnings("unchecked")
     void requireNotBlocked_letsOtherPlayersThrough() {
         when(queryGateway.query(any(RelationQuery.GetBlockRelationsQuery.class), any(ResponseType.class)))
-                .thenReturn(CompletableFuture.completedFuture(List.of("someone-else")));
+                .thenReturn(CompletableFuture.completedFuture(List.of(new com.joutio.player.domain.identifier.PlayerIdentifier("someone-else"))));
 
         assertThatCode(() -> service.requireNotBlocked("me", "other").join()).doesNotThrowAnyException();
     }

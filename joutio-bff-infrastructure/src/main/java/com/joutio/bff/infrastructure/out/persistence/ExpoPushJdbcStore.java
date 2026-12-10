@@ -36,13 +36,17 @@ public class ExpoPushJdbcStore implements ExpoPushStore {
     }
     @Override public void enqueue(NotificationCreatedEvent e) {
         Instant expires = e.expiresAt() == null ? e.createdAt().plusSeconds(3600) : e.expiresAt();
+        String gameId = null;
+        if (e.gameId() != null) {
+            gameId = e.gameId().value();
+        }
         jdbc.update("""
             INSERT INTO expo_push_delivery(id,notification_id,installation_id,user_id,token,type,source_id,game_id,expires_at)
             SELECT md5(? || ':' || s.installation_id), ?, s.installation_id, s.user_id, s.token, ?, ?, ?, ?
             FROM expo_push_subscription s WHERE s.user_id=? AND s.registered_at <= ?
             ON CONFLICT (notification_id,installation_id) DO NOTHING
-            """, e.notificationId(), e.notificationId(), e.type().name(), e.sourceId(), e.gameId(),
-                Timestamp.from(expires), e.userId(), Timestamp.from(e.createdAt()));
+            """, e.notificationId().value(), e.notificationId().value(), e.type().name(), e.sourceId().value(), gameId,
+                Timestamp.from(expires), e.recipientId().value(), Timestamp.from(e.createdAt()));
     }
     @Override public Optional<Delivery> claim(Instant now) {
         return jdbc.query("""

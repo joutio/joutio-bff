@@ -1,7 +1,9 @@
 package com.joutio.bff.application;
 
-import com.joutio.game.domain.exception.GameExceptions;
-import com.joutio.game.domain.model.Game;
+import com.joutio.game.domain.exception.GameProblems;
+import com.joutio.game.domain.identifier.GameIdentifier;
+import com.joutio.game.domain.identifier.PlayerIdentifier;
+import com.joutio.game.domain.query.Game;
 import com.joutio.game.domain.query.GameQuery;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import org.axonframework.queryhandling.QueryGateway;
@@ -27,14 +29,14 @@ public class GameService {
      */
     public static Game found(@Nullable Game game, String gameId) {
         if (game == null) {
-            throw new GameExceptions.GameNotFoundProblem(gameId);
+            throw new GameProblems.GameNotFoundProblem(new GameIdentifier(gameId));
         }
         return game;
     }
 
     /** Parties en cours du joueur, les plus récentes d'abord : lues une fois, chacune suivie ensuite par {@code game}. */
     public CompletableFuture<List<Game>> activeGames(String playerId) {
-        return queryGateway.query(new GameQuery.GetActiveGamesQuery(playerId),
+        return queryGateway.query(new GameQuery.GetActiveGamesQuery(new PlayerIdentifier(playerId)),
                 QueryResponseTypes.multipleInstancesOf(Game.class));
     }
 }

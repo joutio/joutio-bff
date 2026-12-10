@@ -1,22 +1,23 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.game.domain.model.HeadToHead;
-import com.joutio.game.domain.model.PlayerGamesPage;
-import com.joutio.player.domain.model.FollowDirection;
-import com.joutio.player.domain.model.FollowPage;
-import com.joutio.player.domain.model.PseudonymAvailability;
-import com.joutio.progression.domain.model.ActivityView;
-import com.joutio.progression.domain.model.BadgeCollectionResponse;
-import com.joutio.progression.domain.model.GameXp;
-import com.joutio.progression.domain.model.TitlesResponse;
-import com.joutio.progression.domain.model.TopicProgress;
+import com.joutio.game.domain.query.Game;
+import com.joutio.game.domain.query.HeadToHead;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import com.joutio.player.domain.query.PlayerFollow;
+import com.joutio.player.domain.query.PseudonymAvailability;
+import com.joutio.progression.domain.query.Activity;
+import com.joutio.progression.domain.query.BadgeCollection;
+import com.joutio.progression.domain.query.GameXp;
+import com.joutio.progression.domain.query.PlayerTitles;
+import com.joutio.progression.domain.query.TopicProgress;
 import com.joutio.bff.application.problem.BffError;
 
 import com.joutio.bff.application.PlayerReads;
 import com.joutio.bff.infrastructure.in.api.request.PageParams;
-import com.joutio.game.domain.model.GameHistoryOutcome;
-import com.joutio.game.domain.model.GameHistorySort;
-import com.joutio.game.domain.model.GamePlayerType;
+import com.joutio.bff.application.PlayerReads.FollowDirection;
+import com.joutio.bff.application.PlayerReads.GameHistorySort;
+import com.joutio.game.domain.model.PlayerType;
+import com.joutio.game.domain.query.GameOutcome;
 import com.joutio.microservice.security.SecurityHelper;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -61,13 +62,12 @@ public class ProfileController {
                 .thenApply(ResponseEntity::ok);
     }
 
-    /** Édition groupée de l'écran « Éditer le profil » : pseudonyme, bio et pays en une commande, tout ou rien. */
     /**
      * Collection de badges d'un joueur : tout le catalogue (paliers verrouillés compris) avec la
      * progression de chaque compteur.
      */
     @GetMapping("/{userId}/badges")
-    public CompletableFuture<ResponseEntity<BadgeCollectionResponse>> badges(@PathVariable String userId) {
+    public CompletableFuture<ResponseEntity<BadgeCollection>> badges(@PathVariable String userId) {
         return playerReads.badges(userId).thenApply(ResponseEntity::ok);
     }
 
@@ -76,7 +76,7 @@ public class ProfileController {
      * explicite possible. La série courante est recalculée à la date de la requête.
      */
     @GetMapping("/{userId}/activity")
-    public CompletableFuture<ResponseEntity<ActivityView>> activity(
+    public CompletableFuture<ResponseEntity<Activity>> activity(
             @PathVariable String userId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -94,18 +94,13 @@ public class ProfileController {
      * traduit + nom du sujet dans sa langue).
      */
     @GetMapping("/{userId}/titles")
-    public CompletableFuture<ResponseEntity<TitlesResponse>> titles(@PathVariable String userId) {
+    public CompletableFuture<ResponseEntity<PlayerTitles>> titles(@PathVariable String userId) {
         return playerReads.titles(userId).thenApply(ResponseEntity::ok);
     }
 
-    /**
-     * Titre thématique **porté** (affiché sur le profil). {@code null} efface le titre.
-     * Propriétaire uniquement (invariant de l'agrégat) et titre **réellement débloqué**
-     * (vérifié ici, avant l'envoi de la commande).
-     */
-    /** Joueurs suivis, en ids, les plus récemment suivis d'abord : le client compose chaque ligne. */
+    /** Suivis en cours du joueur, les plus récents d'abord : le client compose chaque ligne. */
     @GetMapping("/{userId}/following")
-    public CompletableFuture<ResponseEntity<FollowPage>> following(
+    public CompletableFuture<ResponseEntity<SearchResponse<PlayerFollow>>> following(
             @PathVariable String userId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -113,9 +108,9 @@ public class ProfileController {
         return playerReads.follows(userId, FollowDirection.FOLLOWING, page, size).thenApply(ResponseEntity::ok);
     }
 
-    /** Abonnés, en ids, les plus récents d'abord. */
+    /** Abonnés en cours, les plus récents d'abord. */
     @GetMapping("/{userId}/followers")
-    public CompletableFuture<ResponseEntity<FollowPage>> followers(
+    public CompletableFuture<ResponseEntity<SearchResponse<PlayerFollow>>> followers(
             @PathVariable String userId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -129,12 +124,12 @@ public class ProfileController {
      * exacte quelle que soit la combinaison.
      */
     @GetMapping("/{userId}/games")
-    public CompletableFuture<ResponseEntity<PlayerGamesPage>> games(
+    public CompletableFuture<ResponseEntity<SearchResponse<Game>>> games(
             @PathVariable String userId,
             @RequestParam(required = false) String topicId,
             @RequestParam(required = false) String opponentId,
-            @RequestParam(required = false) GamePlayerType opponentType,
-            @RequestParam(required = false) GameHistoryOutcome outcome,
+            @RequestParam(required = false) PlayerType opponentType,
+            @RequestParam(required = false) GameOutcome outcome,
             @RequestParam(defaultValue = "RECENT") GameHistorySort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {

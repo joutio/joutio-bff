@@ -34,21 +34,27 @@ public class AchievementPublisher {
 
     @EventHandler
     public void onBadgeEarned(BadgeProgressEvent.BadgeEarnedEvent event) {
-        publish(event.userId(), AchievementView.badge(
+        String gameId = null;
+        if (event.gameId() != null) {
+            gameId = event.gameId().value();
+        }
+        publish(event.playerId().value(), AchievementView.badge(
                 event.badge().name(),
                 event.badge().label(),
                 event.badge().family().name(),
                 event.badge().tier().name(),
                 event.badge().metric().name(),
                 event.badge().target(),
-                event.gameId(),
+                gameId,
                 event.earnedAt()));
     }
 
     @EventHandler
     public void onMasteryTierReached(TopicProgressEvent.MasteryTierReachedEvent event) {
-        publish(event.userId(), AchievementView.title(
-                event.topicId(), event.tier().name(), event.reachedAt()));
+        publish(event.playerId().value(), AchievementView.title(
+                event.topicId().value(),
+                event.tier().name(),
+                event.reachedAt()));
     }
 
     private void publish(String userId, AchievementView view) {

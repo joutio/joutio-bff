@@ -9,17 +9,23 @@ import com.joutio.bff.application.query.Query;
 import com.joutio.matchmaking.domain.command.RoomCommand;
 import com.joutio.matchmaking.domain.event.MatchmakingEvent;
 import com.joutio.matchmaking.domain.event.RoomEvent;
-import com.joutio.matchmaking.domain.model.Matchmaking;
-import com.joutio.matchmaking.domain.model.Room;
+import com.joutio.matchmaking.domain.identifier.MatchmakingIdentifier;
+import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
+import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
+import com.joutio.matchmaking.domain.model.MatchmakingCancelReason;
 import com.joutio.matchmaking.domain.model.RoomCancelReason;
+import com.joutio.matchmaking.domain.query.Matchmaking;
+import com.joutio.matchmaking.domain.query.Room;
 import com.joutio.matchmaking.domain.query.MatchmakingQuery;
 import com.joutio.matchmaking.domain.query.RoomQuery;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Instant;
+
 /**
- * Salles et appariement (matchmaking) : la salle, les salles d'un joueur, et leurs commandes. Les créations sont
+ * Salles et appariement (matchmaking) : la salle, le ticket d'appariement, et leurs commandes. Les créations sont
  * préparées par {@link RoomService} et {@link Matchmakings} (sujet jouable, gardes, blocages) et renvoient l'id créé.
  * Les invariants (invité seul à répondre, initiateur seul à annuler, cadence des relances) vivent dans l'agrégat.
  */
@@ -41,14 +47,15 @@ public class RoomCatalog {
     /** La salle, puis ses événements. Tout joueur connecté : le lien de partage ouvre la salle au premier venu. */
     @Bean
     Query<Room, RoomEvent> room() {
-        return Query.events("room", RoomQuery.GetRoomQuery::new, Room.class, Room::version, RoomEvent.class)
+        return Query.events("room", key -> new RoomQuery.GetRoomQuery(new RoomIdentifier(key)), Room.class, Room::version, RoomEvent.class)
                 .access(Access.AUTHENTICATED);
     }
 
     /** Un ticket d'appariement, puis ses événements. */
     @Bean
     Query<Matchmaking, MatchmakingEvent> matchmaking() {
-        return Query.events("matchmaking", MatchmakingQuery.GetMatchmakingQuery::new, Matchmaking.class,
+        return Query.events("matchmaking",
+                        key -> new MatchmakingQuery.GetMatchmakingQuery(new MatchmakingIdentifier(key)), Matchmaking.class,
                         Matchmaking::version, MatchmakingEvent.class)
                 .access(Access.AUTHENTICATED);
     }
@@ -56,27 +63,39 @@ public class RoomCatalog {
     @Bean
     Command<RoomCommandRequest> acceptRoomInvitation() {
         return Command.of("accept-room-invitation", RoomCommandRequest.class,
-                (user, body) -> new RoomCommand.AcceptRoomInvitationCommand(body.roomId(), user));
+                (user, body) -> new RoomCommand.AcceptRoomInvitationCommand(
+                        new RoomIdentifier(body.roomId()),
+                        new PlayerIdentifier(user),
+                        Instant.now()));
     }
 
     @Bean
     Command<RoomCommandRequest> declineRoomInvitation() {
         return Command.of("decline-room-invitation", RoomCommandRequest.class,
-                (user, body) -> new RoomCommand.DeclineRoomInvitationCommand(body.roomId(), user));
+                (user, body) -> new RoomCommand.DeclineRoomInvitationCommand(
+                        new RoomIdentifier(body.roomId()),
+                        new PlayerIdentifier(user),
+                        Instant.now()));
     }
 
     @Bean
     Command<RoomCommandRequest> cancelRoom() {
         return Command.of("cancel-room", RoomCommandRequest.class,
-                (user, body) -> new RoomCommand.CancelRoomCommand(body.roomId(), user,
-                        RoomCancelReason.PLAYER_CANCELLED));
+                (user, body) -> new RoomCommand.CancelRoomCommand(
+                        new RoomIdentifier(body.roomId()),
+                        new PlayerIdentifier(user),
+                        RoomCancelReason.PLAYER_CANCELLED,
+                        Instant.now()));
     }
 
     /** Invitation renvoyée (10 min), ou adversaire absent appelé (10 s). */
     @Bean
     Command<RoomCommandRequest> remindRoom() {
         return Command.of("remind-room", RoomCommandRequest.class,
-                (user, body) -> new RoomCommand.RemindRoomCommand(body.roomId(), user));
+                (user, body) -> new RoomCommand.RemindRoomCommand(
+                        new RoomIdentifier(body.roomId()),
+                        new PlayerIdentifier(user),
+                        Instant.now()));
     }
 
     /** Défi ou revanche : la salle naît {@code INVITED} ; l'id de la salle est renvoyé. */
@@ -108,7 +127,10 @@ public class RoomCatalog {
     @Bean
     Command<TicketRequest> cancelMatchmaking() {
         return Command.of("cancel-matchmaking", TicketRequest.class,
-                (user, body) -> new MatchmakingCommand.CancelMatchmakingCommand(body.ticketId(), user,
-                        MatchmakingCommand.CancelMatchmakingCommand.PLAYER_CANCELLED));
+                (user, body) -> new MatchmakingCommand.CancelMatchmakingCommand(
+                        new MatchmakingIdentifier(body.ticketId()),
+                        new PlayerIdentifier(user),
+                        MatchmakingCancelReason.PLAYER_CANCELLED,
+                        Instant.now()));
     }
 }

@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.in.api;
 
 import com.joutio.bff.application.GameService;
-import com.joutio.game.domain.model.Game;
+import com.joutio.game.domain.query.Game;
 import com.joutio.microservice.security.SecurityHelper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;

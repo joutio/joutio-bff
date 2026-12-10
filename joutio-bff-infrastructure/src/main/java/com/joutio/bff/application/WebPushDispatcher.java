@@ -1,7 +1,9 @@
 package com.joutio.bff.application;
 
 import com.joutio.notification.domain.event.NotificationEvent;
+import com.joutio.notification.domain.model.ActorSnapshot;
 import com.joutio.notification.domain.model.NotificationType;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -30,7 +32,7 @@ public class WebPushDispatcher {
 
     public void dispatch(NotificationEvent.NotificationCreatedEvent event) {
         try {
-            List<PushSubscription> subscriptions = subscriptionService.subscriptionsOf(event.userId());
+            List<PushSubscription> subscriptions = subscriptionService.subscriptionsOf(event.recipientId().value());
             if (subscriptions.isEmpty()) {
                 return;
             }
@@ -38,7 +40,7 @@ public class WebPushDispatcher {
             for (PushSubscription subscription : subscriptions) {
                 WebPushGateway.SendStatus status = pushGateway.send(subscription, message);
                 if (status == WebPushGateway.SendStatus.GONE) {
-                    subscriptionService.unregister(event.userId(), subscription.endpoint());
+                    subscriptionService.unregister(event.recipientId().value(), subscription.endpoint());
                 }
             }
         } catch (RuntimeException e) {
@@ -48,39 +50,67 @@ public class WebPushDispatcher {
     }
 
     private WebPushMessage toMessage(NotificationEvent.NotificationCreatedEvent event) {
-        // Un signalement reste anonyme : ni identifiant ni pseudonyme du signalant (anciennes notifications comprises).
-        boolean anonymous = event.type() == NotificationType.QUESTION_REPORTED;
+        // Un signalement reste anonyme : ni identifiant ni pseudonyme du signalant.
+        String actorId = null;
+        String actorPseudonym = null;
+        ActorSnapshot actor = event.actor();
+        if (actor != null && event.type() != NotificationType.QUESTION_REPORTED) {
+            actorId = actor.playerId().value();
+            if (actor.pseudonym() != null) {
+                actorPseudonym = actor.pseudonym().value();
+            }
+        }
+        String topicId = null;
+        if (event.topicId() != null) {
+            topicId = event.topicId().value();
+        }
+        String gameId = null;
+        if (event.gameId() != null) {
+            gameId = event.gameId().value();
+        }
+        String sourceId = event.sourceId().value();
         return new WebPushMessage(
-                event.notificationId(),
+                event.notificationId().value(),
                 event.type().name(),
-                anonymous ? null : event.actorId(),
-                anonymous ? null : event.actorPseudonym(),
-                event.sourceId(),
-                event.topicId(),
-                event.gameId(),
+                actorId,
+                actorPseudonym,
+                sourceId,
+                topicId,
+                gameId,
                 event.expiresAt(),
-                pathFor(event));
+                pathFor(event.type(), sourceId, topicId, gameId, actorId));
     }
 
     /** Route applicative canonique du clic : chaque client la mappe (web : URL, mobile : deep link). */
-    private static String pathFor(NotificationEvent.NotificationCreatedEvent event) {
-        return switch (event.type()) {
+    private static String pathFor(NotificationType type,
+                                  String sourceId,
+                                  @Nullable String topicId,
+                                  @Nullable String gameId,
+                                  @Nullable String actorId) {
+        return switch (type) {
             // Invitation : carte du défi dans l'espace Social (onglet Défis & Salons, reçus).
-            case CHALLENGE_RECEIVED -> event.sourceId() != null
-                    ? "/social?tab=challenges&type=received&room=" + event.sourceId()
-                    : "/notifications";
+            case CHALLENGE_RECEIVED -> "/social?tab=challenges&type=received&room=" + sourceId;
             // Partie créée (gameId attaché) : arène ; sinon salle encore ouverte.
-            case ROOM_ACCEPTED -> event.gameId() != null
-                    ? "/game/" + event.gameId()
-                    : (event.sourceId() != null ? "/rooms/" + event.sourceId() : "/notifications");
+            case ROOM_ACCEPTED -> {
+                if (gameId != null) {
+                    yield "/game/" + gameId;
+                }
+                yield "/rooms/" + sourceId;
+            }
             // Relance (« wizz ») : la salle d'attente (sourceId = roomId).
-            case WIZZ -> event.sourceId() != null
-                    ? "/rooms/" + event.sourceId()
-                    : "/notifications";
-            case FOLLOW -> event.actorId() != null ? "/players/" + event.actorId() : "/notifications";
-            case QUESTION_REPORTED, TOPIC_DRAFTED -> event.topicId() != null
-                    ? "/topics/" + event.topicId()
-                    : "/notifications";
+            case WIZZ -> "/rooms/" + sourceId;
+            case FOLLOW -> {
+                if (actorId != null) {
+                    yield "/players/" + actorId;
+                }
+                yield "/notifications";
+            }
+            case QUESTION_REPORTED, TOPIC_UNPUBLISHED -> {
+                if (topicId != null) {
+                    yield "/topics/" + topicId;
+                }
+                yield "/notifications";
+            }
             default -> "/notifications";
         };
     }

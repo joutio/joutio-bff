@@ -1,12 +1,12 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
 import com.joutio.bff.application.Matchmakings;
-import com.joutio.bff.application.RoomService;
-import com.joutio.matchmaking.domain.command.MatchmakingCommand;
-import com.joutio.matchmaking.domain.model.RoomLeaveReason;
+import com.joutio.bff.application.PresenceSessions;
+import com.joutio.matchmaking.domain.model.MatchmakingCancelReason;
 import com.joutio.microservice.core.domain.exception.BaseProblem;
 import jakarta.annotation.PreDestroy;
 import org.axonframework.messaging.HandlerExecutionException;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,31 +29,29 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.Supplier;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Canaux de présence : la présence d'un joueur dans un salon, ou sa recherche d'adversaire, est
- * <b>observée par le serveur</b> — l'interface ne déclare jamais qu'elle entre ou qu'elle part.
+ * <b>observée par le serveur</b> ; l'interface ne déclare jamais qu'elle entre ou qu'elle part.
  * Le client s'abonne au canal tant que l'écran est ouvert ; aucun message n'y est publié.
  *
  * <table>
  *   <tr><th>Signal STOMP</th><th>{@code /topic/rooms/{id}/presence}</th>
  *       <th>{@code /topic/matchmaking/tickets/{id}/presence}</th></tr>
- *   <tr><td>SUBSCRIBE</td><td>entrée (snapshot + {@code JoinRoomCommand})</td><td>—</td></tr>
- *   <tr><td>UNSUBSCRIBE (écran quitté)</td><td>sortie {@code LEFT}</td>
+ *   <tr><td>SUBSCRIBE</td><td>session ouverte ; entrée à la première</td><td>—</td></tr>
+ *   <tr><td>UNSUBSCRIBE (écran quitté)</td><td>session fermée ; sortie {@code LEFT} à la dernière</td>
  *       <td>annulation {@code PLAYER_LEFT}</td></tr>
- *   <tr><td>DISCONNECT</td><td>sortie {@code DISCONNECTED} après la grâce</td>
- *       <td>annulation {@code PLAYER_LEFT}</td></tr>
+ *   <tr><td>DISCONNECT</td><td>session fermée après la grâce ; sortie {@code OFFLINE} à la dernière
+ *       ({@link PresenceSessionListener})</td><td>annulation {@code PLAYER_LEFT}</td></tr>
  * </table>
  *
- * <p>Chaque présence porte la session STOMP qui l'a ouverte : une sortie (même retardée, même
- * depuis une instance qui a perdu la connexion) ne s'applique qu'à sa propre session, si bien
- * qu'aucune minuterie partagée entre instances n'est nécessaire. Un refus d'entrée (salle pleine,
- * non invité, sujet indisponible, salle disparue) est poussé au joueur sur
- * {@code /user/queue/room-presence}. Une instance tombée sans prévenir est couverte par
- * {@code joutio-matchmaking} ({@code PlayerWentOfflineEvent} de {@code joutio-player}).
+ * <p>Les sessions d'un salon sont comptées par {@link PresenceSessions}, pour tous les pods. Un refus d'entrée
+ * (salle pleine, non invité, sujet indisponible, salle disparue) est poussé au joueur sur
+ * {@code /user/queue/room-presence}, et sa session ne compte plus.</p>
  */
 @Component
 public class PresenceChannelListener {
@@ -76,10 +74,9 @@ public class PresenceChannelListener {
 
     record Channel(Kind kind, String id, String userId) {}
 
-    private final RoomService roomService;
+    private final PresenceSessions presenceSessions;
     private final Matchmakings matchmakings;
     private final SimpMessagingTemplate messagingTemplate;
-    private final Duration disconnectGrace;
     private final Duration notFoundGrace;
     private final ScheduledExecutorService scheduler;
 
@@ -87,23 +84,19 @@ public class PresenceChannelListener {
     private final Map<String, Map<String, Channel>> channels = new ConcurrentHashMap<>();
 
     public PresenceChannelListener(
-            RoomService roomService,
+            PresenceSessions presenceSessions,
             Matchmakings matchmakings,
             SimpMessagingTemplate messagingTemplate,
-            @Value("${joutio.room-presence.disconnect-grace:10s}") Duration disconnectGrace,
             @Value("${joutio.room-presence.not-found-grace:5s}") Duration notFoundGrace) {
-        this.roomService = roomService;
+        this.presenceSessions = presenceSessions;
         this.matchmakings = matchmakings;
         this.messagingTemplate = messagingTemplate;
-        this.disconnectGrace = disconnectGrace;
         this.notFoundGrace = notFoundGrace;
-        this.scheduler =
-                Executors.newSingleThreadScheduledExecutor(
-                        runnable -> {
-                            Thread thread = new Thread(runnable, "presence-channels");
-                            thread.setDaemon(true);
-                            return thread;
-                        });
+        this.scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "presence-channels");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     @EventListener
@@ -123,7 +116,9 @@ public class PresenceChannelListener {
         channels.computeIfAbsent(sessionId, _ -> new ConcurrentHashMap<>())
                 .put(subscriptionId, channel);
         if (channel.kind() == Kind.ROOM) {
-            enter(channel, sessionId, subscriptionId, System.currentTimeMillis(), FIRST_RETRY_MS);
+            CompletableFuture<Void> entered = attempt(
+                    () -> presenceSessions.enterRoom(sessionId, channel.userId(), channel.id()));
+            handleEntry(entered, channel, sessionId, subscriptionId, System.currentTimeMillis(), FIRST_RETRY_MS);
         }
     }
 
@@ -136,48 +131,49 @@ public class PresenceChannelListener {
             return;
         }
         Map<String, Channel> session = channels.get(sessionId);
-        Channel channel = session == null ? null : session.remove(subscriptionId);
-        if (channel != null) {
-            depart(channel, sessionId, RoomLeaveReason.LEFT);
-        }
-    }
-
-    @EventListener
-    public void onDisconnect(SessionDisconnectEvent event) {
-        String sessionId = event.getSessionId();
-        Map<String, Channel> session = sessionId == null ? null : channels.remove(sessionId);
         if (session == null) {
             return;
         }
-        session.values()
-                .forEach(
-                        channel -> {
-                            if (channel.kind() == Kind.ROOM) {
-                                // Une reconnexion pendant la grâce ouvre une nouvelle présence :
-                                // cette sortie, liée à l'ancienne session, sera alors ignorée.
-                                scheduler.schedule(
-                                        () -> depart(channel, sessionId, RoomLeaveReason.DISCONNECTED),
-                                        disconnectGrace.toMillis(),
-                                        TimeUnit.MILLISECONDS);
-                            } else {
-                                depart(channel, sessionId, RoomLeaveReason.DISCONNECTED);
-                            }
-                        });
+        Channel channel = session.remove(subscriptionId);
+        if (channel == null) {
+            return;
+        }
+        if (channel.kind() == Kind.ROOM) {
+            presenceSessions.leaveRoom(sessionId, channel.userId(), channel.id());
+        } else {
+            cancelTicket(channel);
+        }
     }
 
-    /** Arrêt propre de l'instance : ses présences s'arrêtent tout de suite (best-effort). */
+    /** Les salons sont fermés par la session, après la grâce ; les recherches s'annulent tout de suite. */
+    @EventListener
+    public void onDisconnect(SessionDisconnectEvent event) {
+        String sessionId = event.getSessionId();
+        if (sessionId == null) {
+            return;
+        }
+        Map<String, Channel> session = channels.remove(sessionId);
+        if (session == null) {
+            return;
+        }
+        for (Channel channel : session.values()) {
+            if (channel.kind() == Kind.TICKET) {
+                cancelTicket(channel);
+            }
+        }
+    }
+
+    /** Arrêt propre : les recherches s'annulent (best-effort) ; les salons sont fermés avec les sessions du pod. */
     @PreDestroy
     public void shutdown() {
         scheduler.shutdownNow();
-        channels.forEach(
-                (sessionId, session) ->
-                        session.values()
-                                .forEach(
-                                        channel ->
-                                                depart(
-                                                        channel,
-                                                        sessionId,
-                                                        RoomLeaveReason.DISCONNECTED)));
+        for (Map<String, Channel> session : channels.values()) {
+            for (Channel channel : session.values()) {
+                if (channel.kind() == Kind.TICKET) {
+                    cancelTicket(channel);
+                }
+            }
+        }
         channels.clear();
     }
 
@@ -186,83 +182,71 @@ public class PresenceChannelListener {
     }
 
     /**
-     * Entrée dans le salon. Le client s'abonne dès la création de la salle (salle bot surtout) :
-     * sa projection peut ne pas exister encore. Un {@code room:notFound} est donc réessayé, à
-     * délais croissants, pendant {@code notFoundGrace} tant que le canal reste ouvert ; le refus
-     * n'est poussé au joueur qu'au-delà.
+     * Le client s'abonne dès la création de la salle (salle bot surtout) : sa projection peut ne pas exister encore.
+     * Un {@code room:notFound} est donc réessayé, à délais croissants, pendant {@code notFoundGrace} tant que le canal
+     * reste ouvert ; le refus n'est poussé au joueur qu'au-delà, et sa session ne compte plus.
      */
-    private void enter(Channel channel, String sessionId, String subscriptionId, long startedAt, long retryMs) {
-        CompletableFuture<Void> joined;
-        try {
-            joined = roomService.join(channel.id(), channel.userId(), sessionId);
-        } catch (RuntimeException error) {
-            joined = CompletableFuture.failedFuture(error);
-        }
-        joined.exceptionally(
-                error -> {
-                    Map<String, Object> problem = problemOf(error);
-                    if (ROOM_NOT_FOUND.equals(problem.get("type"))
-                            && System.currentTimeMillis() + retryMs - startedAt <= notFoundGrace.toMillis()
-                            && isOpen(sessionId, subscriptionId, channel)) {
-                        scheduleRetry(channel, sessionId, subscriptionId, startedAt, retryMs);
-                        return null;
-                    }
-                    logger.info(
-                            "Présence salon refusée: roomId={}, userId={}, type={}",
-                            channel.id(),
-                            channel.userId(),
-                            problem.get("type"));
-                    Map<String, Object> payload = new LinkedHashMap<>();
-                    payload.put("roomId", channel.id());
-                    payload.put("problem", problem);
-                    messagingTemplate.convertAndSendToUser(channel.userId(), ERROR_QUEUE, payload);
-                    return null;
-                });
+    private void handleEntry(CompletableFuture<Void> entered,
+                             Channel channel,
+                             String sessionId,
+                             String subscriptionId,
+                             long startedAt,
+                             long retryMs) {
+        entered.exceptionally(error -> {
+            Map<String, Object> problem = problemOf(error);
+            boolean notFound = ROOM_NOT_FOUND.equals(problem.get("type"));
+            boolean withinGrace = System.currentTimeMillis() + retryMs - startedAt <= notFoundGrace.toMillis();
+            if (notFound && withinGrace && isOpen(sessionId, subscriptionId, channel)) {
+                scheduleRetry(channel, sessionId, subscriptionId, startedAt, retryMs);
+                return null;
+            }
+            presenceSessions.abandonRoom(sessionId, channel.userId(), channel.id());
+            logger.info("Présence salon refusée: roomId={}, userId={}, type={}",
+                    channel.id(),
+                    channel.userId(),
+                    problem.get("type"));
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("roomId", channel.id());
+            payload.put("problem", problem);
+            messagingTemplate.convertAndSendToUser(channel.userId(), ERROR_QUEUE, payload);
+            return null;
+        });
     }
 
-    private void scheduleRetry(
-            Channel channel, String sessionId, String subscriptionId, long startedAt, long retryMs) {
+    private void scheduleRetry(Channel channel,
+                               String sessionId,
+                               String subscriptionId,
+                               long startedAt,
+                               long retryMs) {
+        long nextRetryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
         try {
-            scheduler.schedule(
-                    () -> {
-                        if (isOpen(sessionId, subscriptionId, channel)) {
-                            enter(channel, sessionId, subscriptionId, startedAt,
-                                    Math.min(retryMs * 2, MAX_RETRY_MS));
-                        }
-                    },
-                    retryMs,
-                    TimeUnit.MILLISECONDS);
+            scheduler.schedule(() -> {
+                if (!isOpen(sessionId, subscriptionId, channel)) {
+                    return;
+                }
+                CompletableFuture<Void> entered = attempt(
+                        () -> presenceSessions.retryEnterRoom(channel.userId(), channel.id()));
+                handleEntry(entered, channel, sessionId, subscriptionId, startedAt, nextRetryMs);
+            }, retryMs, TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException stopped) {
-            // Instance en arrêt : le client se réabonnera ailleurs.
+            // Pod en arrêt : le client se réabonnera ailleurs.
         }
     }
 
     /** Le canal est toujours ouvert (écran du salon encore affiché, même session). */
     private boolean isOpen(String sessionId, String subscriptionId, Channel channel) {
         Map<String, Channel> session = channels.get(sessionId);
-        return session != null && channel.equals(session.get(subscriptionId));
+        if (session == null) {
+            return false;
+        }
+        return channel.equals(session.get(subscriptionId));
     }
 
-    private void depart(Channel channel, String sessionId, RoomLeaveReason reason) {
-        CompletableFuture<Void> sent;
-        try {
-            sent =
-                    channel.kind() == Kind.ROOM
-                            ? roomService.leave(
-                                    channel.id(), channel.userId(), sessionId, reason)
-                            : matchmakings.cancel(
-                                    channel.userId(),
-                                    channel.id(),
-                                    MatchmakingCommand.CancelMatchmakingCommand.PLAYER_LEFT);
-        } catch (RuntimeException error) {
-            sent = CompletableFuture.failedFuture(error);
-        }
-        // Une salle ou un ticket déjà purgé, un ticket déjà apparié : rien à faire.
-        sent.exceptionally(
-                error -> {
-                    logger.debug(
-                            "Présence: départ ignoré kind={}, id={}, userId={}: {}",
-                            channel.kind(),
+    /** Un ticket déjà purgé ou déjà apparié : rien à faire. */
+    private void cancelTicket(Channel channel) {
+        attempt(() -> matchmakings.cancel(channel.userId(), channel.id(), MatchmakingCancelReason.PLAYER_LEFT))
+                .exceptionally(error -> {
+                    logger.debug("Présence: annulation ignorée ticketId={}, userId={}: {}",
                             channel.id(),
                             channel.userId(),
                             error.getMessage());
@@ -270,7 +254,15 @@ public class PresenceChannelListener {
                 });
     }
 
-    static Channel channelOf(String destination, String userId) {
+    private static CompletableFuture<Void> attempt(Supplier<CompletableFuture<Void>> action) {
+        try {
+            return action.get();
+        } catch (RuntimeException error) {
+            return CompletableFuture.failedFuture(error);
+        }
+    }
+
+    static @Nullable Channel channelOf(String destination, String userId) {
         Matcher room = ROOM_CHANNEL.matcher(destination);
         if (room.matches()) {
             return new Channel(Kind.ROOM, room.group(1), userId);
@@ -306,7 +298,11 @@ public class PresenceChannelListener {
         }
         problem.put("type", "urn:joutio:room:presenceFailed");
         problem.put("title", "Présence indisponible");
-        problem.put("detail", current == null ? null : current.getMessage());
+        String detail = null;
+        if (current != null) {
+            detail = current.getMessage();
+        }
+        problem.put("detail", detail);
         return problem;
     }
 }
