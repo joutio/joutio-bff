@@ -1,3 +1,13 @@
+## [0.7.0](https://github.com/joutio/joutio-bff/compare/v0.6.2...v0.7.0) (2026-12-10)
+
+### ⚠ BREAKING CHANGES
+
+* **bff:** the former REST read routes are gone and live query frames carry the whole value.
+
+### Features
+
+* **bff:** serve every read from the catalogue and push whole values ([0dc4015](https://github.com/joutio/joutio-bff/commit/0dc4015b1787471fe3fe159e8a366bf4a13c6c1d))
+
 ## [0.6.2](https://github.com/joutio/joutio-bff/compare/v0.6.1...v0.6.2) (2026-12-10)
 
 ### Bug Fixes
