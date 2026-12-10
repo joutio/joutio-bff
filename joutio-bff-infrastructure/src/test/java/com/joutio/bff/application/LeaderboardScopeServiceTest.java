@@ -1,6 +1,5 @@
 package com.joutio.bff.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.leaderboard.domain.model.CountryCode;
 import com.joutio.leaderboard.domain.model.LeaderboardScope;
 import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
@@ -26,8 +25,7 @@ import static org.mockito.Mockito.when;
 class LeaderboardScopeServiceTest {
 
     private final QueryGateway queryGateway = mock(QueryGateway.class);
-    private final LeaderboardScopeService service = new LeaderboardScopeService(queryGateway,
-            new SearchContents(new ObjectMapper().findAndRegisterModules()));
+    private final LeaderboardScopeService service = new LeaderboardScopeService(queryGateway);
 
     @Test
     void world_hasNoFilter() {

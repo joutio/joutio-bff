@@ -3,6 +3,7 @@ package com.joutio.bff.application.command;
 import com.joutio.bff.application.problem.BffError;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
 import jakarta.validation.Validation;
 import jakarta.validation.constraints.NotBlank;
 import org.axonframework.commandhandling.CommandExecutionException;
@@ -49,6 +50,15 @@ class CommandsTest {
     @Test
     void returns_the_id_of_a_created_aggregate() throws Exception {
         when(gateway.send(any())).thenReturn(CompletableFuture.completedFuture("room-1"));
+
+        CommandResult result = commands.send("join-room", Caller.player("u1"), json.readTree("{\"roomId\":\"r1\"}")).get();
+
+        assertThat(result.id()).isEqualTo("room-1");
+    }
+
+    @Test
+    void returns_the_value_of_a_typed_identifier() throws Exception {
+        when(gateway.send(any())).thenReturn(CompletableFuture.completedFuture(new RoomIdentifier("room-1")));
 
         CommandResult result = commands.send("join-room", Caller.player("u1"), json.readTree("{\"roomId\":\"r1\"}")).get();
 

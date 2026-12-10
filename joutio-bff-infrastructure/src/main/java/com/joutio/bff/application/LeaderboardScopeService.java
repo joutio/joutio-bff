@@ -27,11 +27,9 @@ public class LeaderboardScopeService {
     static final int MAX_FOLLOWED = 200;
 
     private final QueryGateway queryGateway;
-    private final SearchContents contents;
 
-    public LeaderboardScopeService(QueryGateway queryGateway, SearchContents contents) {
+    public LeaderboardScopeService(QueryGateway queryGateway) {
         this.queryGateway = queryGateway;
-        this.contents = contents;
     }
 
     public CompletableFuture<com.joutio.leaderboard.domain.model.LeaderboardScope> resolve(LeaderboardScope scope,
@@ -55,7 +53,7 @@ public class LeaderboardScopeService {
                 .thenApply(page -> {
                     Set<PlayerIdentifier> members = new LinkedHashSet<>();
                     members.add(new PlayerIdentifier(requesterId));
-                    for (PlayerFollow follow : contents.of(page, PlayerFollow.class)) {
+                    for (PlayerFollow follow : page.content()) {
                         members.add(new PlayerIdentifier(follow.followedId().value()));
                     }
                     return com.joutio.leaderboard.domain.model.LeaderboardScope.membersOf(List.copyOf(members));

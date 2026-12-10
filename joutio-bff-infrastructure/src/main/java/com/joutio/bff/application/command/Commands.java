@@ -10,6 +10,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import org.axonframework.commandhandling.CommandExecutionException;
 import org.axonframework.commandhandling.gateway.CommandGateway;
+import org.jmolecules.ddd.types.Identifier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -77,7 +78,18 @@ public class Commands {
                     }
                 })
                 .thenCompose(result -> command.after(caller)
-                        .thenApply(_ -> new CommandResult(result instanceof String id ? id : null)));
+                        .thenApply(_ -> new CommandResult(createdId(result))));
+    }
+
+    /**
+     * Id de l'agrégat créé : le service le renvoie typé ({@link Identifier}, dont {@code toString} est la valeur) ;
+     * {@code null} quand la commande ne crée rien.
+     */
+    private static String createdId(Object result) {
+        if (result instanceof Identifier || result instanceof String) {
+            return result.toString();
+        }
+        return null;
     }
 
     /**

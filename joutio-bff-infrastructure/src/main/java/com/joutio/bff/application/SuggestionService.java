@@ -29,11 +29,8 @@ public class SuggestionService {
 
     private final QueryGateway queryGateway;
 
-    private final SearchContents contents;
-
-    public SuggestionService(QueryGateway queryGateway, SearchContents contents) {
+    public SuggestionService(QueryGateway queryGateway) {
         this.queryGateway = queryGateway;
-        this.contents = contents;
     }
 
     public CompletableFuture<Suggestions> suggest(String query, int limit) {
@@ -50,7 +47,7 @@ public class SuggestionService {
         CompletableFuture<List<String>> topics = queryGateway.query(
                         new TopicQuery.SearchTopicCardsQuery(request),
                         QueryResponseTypes.searchResponseOf(TopicCard.class))
-                .thenApply(page -> contents.of(page, TopicCard.class)
+                .thenApply(page -> page.content()
                         .stream()
                         .map(card -> card.topicId().value())
                         .toList());

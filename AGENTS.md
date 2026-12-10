@@ -19,7 +19,7 @@ y est documentée dans le même commit.
   connecté, `found` : partie introuvable tant que game ne l'a pas projetée), `RoomService.rooms` (salles du joueur
   connecté, `GET /api/rooms`) ; `TopicReads` relaie aussi les listes de sujets lues une fois (`GET /api/topics/followed`,
   `/mine`, `/{id}/reported-questions`) ; `PlayerReads`, `TopicReads` et `AdminReads` (lectures REST non
-  vivantes, chacune relais d'une seule requête) ; `Accounts` (compte des joueurs actifs : le record `UserAccount` de identity, tenu par ses événements ; `null` pour un compte inconnu) ; `SearchContents` (contenu d'une `SearchResponse` relue en records typés) ; `PresenceSessions` (sessions STOMP de présence comptées dans `presence_session` : la première d'un joueur, ou d'un joueur dans une salle, envoie l'entrée, la dernière la sortie ; renouvellement par pod, balayage des pods morts) ; règles
+  vivantes, chacune relais d'une seule requête) ; `Accounts` (compte des joueurs actifs : le record `UserAccount` de identity, tenu par ses événements ; `null` pour un compte inconnu) ; `PresenceSessions` (sessions STOMP de présence comptées dans `presence_session` : la première d'un joueur, ou d'un joueur dans une salle, envoie l'entrée, la dernière la sortie ; renouvellement par pod, balayage des pods morts) ; règles
   `*Policy`/`*Guard` (`PremiumAccessPolicy`, qui interroge identity, `DuelLimitPolicy`, `DuelCreationGuard`,
   `TopicCreationLimitPolicy`, `AvatarEntitlementPolicy`) ; `TopicPlayability` (un départ exige un sujet publié) ;
   médias, push, partage, contenus illicites.
