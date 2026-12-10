@@ -1,3 +1,9 @@
+## [0.6.2](https://github.com/joutio/joutio-bff/compare/v0.6.1...v0.6.2) (2026-12-10)
+
+### Bug Fixes
+
+* **bff:** answer the id of created aggregates and read typed search pages ([d9301b2](https://github.com/joutio/joutio-bff/commit/d9301b2ac58d2a68760dc1fd72459e340ef2e68b))
+
 ## [0.6.1](https://github.com/joutio/joutio-bff/compare/v0.6.0...v0.6.1) (2026-12-10)
 
 ### Bug Fixes
