@@ -1,3 +1,9 @@
+## [0.6.1](https://github.com/joutio/joutio-bff/compare/v0.6.0...v0.6.1) (2026-12-10)
+
+### Bug Fixes
+
+* **bff:** describe single-value identifiers and value objects flat in the catalog contract ([9f368b2](https://github.com/joutio/joutio-bff/commit/9f368b23104f710ac1544fcc5334c09791384fb0))
+
 ## [0.6.0](https://github.com/joutio/joutio-bff/compare/v0.5.0...v0.6.0) (2026-12-10)
 
 ### ⚠ BREAKING CHANGES
