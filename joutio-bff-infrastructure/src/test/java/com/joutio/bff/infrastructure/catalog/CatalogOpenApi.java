@@ -67,6 +67,8 @@ final class CatalogOpenApi {
 
     CatalogOpenApi() {
         converters.addConverter(new ModelResolver(Json.mapper(), new NestedNames()));
+        // Ajouté en dernier, il passe en premier : un value object à un attribut est décrit comme cet attribut.
+        converters.addConverter(new SingleValueConverter(Json.mapper()));
     }
 
     static OpenAPI of(String version, Collection<Query<?, ?>> queries, Collection<Command<?>> commands) {
