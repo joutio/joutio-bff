@@ -1,3 +1,19 @@
+## [0.6.0](https://github.com/joutio/joutio-bff/compare/v0.5.0...v0.6.0) (2026-12-10)
+
+### ⚠ BREAKING CHANGES
+
+* **bff:** edit-topic, edit-question, set-topic-member,
+set-topic-official and set-notification-preference are replaced by granular
+commands (update-topic-*, update-question-*, add-topic-member,
+update-topic-member-role, update-topic-official,
+enable/disable-notification-category); resolve-question-report loses its
+resolution field in favour of dismiss-question-report; paged reads return
+SearchResponse; resources serve the new records and fact events.
+
+### Features
+
+* **bff:** relay the ADR 0004 fact contracts and count presence sessions ([05be640](https://github.com/joutio/joutio-bff/commit/05be6408e83cee57a3977afb0ade6c0f2fcce30d))
+
 ## [0.5.0](https://github.com/joutio/joutio-bff/compare/v0.4.0...v0.5.0) (2026-12-08)
 
 ### ⚠ BREAKING CHANGES
