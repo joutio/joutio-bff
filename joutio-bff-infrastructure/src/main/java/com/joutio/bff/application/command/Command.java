@@ -71,7 +71,8 @@ public final class Command<B> {
      * Une commande préparée qui dépend aussi du rôle de l'appelant : un administrateur agit en staff dans les commandes
      * de l'atelier (avenant du 2026-12-02 de l'ADR 0002).
      */
-    public static <B> Command<B> preparedFor(String name, Class<B> bodyType,
+    public static <B> Command<B> preparedFor(String name,
+                                             Class<B> bodyType,
                                              BiFunction<Caller, B, ? extends CompletionStage<?>> factory) {
         return new Command<>(name, bodyType, factory, false);
     }
