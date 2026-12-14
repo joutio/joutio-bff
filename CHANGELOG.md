@@ -1,3 +1,9 @@
+## [0.8.0](https://github.com/joutio/joutio-bff/compare/v0.7.0...v0.8.0) (2026-12-14)
+
+### Features
+
+* **bff:** relay raw query values and stream notification toasts ([ed86cd0](https://github.com/joutio/joutio-bff/commit/ed86cd0972208fa8db9aac722cead53e3cd0b396))
+
 ## [0.7.0](https://github.com/joutio/joutio-bff/compare/v0.6.2...v0.7.0) (2026-12-10)
 
 ### ⚠ BREAKING CHANGES
