@@ -1,16 +1,23 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
+import com.joutio.axon.grpc.query.RawJson;
 import com.joutio.bff.application.query.TestQueries;
 import com.joutio.bff.application.query.TestQueries.GetScoreQuery;
-import com.joutio.bff.application.query.TestQueries.ScoreResponse;
 import com.joutio.bff.application.query.QueryValue;
 import com.joutio.bff.application.query.Queries;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.DefaultSubscriptionQueryResult;
 import org.axonframework.queryhandling.QueryExecutionException;
 import org.axonframework.queryhandling.QueryGateway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import reactor.core.publisher.Sinks;
 
 import java.time.Duration;
@@ -82,6 +89,25 @@ class QuerySubscriptionsTest {
     }
 
     @Test
+    void a_socket_disconnect_without_stomp_frame_releases_the_session_relays() {
+        Pod pod = new Pod(Duration.ZERO);
+        pods.add(pod);
+        pod.subscriptions.subscribed("s1", "sub-1", SCORE);
+
+        pod.subscriptions.onSessionDisconnect(disconnectedEvent("s1"));
+
+        assertThat(pod.openings.getFirst().cancelled).isTrue();
+        assertThat(pod.subscriptions.openRelays()).isZero();
+    }
+
+    private SessionDisconnectEvent disconnectedEvent(String session) {
+        SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.DISCONNECT);
+        headers.setSessionId(session);
+        return new SessionDisconnectEvent(this, MessageBuilder.withPayload(new byte[0])
+                .copyHeaders(headers.getMessageHeaders()).build(), session, CloseStatus.NORMAL, null);
+    }
+
+    @Test
     void other_destinations_open_nothing() {
         Pod pod = pod();
         pod.subscriptions.subscribed("s1", "sub-1", "/topic/games/g1");
@@ -96,11 +122,11 @@ class QuerySubscriptionsTest {
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
         Opening opening = pod.openings.getFirst();
 
-        opening.initial(score(100, 5));
-        opening.update(score(110, 5));
-        opening.update(score(90, 4));
-        opening.update(score(110, 6));
-        opening.update(score(110, 6));
+        opening.initial(raw(100, 5));
+        opening.update(raw(110, 5));
+        opening.update(raw(90, 4));
+        opening.update(raw(110, 6));
+        opening.update(raw(110, 6));
 
         assertThat(pod.broadcasts()).containsExactly(value(5, 100), value(6, 110));
     }
@@ -110,9 +136,9 @@ class QuerySubscriptionsTest {
         Pod pod = pod();
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
         Opening opening = pod.openings.getFirst();
-        opening.initial(score(100, 5));
-        opening.update(score(110, 6));
-        opening.update(score(115, 9));
+        opening.initial(raw(100, 5));
+        opening.update(raw(110, 6));
+        opening.update(raw(115, 9));
 
         pod.subscriptions.subscribed("s2", "sub-3", SCORE);
 
@@ -125,7 +151,7 @@ class QuerySubscriptionsTest {
         Pod pod = new Pod(Duration.ofMillis(100));
         pods.add(pod);
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
-        pod.openings.getFirst().initial(score(100, 5));
+        pod.openings.getFirst().initial(raw(100, 5));
         pod.subscriptions.unsubscribed("s1", "sub-1");
 
         pod.subscriptions.subscribed("s1", "sub-2", SCORE);
@@ -145,7 +171,7 @@ class QuerySubscriptionsTest {
         pod.subscriptions.subscribed("s2", "sub-1", SCORE);
 
         verify(pod.sender, never()).sendTo(anyString(), anyString(), anyString(), any());
-        pod.openings.getFirst().initial(score(100, 5));
+        pod.openings.getFirst().initial(raw(100, 5));
         assertThat(pod.broadcasts()).containsExactly(value(5, 100));
     }
 
@@ -154,16 +180,16 @@ class QuerySubscriptionsTest {
         Pod pod = pod();
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
         Opening lost = pod.openings.getFirst();
-        lost.initial(score(100, 5));
+        lost.initial(raw(100, 5));
 
         lost.fail(new QueryExecutionException("lost all its providers", null));
         assertThat(lost.cancelled).isTrue();
         await(() -> pod.openings.size() == 2);
 
         Opening reopened = pod.openings.getLast();
-        reopened.initial(score(140, 8));
-        reopened.update(score(130, 7));
-        lost.update(score(150, 9));
+        reopened.initial(raw(140, 8));
+        reopened.update(raw(130, 7));
+        lost.update(raw(150, 9));
 
         await(() -> pod.broadcasts().size() >= 2);
         assertThat(pod.broadcasts()).containsExactly(value(5, 100), value(8, 140));
@@ -178,7 +204,7 @@ class QuerySubscriptionsTest {
 
         lost.fail(new QueryExecutionException("lost all its providers", null));
         await(() -> pod.openings.size() == 2);
-        pod.openings.getLast().initial(score(10, 1));
+        pod.openings.getLast().initial(raw(10, 1));
 
         await(() -> !pod.broadcasts().isEmpty());
         assertThat(pod.broadcasts()).containsExactly(value(1, 10));
@@ -189,13 +215,13 @@ class QuerySubscriptionsTest {
         Pod pod = pod();
         pod.subscriptions.subscribed("s1", "sub-1", SCORE);
         Opening opening = pod.openings.getFirst();
-        opening.initial(score(100, 5));
+        opening.initial(raw(100, 5));
 
         opening.complete();
         Thread.sleep(50);
         pod.subscriptions.subscribed("s2", "sub-1", SCORE);
 
-        QueryValue<ScoreResponse> deleted = new QueryValue<>("score", "u1", 6, null);
+        QueryValue<RawJson> deleted = new QueryValue<>("score", "u1", 6, null);
         assertThat(pod.broadcasts()).containsExactly(value(5, 100), deleted);
         verify(pod.sender).sendTo("s2", "sub-1", SCORE, deleted);
         assertThat(opening.cancelled).isTrue();
@@ -221,12 +247,12 @@ class QuerySubscriptionsTest {
         return pod;
     }
 
-    private static QueryValue<ScoreResponse> value(long version, int points) {
-        return new QueryValue<>("score", "u1", version, score(points, version));
+    private static QueryValue<RawJson> value(long version, int points) {
+        return new QueryValue<>("score", "u1", version, raw(points, version));
     }
 
-    private static ScoreResponse score(int points, long version) {
-        return new ScoreResponse("u1", points, version);
+    private static RawJson raw(int points, long version) {
+        return new RawJson("{\"userId\":\"u1\",\"points\":" + points + ",\"version\":" + version + "}");
     }
 
     /** Un pod du BFF : son pont, son bus de requêtes (simulé) et ses envois STOMP. */
@@ -250,8 +276,8 @@ class QuerySubscriptionsTest {
                         return opening.result();
                     });
             Queries queries = new Queries(List.of(TestQueries.score()), gateway);
-            subscriptions = new QuerySubscriptions(queries, gateway, sender, Duration.ofMillis(5),
-                    Duration.ofMillis(20), linger);
+            subscriptions = new QuerySubscriptions(queries, gateway, sender, new SimpleMeterRegistry(),
+                    Duration.ofMillis(5), Duration.ofMillis(20), linger);
         }
 
         List<Object> broadcasts() {

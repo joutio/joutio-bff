@@ -51,8 +51,7 @@ public class NotificationCatalog {
     Query<NotificationInbox> notificationInbox() {
         return Query.of("notification-inbox",
                         key -> new NotificationQuery.GetNotificationInboxQuery(new PlayerIdentifier(key)),
-                        NotificationInbox.class,
-                        NotificationInbox::version)
+                        NotificationInbox.class)
                 .access(Access.SELF);
     }
 
@@ -65,8 +64,7 @@ public class NotificationCatalog {
                                     new PlayerIdentifier(pair.first()),
                                     new NotificationIdentifier(pair.second()));
                         },
-                        Notification.class,
-                        Notification::version)
+                        Notification.class)
                 .access(Access.VIEWER);
     }
 

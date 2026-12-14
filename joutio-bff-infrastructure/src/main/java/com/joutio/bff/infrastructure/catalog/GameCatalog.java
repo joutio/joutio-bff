@@ -52,7 +52,7 @@ public class GameCatalog {
      */
     @Bean
     Query<Game> game() {
-        return Query.of("game", key -> new GameQuery.GetGameQuery(new GameIdentifier(key)), Game.class, Game::version)
+        return Query.of("game", key -> new GameQuery.GetGameQuery(new GameIdentifier(key)), Game.class)
                 .access(Access.AUTHENTICATED);
     }
 

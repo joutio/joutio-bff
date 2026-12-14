@@ -1,5 +1,6 @@
 package com.joutio.bff.application.query;
 
+import com.joutio.axon.grpc.query.RawJson;
 import com.joutio.bff.application.problem.BffError;
 import org.axonframework.queryhandling.QueryGateway;
 import org.springframework.beans.factory.ObjectProvider;
@@ -76,7 +77,7 @@ public class Queries {
 
     private <R> CompletableFuture<QueryValue<?>> read(Query<R> query, String key) {
         return queryGateway.query(query.query(key), query.valueType())
-                .thenCompose(response -> response == null
+                .thenCompose((RawJson response) -> response == null || response.json() == null
                         ? CompletableFuture.failedFuture(BffError.QUERY_VALUE_NOT_FOUND.problem()
                                 .with("query", query.name())
                                 .with("key", key))

@@ -1,6 +1,8 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
 import com.joutio.bff.application.PresenceSessions;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Le BFF est la seule surface STOMP : il traduit le cycle de vie des sessions (CONNECT/DISCONNECT) en sessions de
@@ -39,11 +42,17 @@ public class PresenceSessionListener {
     private final Duration disconnectGrace;
     private final Instant startedAt = Instant.now();
     private final ScheduledExecutorService scheduler;
+    /** Sessions STOMP ouvertes sur ce pod (gauge {@code joutio_bff_stomp_sessions}). */
+    private final AtomicLong sessions = new AtomicLong();
 
     public PresenceSessionListener(PresenceSessions presenceSessions,
-                                   @Value("${joutio.room-presence.disconnect-grace:10s}") Duration disconnectGrace) {
+                                   @Value("${joutio.room-presence.disconnect-grace:10s}") Duration disconnectGrace,
+                                   MeterRegistry meterRegistry) {
         this.presenceSessions = presenceSessions;
         this.disconnectGrace = disconnectGrace;
+        Gauge.builder("joutio.bff.stomp.sessions", sessions, AtomicLong::get)
+                .description("Sessions STOMP ouvertes sur ce pod")
+                .register(meterRegistry);
         this.scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "presence-sessions");
             thread.setDaemon(true);
@@ -70,6 +79,7 @@ public class PresenceSessionListener {
         if (user == null || sessionId == null) {
             return;
         }
+        sessions.incrementAndGet();
         presenceSessions.connect(sessionId, user.getName());
     }
 
@@ -79,6 +89,7 @@ public class PresenceSessionListener {
         if (sessionId == null) {
             return;
         }
+        sessions.updateAndGet(current -> Math.max(0, current - 1));
         try {
             scheduler.schedule(() -> disconnect(sessionId), disconnectGrace.toMillis(), TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException stopped) {

@@ -98,8 +98,7 @@ public class ProfileCatalog {
     Query<PlayerProfile> profile() {
         return Query.of("profile",
                         key -> new ProfileQuery.GetProfileQuery(new PlayerIdentifier(key)),
-                        PlayerProfile.class,
-                        PlayerProfile::version)
+                        PlayerProfile.class)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -108,8 +107,7 @@ public class ProfileCatalog {
     Query<PlayerSettings> profileSettings() {
         return Query.of("profile-settings",
                         key -> new ProfileQuery.GetProfileSettingsQuery(new PlayerIdentifier(key)),
-                        PlayerSettings.class,
-                        PlayerSettings::version)
+                        PlayerSettings.class)
                 .access(Access.SELF);
     }
 
@@ -118,8 +116,7 @@ public class ProfileCatalog {
     Query<PlayerPresence> presence() {
         return Query.of("presence",
                         key -> new PlayerPresenceQuery.GetPresenceQuery(new PlayerIdentifier(key)),
-                        PlayerPresence.class,
-                        PlayerPresence::version)
+                        PlayerPresence.class)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -128,8 +125,7 @@ public class ProfileCatalog {
     Query<PlayerPopularity> playerPopularity() {
         return Query.of("player-popularity",
                         key -> new RelationQuery.GetPlayerPopularityQuery(new PlayerIdentifier(key)),
-                        PlayerPopularity.class,
-                        PlayerPopularity::version)
+                        PlayerPopularity.class)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -143,8 +139,7 @@ public class ProfileCatalog {
                                     new PlayerIdentifier(pair.first()),
                                     new PlayerIdentifier(pair.second()));
                         },
-                        PlayerFollow.class,
-                        PlayerFollow::version)
+                        PlayerFollow.class)
                 .access(Access.VIEWER);
     }
 
@@ -161,8 +156,7 @@ public class ProfileCatalog {
                                     new PlayerIdentifier(pair.first()),
                                     new PlayerIdentifier(pair.second()));
                         },
-                        PlayerBlock.class,
-                        PlayerBlock::version)
+                        PlayerBlock.class)
                 .access(Access.PARTY);
     }
 

@@ -1,19 +1,21 @@
 package com.joutio.bff.application.query;
 
-import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
+import com.joutio.axon.grpc.query.RawJson;
+import com.joutio.axon.grpc.query.RawJsonResponseType;
 import org.axonframework.messaging.responsetypes.ResponseType;
 
 import java.util.Objects;
 import java.util.function.Function;
-import java.util.function.ToLongFunction;
 
 /**
  * Une ressource du catalogue (ADR 0002), relayée sans transformation : sa valeur, puis chaque nouvelle valeur entière
- * poussée par la projection, toutes en {@link QueryValue}.
+ * poussée par la projection, toutes en {@link QueryValue}. La valeur voyage en **JSON brut** ({@link RawJson}) : le
+ * service propriétaire sérialise une fois, le BFF ne désérialise ni ne resérialise (avenant du 2026-12-01, point 3) ;
+ * le record de contrat reste déclaré pour l'OpenAPI.
  *
  * <pre>{@code
  * @Bean Query<Topic> topic() {
- *     return Query.of("topic", GetTopicQuery::new, Topic.class, Topic::version)
+ *     return Query.of("topic", GetTopicQuery::new, Topic.class)
  *             .access(Access.AUTHENTICATED);
  * }
  * }</pre>
@@ -22,7 +24,7 @@ import java.util.function.ToLongFunction;
  * projection émet le record après chaque changement et termine la requête quand la ressource est supprimée. Lecture
  * {@code GET /api/queries/<nom>/{clé}}, abonnement {@code /topic/queries/<nom>/{clé}}.</p>
  *
- * @param <R> record de la ressource
+ * @param <R> record de contrat de la ressource (type OpenAPI), jamais désérialisé par le BFF
  */
 public final class Query<R> {
 
@@ -31,13 +33,12 @@ public final class Query<R> {
     private final String name;
     private final Function<String, ?> query;
     private final Class<R> responseType;
-    private final ToLongFunction<R> version;
+    private final RawJsonResponseType valueType;
     private final Access access;
 
     private Query(String name,
                   Function<String, ?> query,
                   Class<R> responseType,
-                  ToLongFunction<R> version,
                   Access access) {
         if (name.isBlank() || name.indexOf('/') >= 0) {
             throw new IllegalArgumentException("Invalid query name " + name);
@@ -45,26 +46,26 @@ public final class Query<R> {
         this.name = name;
         this.query = Objects.requireNonNull(query);
         this.responseType = Objects.requireNonNull(responseType);
-        this.version = Objects.requireNonNull(version);
+        this.valueType = new RawJsonResponseType(responseType);
         this.access = Objects.requireNonNull(access);
     }
 
     /** Une ressource, fermée à tous tant que {@link #access(Access)} ne déclare pas sa règle. */
     public static <R> Query<R> of(String name,
                                   Function<String, ?> query,
-                                  Class<R> responseType,
-                                  ToLongFunction<R> version) {
-        return new Query<>(name, query, responseType, version, Access.NONE);
+                                  Class<R> responseType) {
+        return new Query<>(name, query, responseType, Access.NONE);
     }
 
     public Query<R> access(Access rule) {
-        return new Query<>(name, query, responseType, version, rule);
+        return new Query<>(name, query, responseType, rule);
     }
 
     public String name() {
         return name;
     }
 
+    /** Record de contrat, pour l'OpenAPI et le catalogue. */
     public Class<R> responseType() {
         return responseType;
     }
@@ -84,18 +85,18 @@ public final class Query<R> {
         return query.apply(key);
     }
 
-    /** Type de la valeur initiale comme des suivantes. */
-    public ResponseType<R> valueType() {
-        return QueryResponseTypes.instanceOf(responseType);
+    /** Type attendu du bus : le JSON brut, routé vers le handler du record de contrat. */
+    public ResponseType<RawJson> valueType() {
+        return valueType;
     }
 
-    /** La valeur d'une ressource. */
-    public QueryValue<R> value(String key, R response) {
-        return new QueryValue<>(name, key, version.applyAsLong(response), response);
+    /** La valeur d'une ressource, telle que sérialisée par le service propriétaire. */
+    public QueryValue<RawJson> value(String key, RawJson response) {
+        return new QueryValue<>(name, key, RawJsonVersion.of(response.json()), response);
     }
 
     /** La ressource supprimée : une valeur vide, à la version qui suit la dernière connue. */
-    public QueryValue<R> deleted(String key, long lastVersion) {
+    public QueryValue<RawJson> deleted(String key, long lastVersion) {
         return new QueryValue<>(name, key, lastVersion + 1, null);
     }
 }

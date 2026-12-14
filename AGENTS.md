@@ -28,7 +28,9 @@ y est documentée dans le même commit.
   `account`, `user-status`, `presence`, `duel-progress`, `badge-progress`, `rewards`, `topic-progress`,
   `game-reward`, `notification-inbox`, `notification`).
 
-  `Queries` résout une destination et lit une valeur (`GET /api/queries/<requête>/{clé}`).
+  `Queries` résout une destination et lit une valeur (`GET /api/queries/<requête>/{clé}`). Les valeurs et mises à jour
+  voyagent en JSON brut (`RawJsonResponseType` du SDK) : le BFF ne désérialise ni ne resérialise le record, seule la
+  `version` est lue en flux (`RawJsonVersion`) ; le record de contrat reste déclaré pour l'OpenAPI.
   `Read` : une lecture ponctuelle, `Read.one|list|page(nom, Params.class, Type.class)` puis `.query((user, params) -> requête)`
   (un relais) ou `.prepared(…)` (préparation sans bloquer), `.admin()` ; `Reads` lie les paramètres de l'URL au record,
   le valide et envoie (`GET /api/queries/<nom>?…`).
@@ -50,7 +52,10 @@ y est documentée dans le même commit.
   `QueryChannelConfiguration` (accès aux requêtes avant le broker, suivi des abonnements après lui),
   `QuerySubscriptions` (pont : un `subscriptionQuery` par destination et par pod, compté par références, fermé 5 s
   après le dernier départ, dernière valeur renvoyée au nouvel abonné, valeur vide à la suppression, rouvert après la perte des
-  fournisseurs) et `QuerySender` (diffusion, ou envoi à un seul abonnement).
+  fournisseurs ; les relais d'une session sont libérés au `DISCONNECT` **et** au `SessionDisconnectEvent` d'une fermeture
+  de socket abrupte ; gauges `joutio_bff_live_relays` / `joutio_bff_stomp_sessions`, timer `joutio_bff_live_relay_seconds`),
+  `NotificationToasts` (même modèle pour `/topic/notifications/{userId}`, abonné à `WatchNotificationsQuery`, acteur
+  retiré pour `QUESTION_REPORTED`, destinataire seul autorisé) et `QuerySender` (diffusion, ou envoi à un seul abonnement).
 - `infrastructure/in/share` : pages `go.joutio.com`.
 - `infrastructure/out/messaging` : publishers temps réel (inbox, push) et purge à la suppression d'un compte.
 - `infrastructure/out/{media,push,persistence}` : MinIO, Web Push, Expo, tables propres.
@@ -62,9 +67,11 @@ y est documentée dans le même commit.
 
 | Groupe | Portée |
 |---|---|
-| `notification-ws` | **instance-scopé** : chaque pod reçoit tout, en direct, par un seul consumer Kafka sans token (SDK) ; handlers non bloquants |
 | `notification-push` | global : un seul envoi Web Push / Expo par événement, hors thread du processor |
 | `account-deletion-bff` | global : purge des données du BFF à la suppression d'un compte |
+
+Plus aucun groupe instance-scopé : le toast `/topic/notifications/{userId}` est relayé par `NotificationToasts` depuis la
+requête vivante `WatchNotificationsQuery` du service notification.
 
 ## Données propres
 
@@ -86,7 +93,6 @@ Schéma dans `V1__init_bff.sql`, puis `V2__presence_session.sql`.
 | `joutio.push.vapid.*`, `JOUTIO_EXPO_PUSH_*` | Web Push (sans clés = désactivé), push Expo |
 | `joutio.share.*` | liens universels (image par défaut, App Store, Android) |
 | `joutio.room-presence.disconnect-grace` | grâce de déconnexion d'un salon (10 s) |
-| `joutio.axon.instance-scoped-groups` | groupes de fan-out |
 
 ## Commandes
 

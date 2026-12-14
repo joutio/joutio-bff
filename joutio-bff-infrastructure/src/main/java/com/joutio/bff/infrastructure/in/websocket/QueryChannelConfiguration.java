@@ -50,29 +50,34 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
     private final ObjectProvider<Queries> queries;
     private final ObjectProvider<SimpMessagingTemplate> messagingTemplate;
     private final ObjectProvider<QuerySubscriptions> subscriptions;
+    private final ObjectProvider<NotificationToasts> toasts;
 
     /** Fournisseurs paresseux : les configurers STOMP sont créés avant le bus de requêtes et le broker. */
     public QueryChannelConfiguration(ObjectProvider<Queries> queries,
                                         ObjectProvider<SimpMessagingTemplate> messagingTemplate,
-                                        ObjectProvider<QuerySubscriptions> subscriptions) {
+                                        ObjectProvider<QuerySubscriptions> subscriptions,
+                                        ObjectProvider<NotificationToasts> toasts) {
         this.queries = queries;
         this.messagingTemplate = messagingTemplate;
         this.subscriptions = subscriptions;
+        this.toasts = toasts;
     }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
         registration.interceptors(new QueryChannelInterceptor(queries, messagingTemplate),
-                new QueryBrokerTracker(subscriptions));
+                new QueryBrokerTracker(subscriptions, toasts));
     }
 
     /** Suit les abonnements une fois traités par le broker, dans l'ordre où il les a vus. */
     static final class QueryBrokerTracker implements ExecutorChannelInterceptor {
 
         private final ObjectProvider<QuerySubscriptions> subscriptions;
+        private final ObjectProvider<NotificationToasts> toasts;
 
-        QueryBrokerTracker(ObjectProvider<QuerySubscriptions> subscriptions) {
+        QueryBrokerTracker(ObjectProvider<QuerySubscriptions> subscriptions, ObjectProvider<NotificationToasts> toasts) {
             this.subscriptions = subscriptions;
+            this.toasts = toasts;
         }
 
         @Override
@@ -93,14 +98,19 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
                 case SUBSCRIBE -> {
                     if (subscriptionId != null && destination != null) {
                         subscriptions.getObject().subscribed(sessionId, subscriptionId, destination);
+                        toasts.getObject().subscribed(sessionId, subscriptionId, destination);
                     }
                 }
                 case UNSUBSCRIBE -> {
                     if (subscriptionId != null) {
                         subscriptions.getObject().unsubscribed(sessionId, subscriptionId);
+                        toasts.getObject().unsubscribed(sessionId, subscriptionId);
                     }
                 }
-                case DISCONNECT -> subscriptions.getObject().disconnected(sessionId);
+                case DISCONNECT -> {
+                    subscriptions.getObject().disconnected(sessionId);
+                    toasts.getObject().disconnected(sessionId);
+                }
                 default -> {
                 }
             }
@@ -126,6 +136,31 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
                 return message;
             }
             String destination = frame.getDestination();
+            BaseProblem refusal;
+            var toastRecipient = NotificationToasts.recipientOf(destination);
+            if (toastRecipient.isPresent()) {
+                if (!StompCommand.SUBSCRIBE.equals(frame.getCommand())) {
+                    return message;
+                }
+                Principal user = frame.getUser();
+                if (user != null && toastRecipient.get().equals(user.getName())) {
+                    return message;
+                }
+                refusal = BffError.QUERY_FORBIDDEN.problem().with("query", destination);
+                logger.info("Notification subscription refused: destination={}, userId={}, type={}",
+                        destination, user == null ? null : user.getName(), refusal.getType());
+                if (user != null) {
+                    Map<String, Object> problem = new LinkedHashMap<>();
+                    problem.put("type", refusal.getType());
+                    problem.put("title", refusal.getTitle());
+                    problem.put("detail", refusal.getDetail());
+                    Map<String, Object> payload = new LinkedHashMap<>();
+                    payload.put("destination", destination);
+                    payload.put("problem", problem);
+                    messagingTemplate.getObject().convertAndSendToUser(user.getName(), ERROR_QUEUE, payload);
+                }
+                return null;
+            }
             var target = queries.getObject().resolve(destination);
             boolean served = target.isPresent() || destination.startsWith(Query.DESTINATION_PREFIX);
             if (!served) {
@@ -138,7 +173,6 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
                 return message;
             }
             Principal user = frame.getUser();
-            BaseProblem refusal;
             if (target.isEmpty()) {
                 refusal = BffError.UNKNOWN_QUERY.problem().with("query", destination);
             } else if (user == null || !target.get().source().canSubscribe(user.getName(), target.get().key())) {

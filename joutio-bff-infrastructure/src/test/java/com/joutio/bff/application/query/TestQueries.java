@@ -15,7 +15,7 @@ public final class TestQueries {
 
     /** {@code /topic/queries/score/{userId}}, réservée au joueur lui-même. */
     public static Query<ScoreResponse> score() {
-        return Query.of("score", GetScoreQuery::new, ScoreResponse.class, ScoreResponse::version)
+        return Query.of("score", GetScoreQuery::new, ScoreResponse.class)
                 .access(Access.SELF);
     }
 }

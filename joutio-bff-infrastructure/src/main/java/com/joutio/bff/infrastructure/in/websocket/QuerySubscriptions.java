@@ -1,15 +1,21 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
+import com.joutio.axon.grpc.query.RawJson;
 import com.joutio.bff.application.query.Query;
 import com.joutio.bff.application.query.QueryValue;
 import com.joutio.bff.application.query.Queries;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.annotation.PreDestroy;
 import org.axonframework.queryhandling.QueryGateway;
 import org.axonframework.queryhandling.SubscriptionQueryResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import java.time.Duration;
 import java.util.Map;
@@ -54,25 +60,31 @@ public class QuerySubscriptions {
     private final Duration firstReopen;
     private final Duration maxReopen;
     private final Duration linger;
+    private final MeterRegistry meterRegistry;
 
     /** Abonnements par session : sessionId → subscriptionId → destination. */
     private final Map<String, Map<String, String>> sessions = new ConcurrentHashMap<>();
     /** Relais ouverts par destination. */
-    private final Map<String, Relay<?>> relays = new ConcurrentHashMap<>();
+    private final Map<String, Relay> relays = new ConcurrentHashMap<>();
 
     @Autowired
-    public QuerySubscriptions(Queries queries, QueryGateway queryGateway, QuerySender sender) {
-        this(queries, queryGateway, sender, FIRST_REOPEN, MAX_REOPEN, LINGER);
+    public QuerySubscriptions(Queries queries, QueryGateway queryGateway, QuerySender sender,
+                              MeterRegistry meterRegistry) {
+        this(queries, queryGateway, sender, meterRegistry, FIRST_REOPEN, MAX_REOPEN, LINGER);
     }
 
-    QuerySubscriptions(Queries queries, QueryGateway queryGateway, QuerySender sender, Duration firstReopen,
-                      Duration maxReopen, Duration linger) {
+    QuerySubscriptions(Queries queries, QueryGateway queryGateway, QuerySender sender, MeterRegistry meterRegistry,
+                      Duration firstReopen, Duration maxReopen, Duration linger) {
         this.queries = queries;
         this.queryGateway = queryGateway;
         this.sender = sender;
+        this.meterRegistry = meterRegistry;
         this.firstReopen = firstReopen;
         this.maxReopen = maxReopen;
         this.linger = linger;
+        Gauge.builder("joutio.bff.live.relays", relays, Map::size)
+                .description("Relais de requêtes vivantes ouverts sur ce pod")
+                .register(meterRegistry);
         this.scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "queries");
             thread.setDaemon(true);
@@ -107,6 +119,14 @@ public class QuerySubscriptions {
         }
     }
 
+    /** Fermeture de socket sans trame {@code DISCONNECT} (client tué, réseau coupé) : libère ses relais. */
+    @EventListener
+    public void onSessionDisconnect(SessionDisconnectEvent event) {
+        if (event.getSessionId() != null) {
+            disconnected(event.getSessionId());
+        }
+    }
+
     @PreDestroy
     public void shutdown() {
         scheduler.shutdownNow();
@@ -120,10 +140,10 @@ public class QuerySubscriptions {
         return relays.size();
     }
 
-    private Relay<?> acquire(Queries.Target target) {
+    private Relay acquire(Queries.Target target) {
         boolean[] created = {false};
-        Relay<?> relay = relays.compute(target.destination(), (destination, existing) -> {
-            Relay<?> current = existing;
+        Relay relay = relays.compute(target.destination(), (destination, existing) -> {
+            Relay current = existing;
             if (current == null) {
                 current = relayOf(target.source(), target.key(), destination);
                 created[0] = true;
@@ -139,7 +159,7 @@ public class QuerySubscriptions {
     }
 
     private void release(String destination) {
-        Relay<?>[] closing = {null};
+        Relay[] closing = {null};
         relays.computeIfPresent(destination, (key, relay) -> {
             if (--relay.subscribers > 0) {
                 return relay;
@@ -157,8 +177,8 @@ public class QuerySubscriptions {
     }
 
     /** Fin du délai d'un relais sans abonné : fermé s'il n'a pas été repris entre-temps. */
-    private void expire(String destination, Relay<?> expiring) {
-        Relay<?>[] closing = {null};
+    private void expire(String destination, Relay expiring) {
+        Relay[] closing = {null};
         relays.computeIfPresent(destination, (key, relay) -> {
             if (relay != expiring || relay.subscribers > 0) {
                 return relay;
@@ -171,33 +191,38 @@ public class QuerySubscriptions {
         }
     }
 
-    private <R> Relay<R> relayOf(Query<R> source, String key, String destination) {
-        return new Relay<>(source, key, destination);
+    private Relay relayOf(Query<?> source, String key, String destination) {
+        return new Relay(source, key, destination);
     }
 
     /**
      * L'abonnement du pod à une destination. Les compteurs d'abonnés et le délai de fermeture sont gardés par
      * {@code relays.compute}.
      */
-    private final class Relay<R> {
+    private final class Relay {
 
-        private final Query<R> source;
+        private final Query<?> source;
         private final String key;
         private final String destination;
+        private final Timer relayTimer;
         private int subscribers;
         private ScheduledFuture<?> expiry;
 
-        private SubscriptionQueryResult<R, R> result;
+        private SubscriptionQueryResult<RawJson, RawJson> result;
         /** Dernière valeur relayée, renvoyée à chaque nouvel abonné ; {@code null} avant la première. */
-        private QueryValue<R> last;
+        private QueryValue<RawJson> last;
         private int generation;
         private boolean closed;
         private Duration backoff = firstReopen;
 
-        Relay(Query<R> source, String key, String destination) {
+        Relay(Query<?> source, String key, String destination) {
             this.source = source;
             this.key = key;
             this.destination = destination;
+            this.relayTimer = Timer.builder("joutio.bff.live.relay")
+                    .description("Durée de relais d'une mise à jour de requête vivante vers STOMP")
+                    .tag("query", source.name())
+                    .register(meterRegistry);
         }
 
         /** Repris par un abonné : le délai de fermeture en cours est annulé. */
@@ -250,8 +275,8 @@ public class QuerySubscriptions {
             }
         }
 
-        private synchronized void received(int current, R response) {
-            if (current == generation) {
+        private synchronized void received(int current, RawJson response) {
+            if (current == generation && response != null && response.json() != null) {
                 relay(source.value(key, response));
             }
         }
@@ -263,12 +288,12 @@ public class QuerySubscriptions {
             }
         }
 
-        private void relay(QueryValue<R> value) {
+        private void relay(QueryValue<RawJson> value) {
             if (last != null && value.version() <= last.version()) {
                 return;
             }
             last = value;
-            sender.broadcast(destination, value);
+            relayTimer.record(() -> sender.broadcast(destination, value));
         }
 
         private synchronized void failed(int current, Throwable failure) {

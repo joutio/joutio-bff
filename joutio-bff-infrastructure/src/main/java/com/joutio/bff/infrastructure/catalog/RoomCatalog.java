@@ -46,7 +46,7 @@ public class RoomCatalog {
     /** La salle. Tout joueur connecté : le lien de partage ouvre la salle au premier venu. */
     @Bean
     Query<Room> room() {
-        return Query.of("room", key -> new RoomQuery.GetRoomQuery(new RoomIdentifier(key)), Room.class, Room::version)
+        return Query.of("room", key -> new RoomQuery.GetRoomQuery(new RoomIdentifier(key)), Room.class)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -54,8 +54,7 @@ public class RoomCatalog {
     @Bean
     Query<Matchmaking> matchmaking() {
         return Query.of("matchmaking",
-                        key -> new MatchmakingQuery.GetMatchmakingQuery(new MatchmakingIdentifier(key)), Matchmaking.class,
-                        Matchmaking::version)
+                        key -> new MatchmakingQuery.GetMatchmakingQuery(new MatchmakingIdentifier(key)), Matchmaking.class)
                 .access(Access.AUTHENTICATED);
     }
 

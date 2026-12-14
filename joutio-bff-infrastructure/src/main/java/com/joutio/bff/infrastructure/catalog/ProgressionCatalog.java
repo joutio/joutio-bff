@@ -42,8 +42,7 @@ public class ProgressionCatalog {
     Query<DuelProgress> duelProgress() {
         return Query.of("duel-progress",
                         key -> new ProgressionQuery.GetDuelProgressQuery(new PlayerIdentifier(key)),
-                        DuelProgress.class,
-                        DuelProgress::version)
+                        DuelProgress.class)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -52,8 +51,7 @@ public class ProgressionCatalog {
     Query<BadgeProgress> badgeProgress() {
         return Query.of("badge-progress",
                         key -> new ProgressionQuery.GetBadgeProgressQuery(new PlayerIdentifier(key)),
-                        BadgeProgress.class,
-                        BadgeProgress::version)
+                        BadgeProgress.class)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -62,8 +60,7 @@ public class ProgressionCatalog {
     Query<PlayerRewards> rewards() {
         return Query.of("rewards",
                         key -> new RewardQuery.GetRewardsQuery(new PlayerIdentifier(key)),
-                        PlayerRewards.class,
-                        PlayerRewards::version)
+                        PlayerRewards.class)
                 .access(Access.SELF);
     }
 
@@ -77,8 +74,7 @@ public class ProgressionCatalog {
                                     new PlayerIdentifier(pair.first()),
                                     new TopicIdentifier(pair.second()));
                         },
-                        TopicProgress.class,
-                        TopicProgress::version)
+                        TopicProgress.class)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -95,8 +91,7 @@ public class ProgressionCatalog {
                                     new PlayerIdentifier(pair.first()),
                                     new GameIdentifier(pair.second()));
                         },
-                        GameReward.class,
-                        GameReward::version)
+                        GameReward.class)
                 .access(Access.AUTHENTICATED);
     }
 

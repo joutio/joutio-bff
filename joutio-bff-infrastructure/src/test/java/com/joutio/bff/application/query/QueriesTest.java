@@ -1,5 +1,6 @@
 package com.joutio.bff.application.query;
 
+import com.joutio.axon.grpc.query.RawJson;
 import com.joutio.bff.application.problem.BffError;
 import com.joutio.bff.application.query.TestQueries.GetScoreQuery;
 import com.joutio.bff.application.query.TestQueries.ScoreResponse;
@@ -48,7 +49,7 @@ class QueriesTest {
     @Test
     @SuppressWarnings("unchecked")
     void reads_the_current_response_as_is() throws Exception {
-        ScoreResponse response = new ScoreResponse("u1", 120, 7);
+        RawJson response = new RawJson("{\"userId\":\"u1\",\"points\":120,\"version\":7}");
         when(gateway.query(eq(new GetScoreQuery("u1")), any(ResponseType.class)))
                 .thenReturn(CompletableFuture.completedFuture(response));
 

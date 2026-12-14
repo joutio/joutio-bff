@@ -41,8 +41,7 @@ public class AccountCatalog {
     Query<UserAccount> account() {
         return Query.of("account",
                         key -> new UserQuery.GetUserQuery(new UserIdentifier(key)),
-                        UserAccount.class,
-                        UserAccount::version)
+                        UserAccount.class)
                 .access(Access.SELF);
     }
 
@@ -51,8 +50,7 @@ public class AccountCatalog {
     Query<UserStatus> userStatus() {
         return Query.of("user-status",
                         key -> new UserQuery.GetUserStatusQuery(new UserIdentifier(key)),
-                        UserStatus.class,
-                        UserStatus::version)
+                        UserStatus.class)
                 .access(Access.AUTHENTICATED);
     }
 

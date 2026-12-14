@@ -125,8 +125,7 @@ public class TopicCatalog {
     Query<Topic> topic() {
         return Query.of("topic",
                         key -> new TopicQuery.GetTopicQuery(new TopicIdentifier(key)),
-                        Topic.class,
-                        Topic::version)
+                        Topic.class)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -134,8 +133,7 @@ public class TopicCatalog {
     Query<TopicPopularity> topicPopularity() {
         return Query.of("topic-popularity",
                         key -> new TopicQuery.GetTopicPopularityQuery(new TopicIdentifier(key)),
-                        TopicPopularity.class,
-                        TopicPopularity::version)
+                        TopicPopularity.class)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -143,8 +141,7 @@ public class TopicCatalog {
     Query<TopicModeration> topicModeration() {
         return Query.of("topic-moderation",
                         key -> new TopicQuery.GetTopicModerationQuery(new TopicIdentifier(key)),
-                        TopicModeration.class,
-                        TopicModeration::version)
+                        TopicModeration.class)
                 .access(Access.AUTHENTICATED);
     }
 
@@ -158,8 +155,7 @@ public class TopicCatalog {
                                     new com.joutio.player.domain.identifier.PlayerIdentifier(pair.first()),
                                     new com.joutio.player.domain.identifier.TopicIdentifier(pair.second()));
                         },
-                        PlayerTopicFollow.class,
-                        PlayerTopicFollow::version)
+                        PlayerTopicFollow.class)
                 .access(Access.VIEWER);
     }
 
@@ -168,8 +164,7 @@ public class TopicCatalog {
     Query<QuestionReportThread> questionReportThread() {
         return Query.of("question-report-thread",
                         QuestionReportQuery.GetQuestionReportThreadQuery::new,
-                        QuestionReportThread.class,
-                        QuestionReportThread::version)
+                        QuestionReportThread.class)
                 .access(Access.VIEWER);
     }
 

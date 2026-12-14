@@ -1,5 +1,6 @@
 package com.joutio.bff.application.query;
 
+import com.joutio.axon.grpc.query.RawJson;
 import com.joutio.bff.application.query.TestQueries.GetScoreQuery;
 import com.joutio.bff.application.query.TestQueries.ScoreResponse;
 import org.junit.jupiter.api.Test;
@@ -22,21 +23,20 @@ class QueryTest {
 
     @Test
     void is_closed_to_everyone_until_its_access_is_declared() {
-        Query<ScoreResponse> closed = Query.of("score", GetScoreQuery::new, ScoreResponse.class,
-                ScoreResponse::version);
+        Query<ScoreResponse> closed = Query.of("score", GetScoreQuery::new, ScoreResponse.class);
 
         assertThat(closed.canSubscribe("u1", "u1")).isFalse();
     }
 
     @Test
     void rejects_a_name_that_would_break_the_destination() {
-        assertThatThrownBy(() -> Query.of("a/b", GetScoreQuery::new, ScoreResponse.class, ScoreResponse::version))
+        assertThatThrownBy(() -> Query.of("a/b", GetScoreQuery::new, ScoreResponse.class))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void versions_a_value_and_its_deletion() {
-        ScoreResponse response = new ScoreResponse("u1", 120, 7);
+        RawJson response = new RawJson("{\"userId\":\"u1\",\"points\":120,\"version\":7}");
 
         assertThat(score.value("u1", response)).isEqualTo(new QueryValue<>("score", "u1", 7, response));
         assertThat(score.deleted("u1", 7)).isEqualTo(new QueryValue<>("score", "u1", 8, null));
