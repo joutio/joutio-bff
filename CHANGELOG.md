@@ -1,3 +1,9 @@
+## [0.8.2](https://github.com/joutio/joutio-bff/compare/v0.8.1...v0.8.2) (2026-12-15)
+
+### Bug Fixes
+
+* **bff:** pin published domain contracts ([0b27a8b](https://github.com/joutio/joutio-bff/commit/0b27a8b3096b4d7ebedd453e9c6e7b85a1ca2e1c))
+
 ## [0.8.1](https://github.com/joutio/joutio-bff/compare/v0.8.0...v0.8.1) (2026-12-15)
 
 ### Bug Fixes
