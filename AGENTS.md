@@ -53,7 +53,8 @@ y est documentée dans le même commit.
   `QuerySubscriptions` (pont : un `subscriptionQuery` par destination et par pod, compté par références, fermé 5 s
   après le dernier départ, dernière valeur renvoyée au nouvel abonné, valeur vide à la suppression, rouvert après la perte des
   fournisseurs ; les relais d'une session sont libérés au `DISCONNECT` **et** au `SessionDisconnectEvent` d'une fermeture
-  de socket abrupte ; gauges `joutio_bff_live_relays` / `joutio_bff_stomp_sessions`, timer `joutio_bff_live_relay_seconds`),
+  de socket abrupte ; les trames d'une session sont traitées dans l'ordre (`preserveReceiveOrder`) et une session
+  terminée garde une marque 1 min (`SessionSubscriptions`) pour qu'un `SUBSCRIBE` encore en file n'ouvre aucun relais ; gauges `joutio_bff_live_relays` / `joutio_bff_stomp_sessions`, timer `joutio_bff_live_relay_seconds`),
   `NotificationToasts` (même modèle pour `/topic/notifications/{userId}`, abonné à `WatchNotificationsQuery`, acteur
   retiré pour `QUESTION_REPORTED`, destinataire seul autorisé) et `QuerySender` (diffusion, ou envoi à un seul abonnement).
 - `infrastructure/in/share` : pages `go.joutio.com`.
@@ -70,8 +71,9 @@ y est documentée dans le même commit.
 | `notification-push` | global : un seul envoi Web Push / Expo par événement, hors thread du processor |
 | `account-deletion-bff` | global : purge des données du BFF à la suppression d'un compte |
 
-Plus aucun groupe instance-scopé : le toast `/topic/notifications/{userId}` est relayé par `NotificationToasts` depuis la
-requête vivante `WatchNotificationsQuery` du service notification.
+Ce sont les deux seules consommations d'événements du BFF, toutes deux globales ([architecture](../../docs/architecture.md)) :
+le push vise un joueur hors ligne, donc sans abonnement. Le toast `/topic/notifications/{userId}` est relayé par
+`NotificationToasts` depuis la requête vivante `WatchNotificationsQuery` du service notification.
 
 ## Données propres
 

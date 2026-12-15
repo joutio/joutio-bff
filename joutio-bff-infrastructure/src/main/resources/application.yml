@@ -31,10 +31,8 @@ microservice:
     heartbeat-outgoing: 4s
     heartbeat-incoming: 4s
 
-# Fan-out temps réel multi-réplique : chaque pod BFF ne connaît que ses propres clients STOMP et
-# doit consommer TOUS les événements de ces groupes (processors suffixés par instance via le SDK,
-# token initial à la queue du flux — aucun replay Kafka). Le Web Push reste sur le groupe global
-# `notification-push` (une seule notification OS, quel que soit le nombre de répliques).
+# Le BFF ne consomme que deux groupes globaux : `notification-push` (une seule notification OS, quel que soit le
+# nombre de répliques) et `account-deletion-bff`. Le temps réel passe par les abonnements de requêtes.
 joutio:
   room-presence:
     # Sortie d'un salon après une connexion fermée (une reconnexion pendant la grâce garde la présence).

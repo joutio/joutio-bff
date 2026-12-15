@@ -43,13 +43,13 @@ public class NotificationToasts {
     private static final Duration FIRST_REOPEN = Duration.ofSeconds(1);
     private static final Duration MAX_REOPEN = Duration.ofSeconds(30);
     private static final Duration LINGER = Duration.ofSeconds(5);
+    private static final Duration ENDED_RETENTION = Duration.ofMinutes(1);
 
     private final QueryGateway queryGateway;
     private final QuerySender sender;
     private final Duration linger;
     private final ScheduledExecutorService scheduler;
-    /** Abonnements par session : sessionId → subscriptionId → destination. */
-    private final Map<String, Map<String, String>> sessions = new ConcurrentHashMap<>();
+    private final SessionSubscriptions sessions;
     /** Relais ouverts par destination. */
     private final Map<String, Toast> toasts = new ConcurrentHashMap<>();
 
@@ -67,6 +67,7 @@ public class NotificationToasts {
             thread.setDaemon(true);
             return thread;
         });
+        this.sessions = new SessionSubscriptions(scheduler, ENDED_RETENTION);
     }
 
     /** Le destinataire d'une destination {@code /topic/notifications/{userId}} ; vide pour une autre destination. */
@@ -84,28 +85,18 @@ public class NotificationToasts {
     /** Abonnement inscrit par le broker. Une destination de toast ouvre ou reprend son relais. */
     public void subscribed(String sessionId, String subscriptionId, String destination) {
         recipientOf(destination).ifPresent(recipient -> {
-            String previous = sessions.computeIfAbsent(sessionId, _ -> new ConcurrentHashMap<>())
-                    .put(subscriptionId, destination);
-            if (previous != null) {
-                release(previous);
+            if (sessions.subscribe(sessionId, subscriptionId, destination, this::release)) {
+                acquire(destination, recipient);
             }
-            acquire(destination, recipient);
         });
     }
 
     public void unsubscribed(String sessionId, String subscriptionId) {
-        Map<String, String> session = sessions.get(sessionId);
-        String destination = session == null ? null : session.remove(subscriptionId);
-        if (destination != null) {
-            release(destination);
-        }
+        sessions.unsubscribe(sessionId, subscriptionId, this::release);
     }
 
     public void disconnected(String sessionId) {
-        Map<String, String> session = sessions.remove(sessionId);
-        if (session != null) {
-            session.values().forEach(this::release);
-        }
+        sessions.end(sessionId, this::release);
     }
 
     /** Fermeture de socket sans trame {@code DISCONNECT} : libère les relais de la session. */

@@ -100,6 +100,21 @@ class QuerySubscriptionsTest {
         assertThat(pod.subscriptions.openRelays()).isZero();
     }
 
+    /** Le socket fermé est signalé avant une trame SUBSCRIBE encore en file dans le canal entrant. */
+    @Test
+    void a_subscription_handled_after_its_session_ended_opens_nothing() {
+        Pod pod = new Pod(Duration.ZERO);
+        pods.add(pod);
+        pod.subscriptions.subscribed("s1", "sub-1", SCORE);
+
+        pod.subscriptions.onSessionDisconnect(disconnectedEvent("s1"));
+        pod.subscriptions.subscribed("s1", "sub-2", SCORE);
+        pod.subscriptions.disconnected("s1");
+
+        assertThat(pod.openings).hasSize(1);
+        assertThat(pod.subscriptions.openRelays()).isZero();
+    }
+
     private SessionDisconnectEvent disconnectedEvent(String session) {
         SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.DISCONNECT);
         headers.setSessionId(session);

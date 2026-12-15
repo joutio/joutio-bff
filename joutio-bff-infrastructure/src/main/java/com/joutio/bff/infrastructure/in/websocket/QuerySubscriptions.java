@@ -52,6 +52,7 @@ public class QuerySubscriptions {
     private static final Duration FIRST_REOPEN = Duration.ofSeconds(1);
     private static final Duration MAX_REOPEN = Duration.ofSeconds(30);
     private static final Duration LINGER = Duration.ofSeconds(5);
+    private static final Duration ENDED_RETENTION = Duration.ofMinutes(1);
 
     private final Queries queries;
     private final QueryGateway queryGateway;
@@ -62,8 +63,7 @@ public class QuerySubscriptions {
     private final Duration linger;
     private final MeterRegistry meterRegistry;
 
-    /** Abonnements par session : sessionId → subscriptionId → destination. */
-    private final Map<String, Map<String, String>> sessions = new ConcurrentHashMap<>();
+    private final SessionSubscriptions sessions;
     /** Relais ouverts par destination. */
     private final Map<String, Relay> relays = new ConcurrentHashMap<>();
 
@@ -90,33 +90,24 @@ public class QuerySubscriptions {
             thread.setDaemon(true);
             return thread;
         });
+        this.sessions = new SessionSubscriptions(scheduler, ENDED_RETENTION);
     }
 
     /** Abonnement inscrit par le broker. Une destination qui n'est pas une requête est ignorée. */
     public void subscribed(String sessionId, String subscriptionId, String destination) {
         queries.resolve(destination).ifPresent(target -> {
-            String previous = sessions.computeIfAbsent(sessionId, _ -> new ConcurrentHashMap<>())
-                    .put(subscriptionId, destination);
-            if (previous != null) {
-                release(previous);
+            if (sessions.subscribe(sessionId, subscriptionId, destination, this::release)) {
+                acquire(target).replayTo(sessionId, subscriptionId);
             }
-            acquire(target).replayTo(sessionId, subscriptionId);
         });
     }
 
     public void unsubscribed(String sessionId, String subscriptionId) {
-        Map<String, String> session = sessions.get(sessionId);
-        String destination = session == null ? null : session.remove(subscriptionId);
-        if (destination != null) {
-            release(destination);
-        }
+        sessions.unsubscribe(sessionId, subscriptionId, this::release);
     }
 
     public void disconnected(String sessionId) {
-        Map<String, String> session = sessions.remove(sessionId);
-        if (session != null) {
-            session.values().forEach(this::release);
-        }
+        sessions.end(sessionId, this::release);
     }
 
     /** Fermeture de socket sans trame {@code DISCONNECT} (client tué, réseau coupé) : libère ses relais. */

@@ -22,6 +22,7 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.ExecutorChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
 import java.security.Principal;
@@ -61,6 +62,15 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
         this.messagingTemplate = messagingTemplate;
         this.subscriptions = subscriptions;
         this.toasts = toasts;
+    }
+
+    /**
+     * Trames d'une même session traitées dans leur ordre d'arrivée : sans cela, le pool du canal entrant peut traiter un
+     * {@code UNSUBSCRIBE} avant le {@code SUBSCRIBE} qui le précède, et le relais reste tenu jusqu'à la déconnexion.
+     */
+    @Override
+    public void registerStompEndpoints(StompEndpointRegistry registry) {
+        registry.setPreserveReceiveOrder(true);
     }
 
     @Override

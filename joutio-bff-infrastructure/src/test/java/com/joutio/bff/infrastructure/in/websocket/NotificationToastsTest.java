@@ -87,6 +87,17 @@ class NotificationToastsTest {
     }
 
     @Test
+    void a_subscription_handled_after_its_session_ended_opens_nothing() {
+        Pod pod = pod(Duration.ZERO);
+
+        pod.toasts.disconnected("s1");
+        pod.toasts.subscribed("s1", "sub-1", DESTINATION);
+
+        assertThat(pod.openings).isEmpty();
+        assertThat(pod.toasts.openToasts()).isZero();
+    }
+
+    @Test
     void reopens_after_losing_the_notification_service() {
         Pod pod = pod();
         pod.toasts.subscribed("s1", "sub-1", DESTINATION);
