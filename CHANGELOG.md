@@ -1,3 +1,9 @@
+## [0.8.4](https://github.com/joutio/joutio-bff/compare/v0.8.3...v0.8.4) (2026-12-15)
+
+### Bug Fixes
+
+* **deps:** bump joutio-parent to 0.8.1 ([4528a78](https://github.com/joutio/joutio-bff/commit/4528a7849de9934a3d2c8521dfbd437ac7e7457c))
+
 ## [0.8.3](https://github.com/joutio/joutio-bff/compare/v0.8.2...v0.8.3) (2026-12-15)
 
 ### Bug Fixes
