@@ -1,6 +1,6 @@
 package com.joutio.bff.infrastructure.in.api.request;
 
-import com.joutio.bff.application.notice.ContentNotice;
+import com.joutio.bff.domain.model.ContentNotice;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

@@ -1,5 +1,6 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import com.fasterxml.jackson.databind.util.RawValue;
 import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.application.query.Query;
@@ -53,6 +54,7 @@ import java.util.concurrent.TimeUnit;
  * </ul>
  */
 @Component
+@PrimaryAdapter
 public class QuerySubscriptions {
 
     private static final Logger logger = LoggerFactory.getLogger(QuerySubscriptions.class);

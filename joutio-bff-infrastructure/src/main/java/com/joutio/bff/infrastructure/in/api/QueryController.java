@@ -1,7 +1,8 @@
 package com.joutio.bff.infrastructure.in.api;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import com.joutio.bff.application.query.QueryValue;
-import com.joutio.bff.application.AdminRole;
+import com.joutio.bff.infrastructure.config.AdminRole;
 import com.joutio.bff.application.command.Caller;
 import com.joutio.bff.application.query.Queries;
 import com.joutio.bff.application.query.Reads;
@@ -24,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
  */
 @RestController
 @RequestMapping("/api/queries")
+@PrimaryAdapter
 public class QueryController {
 
     private final Queries queries;

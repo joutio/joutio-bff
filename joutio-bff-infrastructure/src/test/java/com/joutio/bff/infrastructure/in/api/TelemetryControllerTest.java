@@ -1,6 +1,6 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.TelemetryService;
+import com.joutio.bff.application.service.telemetry.TelemetryService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

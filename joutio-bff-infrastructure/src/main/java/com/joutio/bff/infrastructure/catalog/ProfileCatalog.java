@@ -1,8 +1,8 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.ProfileEdits;
-import com.joutio.bff.application.Searches;
-import com.joutio.bff.application.UserBlockService;
+import com.joutio.bff.application.service.player.ProfileEdits;
+import com.joutio.bff.application.query.Searches;
+import com.joutio.bff.application.service.player.UserBlockService;
 import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.PairKey;

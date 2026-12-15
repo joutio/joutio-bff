@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
-import com.joutio.bff.application.Matchmakings;
-import com.joutio.bff.application.PresenceSessions;
+import com.joutio.bff.application.service.game.Matchmakings;
+import com.joutio.bff.application.service.presence.PresenceSessions;
 import com.joutio.matchmaking.domain.exception.RoomProblems;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
 import com.joutio.matchmaking.domain.model.MatchmakingCancelReason;

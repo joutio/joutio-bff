@@ -1,6 +1,6 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.Searches;
+import com.joutio.bff.application.query.Searches;
 import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.PairKey;
@@ -10,9 +10,14 @@ import com.joutio.microservice.core.infrastructure.in.api.request.FilterRequest;
 import com.joutio.notification.domain.command.NotificationCommand;
 import com.joutio.notification.domain.command.NotificationPreferenceCommand.DisableNotificationCategoryCommand;
 import com.joutio.notification.domain.command.NotificationPreferenceCommand.EnableNotificationCategoryCommand;
+import com.joutio.notification.domain.command.PushDeviceCommand.RegisterPushDeviceCommand;
+import com.joutio.notification.domain.command.PushDeviceCommand.UnregisterPushDeviceCommand;
+import com.joutio.notification.domain.identifier.InstallationIdentifier;
 import com.joutio.notification.domain.identifier.NotificationIdentifier;
 import com.joutio.notification.domain.identifier.PlayerIdentifier;
 import com.joutio.notification.domain.model.NotificationCategory;
+import com.joutio.notification.domain.model.PushPlatform;
+import com.joutio.notification.domain.model.PushToken;
 import com.joutio.notification.domain.query.Notification;
 import com.joutio.notification.domain.query.NotificationInbox;
 import com.joutio.notification.domain.query.NotificationPreferences;
@@ -21,6 +26,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,7 +41,8 @@ import java.util.Objects;
  * Inbox (notification) : la boîte ({@code notification-inbox}, non-lues) et chaque notification ({@code notification},
  * clé {@code joueur:notificationId}) en ressources, et les commandes de l'inbox. La page elle-même est une lecture
  * ponctuelle relue à l'ouverture ({@code notifications}), chaque ligne suivie ensuite par sa requête. Le destinataire
- * seul agit sur une notification : l'agrégat le vérifie.
+ * seul agit sur une notification : l'agrégat le vérifie. Les appareils inscrits au push Expo sont portés par les
+ * préférences du joueur.
  */
 @Configuration(proxyBeanMethods = false)
 public class NotificationCatalog {
@@ -45,6 +53,16 @@ public class NotificationCatalog {
 
     /** Corps de {@code enable-notification-category} et {@code disable-notification-category}. */
     public record NotificationCategoryRequest(@NotNull NotificationCategory category) {
+    }
+
+    /** Corps de {@code register-push-device} : l'installation de l'app mobile et son jeton Expo. */
+    public record PushDeviceRequest(@NotBlank @Pattern(regexp = "[a-zA-Z0-9-]{16,64}") String installationId,
+                                    @NotBlank @Size(max = PushToken.MAX_LENGTH) String token,
+                                    @NotNull PushPlatform platform) {
+    }
+
+    /** Corps de {@code unregister-push-device}. */
+    public record PushInstallationRequest(@NotBlank String installationId) {
     }
 
     @Bean
@@ -124,6 +142,28 @@ public class NotificationCatalog {
                 (user, body) -> DisableNotificationCategoryCommand.of(
                         new PlayerIdentifier(user),
                         body.category(),
+                        Instant.now()));
+    }
+
+    /** Une installation n'appartient qu'à un joueur : notification la retire à son titulaire précédent. */
+    @Bean
+    Command<PushDeviceRequest> registerPushDevice() {
+        return Command.of("register-push-device", PushDeviceRequest.class,
+                (user, body) -> RegisterPushDeviceCommand.of(
+                        new PlayerIdentifier(user),
+                        new InstallationIdentifier(body.installationId()),
+                        new PushToken(body.token()),
+                        body.platform(),
+                        Instant.now()));
+    }
+
+    /** Sans effet si l'installation n'est pas celle du joueur. */
+    @Bean
+    Command<PushInstallationRequest> unregisterPushDevice() {
+        return Command.of("unregister-push-device", PushInstallationRequest.class,
+                (user, body) -> UnregisterPushDeviceCommand.of(
+                        new PlayerIdentifier(user),
+                        new InstallationIdentifier(body.installationId()),
                         Instant.now()));
     }
 

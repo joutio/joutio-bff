@@ -1,6 +1,6 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.AccountDeletionService;
+import com.joutio.bff.application.service.account.AccountDeletionService;
 import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.Query;

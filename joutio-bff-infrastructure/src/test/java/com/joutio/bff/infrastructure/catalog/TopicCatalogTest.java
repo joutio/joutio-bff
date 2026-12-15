@@ -1,11 +1,11 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.PremiumAccessPolicy;
-import com.joutio.bff.application.Requesters;
-import com.joutio.bff.application.TopicCreationLimitPolicy;
+import com.joutio.bff.application.policy.PremiumAccessPolicy;
+import com.joutio.bff.application.service.topic.Requesters;
+import com.joutio.bff.application.policy.TopicCreationLimitPolicy;
 import com.joutio.bff.application.command.Caller;
 import com.joutio.bff.application.query.Access;
-import com.joutio.bff.infrastructure.in.api.request.QuestionContentRequest;
+import com.joutio.bff.application.request.QuestionContentRequest;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.theme.domain.command.QuestionCommand;
 import com.joutio.theme.domain.command.TopicCommand;

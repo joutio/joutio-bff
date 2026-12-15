@@ -1,9 +1,12 @@
 package com.joutio.bff.infrastructure.out.media;
 
-import com.joutio.bff.application.problem.BffError;
-import com.joutio.bff.application.MediaObject;
-import com.joutio.bff.application.MediaObjectPage;
-import com.joutio.bff.application.MediaStorage;
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
+import com.joutio.bff.application.config.MediaProperties;
+
+import com.joutio.bff.domain.exception.BffError;
+import com.joutio.bff.domain.model.MediaObject;
+import com.joutio.bff.domain.model.MediaObjectPage;
+import com.joutio.bff.domain.port.out.MediaStoragePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -24,7 +27,8 @@ import java.util.Map;
  * même contenu écrase le même objet) avec `Cache-Control` long et métadonnée `sha256` (audit).
  */
 @Component
-public class S3MediaStorageAdapter implements MediaStorage {
+@SecondaryAdapter
+public class S3MediaStorageAdapter implements MediaStoragePort {
 
     private static final Logger logger = LoggerFactory.getLogger(S3MediaStorageAdapter.class);
 

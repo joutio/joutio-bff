@@ -1,7 +1,7 @@
 package com.joutio.bff.application.command;
 
-import com.joutio.bff.application.problem.BffError;
-import com.joutio.bff.application.problem.BffProblem;
+import com.joutio.bff.domain.exception.BffError;
+import com.joutio.bff.domain.exception.BffProblem;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

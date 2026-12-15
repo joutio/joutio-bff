@@ -1,17 +1,17 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.problem.BffError;
-import com.joutio.bff.application.MediaAdminService;
-import com.joutio.bff.application.MediaOrigin;
+import com.joutio.bff.domain.exception.BffError;
+import com.joutio.bff.application.service.media.MediaAdminService;
+import com.joutio.bff.domain.model.MediaOrigin;
 import com.joutio.bff.infrastructure.in.api.problem.BffProblemExceptionHandler;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaDeleteResultView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaObjectView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaObjectsView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaOrphansView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaPurgeView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaStatsView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaUsageView;
-import com.joutio.bff.infrastructure.in.api.response.PageResponse;
+import com.joutio.bff.domain.query.AdminMediaDeleteResult;
+import com.joutio.bff.domain.query.AdminMediaObject;
+import com.joutio.bff.domain.query.AdminMediaObjects;
+import com.joutio.bff.domain.query.AdminMediaOrphans;
+import com.joutio.bff.domain.query.AdminMediaPurge;
+import com.joutio.bff.domain.query.AdminMediaStats;
+import com.joutio.bff.domain.query.AdminMediaUsage;
+import com.joutio.bff.domain.query.AdminPage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -51,10 +51,10 @@ class MediaAdminControllerTest {
 
     @Test
     void objects_forwards_filters_and_returns_page() throws Exception {
-        AdminMediaObjectView object = new AdminMediaObjectView(KEY, "UPLOAD", "https://media.test/" + KEY,
+        AdminMediaObject object = new AdminMediaObject(KEY, "UPLOAD", "https://media.test/" + KEY,
                 100, Instant.parse("2026-10-13T08:00:00Z"), 1, List.of("user-1"), 2L);
         when(mediaAdminService.list(MediaOrigin.SEED, "cover", "cursor-1", 10))
-                .thenReturn(CompletableFuture.completedFuture(new AdminMediaObjectsView(List.of(object), null)));
+                .thenReturn(CompletableFuture.completedFuture(new AdminMediaObjects(List.of(object), null)));
 
         MvcResult result = mockMvc.perform(get("/api/admin/media/objects")
                         .param("origin", "SEED")
@@ -72,9 +72,9 @@ class MediaAdminControllerTest {
 
     @Test
     void stats_returns_aggregates() throws Exception {
-        when(mediaAdminService.stats()).thenReturn(new AdminMediaStatsView(
-                List.of(new AdminMediaStatsView.BucketStats("UPLOAD", 2, 300)),
-                new AdminMediaStatsView.AssetStats(2, 300, 1), 1, 50, 0, false));
+        when(mediaAdminService.stats()).thenReturn(new AdminMediaStats(
+                List.of(new AdminMediaStats.BucketStats("UPLOAD", 2, 300)),
+                new AdminMediaStats.AssetStats(2, 300, 1), 1, 50, 0, false));
 
         mockMvc.perform(get("/api/admin/media/stats"))
                 .andExpect(status().isOk())
@@ -84,7 +84,7 @@ class MediaAdminControllerTest {
 
     @Test
     void orphans_returns_both_directions() throws Exception {
-        when(mediaAdminService.orphans()).thenReturn(new AdminMediaOrphansView(List.of(), List.of()));
+        when(mediaAdminService.orphans()).thenReturn(new AdminMediaOrphans(List.of(), List.of()));
 
         mockMvc.perform(get("/api/admin/media/orphans"))
                 .andExpect(status().isOk())
@@ -95,7 +95,7 @@ class MediaAdminControllerTest {
     @Test
     void usage_returns_page() throws Exception {
         when(mediaAdminService.usage(0, 50))
-                .thenReturn(PageResponse.of(List.of(new AdminMediaUsageView("user-1", 2, 300)), 0, 50, 1));
+                .thenReturn(AdminPage.of(List.of(new AdminMediaUsage("user-1", 2, 300)), 0, 50, 1));
 
         mockMvc.perform(get("/api/admin/media/usage"))
                 .andExpect(status().isOk())
@@ -106,7 +106,7 @@ class MediaAdminControllerTest {
     @Test
     void delete_object_forwards_key_and_force() throws Exception {
         when(mediaAdminService.deleteObject(KEY, true))
-                .thenReturn(CompletableFuture.completedFuture(new AdminMediaDeleteResultView(1, 2)));
+                .thenReturn(CompletableFuture.completedFuture(new AdminMediaDeleteResult(1, 2)));
 
         MvcResult result = mockMvc.perform(delete("/api/admin/media/objects")
                         .param("key", KEY)
@@ -149,7 +149,7 @@ class MediaAdminControllerTest {
     @Test
     void purge_orphans_returns_report() throws Exception {
         when(mediaAdminService.purgeOrphans())
-                .thenReturn(CompletableFuture.completedFuture(new AdminMediaPurgeView(1, 1, 2)));
+                .thenReturn(CompletableFuture.completedFuture(new AdminMediaPurge(1, 1, 2)));
 
         MvcResult result = mockMvc.perform(post("/api/admin/media/purge-orphans"))
                 .andExpect(request().asyncStarted())

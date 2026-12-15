@@ -2,7 +2,7 @@ package com.joutio.bff.infrastructure.catalog;
 
 import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.command.CommandResult;
-import com.joutio.bff.application.problem.BffError;
+import com.joutio.bff.domain.exception.BffError;
 import com.joutio.bff.application.query.Query;
 import com.joutio.bff.application.query.Read;
 import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;

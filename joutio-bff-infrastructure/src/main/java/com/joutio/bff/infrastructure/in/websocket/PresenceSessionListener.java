@@ -1,6 +1,7 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
-import com.joutio.bff.application.PresenceSessions;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.application.service.presence.PresenceSessions;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PreDestroy;
@@ -34,6 +35,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * incarnation précédente.</p>
  */
 @Component
+@PrimaryAdapter
 public class PresenceSessionListener {
 
     private static final Logger logger = LoggerFactory.getLogger(PresenceSessionListener.class);

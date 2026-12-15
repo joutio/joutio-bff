@@ -1,7 +1,8 @@
 package com.joutio.bff.infrastructure.in.api.problem;
 
-import com.joutio.bff.application.problem.BffError;
-import com.joutio.bff.application.problem.BffProblem;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.domain.exception.BffError;
+import com.joutio.bff.domain.exception.BffProblem;
 import com.joutio.microservice.core.domain.exception.BaseProblem;
 import com.joutio.microservice.core.domain.exception.ProblemCategory;
 import com.joutio.microservice.core.infrastructure.in.api.response.ExceptionResponse;
@@ -37,6 +38,7 @@ import java.util.concurrent.TimeoutException;
  */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
+@PrimaryAdapter
 public class BffProblemExceptionHandler {
 
     private static final Logger logger = LoggerFactory.getLogger(BffProblemExceptionHandler.class);

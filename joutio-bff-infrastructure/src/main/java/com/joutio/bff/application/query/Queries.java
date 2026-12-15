@@ -1,7 +1,7 @@
 package com.joutio.bff.application.query;
 
 import com.joutio.axon.grpc.BusSerializer;
-import com.joutio.bff.application.problem.BffError;
+import com.joutio.bff.domain.exception.BffError;
 import org.axonframework.queryhandling.GenericQueryMessage;
 import org.axonframework.queryhandling.QueryBus;
 import org.axonframework.queryhandling.QueryResponseMessage;

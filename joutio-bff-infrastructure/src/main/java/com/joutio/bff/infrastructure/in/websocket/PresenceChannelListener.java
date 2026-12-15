@@ -1,7 +1,8 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
-import com.joutio.bff.application.Matchmakings;
-import com.joutio.bff.application.PresenceSessions;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.application.service.game.Matchmakings;
+import com.joutio.bff.application.service.presence.PresenceSessions;
 import com.joutio.matchmaking.domain.model.MatchmakingCancelReason;
 import com.joutio.microservice.core.domain.exception.BaseProblem;
 import jakarta.annotation.PreDestroy;
@@ -54,6 +55,7 @@ import java.util.regex.Pattern;
  * {@code /user/queue/room-presence}, et sa session ne compte plus.</p>
  */
 @Component
+@PrimaryAdapter
 public class PresenceChannelListener {
 
     private static final Logger logger = LoggerFactory.getLogger(PresenceChannelListener.class);

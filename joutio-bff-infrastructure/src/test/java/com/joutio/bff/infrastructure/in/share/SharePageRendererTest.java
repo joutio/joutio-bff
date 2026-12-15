@@ -1,8 +1,8 @@
 package com.joutio.bff.infrastructure.in.share;
 
-import com.joutio.bff.application.SharePageService.Kind;
-import com.joutio.bff.application.SharePageService.SharePage;
-import com.joutio.bff.application.ShareProperties;
+import com.joutio.bff.application.service.share.SharePageService.Kind;
+import com.joutio.bff.application.service.share.SharePageService.SharePage;
+import com.joutio.bff.application.config.ShareProperties;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

@@ -1,7 +1,8 @@
 package com.joutio.bff.infrastructure.in.api;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.joutio.bff.application.AdminRole;
+import com.joutio.bff.infrastructure.config.AdminRole;
 import com.joutio.bff.application.command.Caller;
 import com.joutio.bff.application.command.CommandResult;
 import com.joutio.bff.application.command.Commands;
@@ -21,6 +22,7 @@ import java.util.concurrent.CompletableFuture;
  */
 @RestController
 @RequestMapping("/api/commands")
+@PrimaryAdapter
 public class CommandController {
 
     private final Commands commands;

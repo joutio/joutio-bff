@@ -1,6 +1,6 @@
 package com.joutio.bff.application.command;
 
-import com.joutio.bff.application.problem.BffError;
+import com.joutio.bff.domain.exception.BffError;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-import static com.joutio.bff.application.problem.ProblemConditions.problem;
+import static com.joutio.bff.domain.exception.ProblemConditions.problem;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;

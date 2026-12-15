@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.Matchmakings;
-import com.joutio.bff.application.RoomService;
+import com.joutio.bff.application.service.game.Matchmakings;
+import com.joutio.bff.application.service.game.RoomService;
 import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.Query;

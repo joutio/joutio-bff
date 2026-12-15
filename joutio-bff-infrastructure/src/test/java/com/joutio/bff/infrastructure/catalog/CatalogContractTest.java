@@ -1,16 +1,16 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.AccountDeletionService;
-import com.joutio.bff.application.Matchmakings;
-import com.joutio.bff.application.PremiumAccessPolicy;
-import com.joutio.bff.application.ProfileEdits;
-import com.joutio.bff.application.QuestionReportService;
-import com.joutio.bff.application.RoomService;
-import com.joutio.bff.application.TopicAuthoringService;
-import com.joutio.bff.application.UserBlockService;
-import com.joutio.bff.application.UserReportService;
+import com.joutio.bff.application.service.account.AccountDeletionService;
+import com.joutio.bff.application.service.game.Matchmakings;
+import com.joutio.bff.application.policy.PremiumAccessPolicy;
+import com.joutio.bff.application.service.player.ProfileEdits;
+import com.joutio.bff.application.service.topic.QuestionReportService;
+import com.joutio.bff.application.service.game.RoomService;
+import com.joutio.bff.application.service.topic.TopicAuthoringService;
+import com.joutio.bff.application.service.player.UserBlockService;
+import com.joutio.bff.application.service.player.UserReportService;
 import org.axonframework.queryhandling.QueryGateway;
-import com.joutio.bff.application.TopicCreationLimitPolicy;
+import com.joutio.bff.application.policy.TopicCreationLimitPolicy;
 import static org.mockito.Mockito.mock;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.joutio.bff.application.command.Command;
@@ -48,8 +48,8 @@ class CatalogContractTest {
         try (var context = new AnnotationConfigApplicationContext()) {
             // Les préparations des commandes ne servent pas à décrire le contrat.
             context.registerBean(PremiumAccessPolicy.class, () -> mock(PremiumAccessPolicy.class));
-            context.registerBean(com.joutio.bff.application.Requesters.class,
-                    () -> mock(com.joutio.bff.application.Requesters.class));
+            context.registerBean(com.joutio.bff.application.service.topic.Requesters.class,
+                    () -> mock(com.joutio.bff.application.service.topic.Requesters.class));
             context.registerBean(TopicCreationLimitPolicy.class, () -> mock(TopicCreationLimitPolicy.class));
             context.registerBean(AccountDeletionService.class, () -> mock(AccountDeletionService.class));
             context.registerBean(ProfileEdits.class, () -> mock(ProfileEdits.class));
@@ -60,8 +60,8 @@ class CatalogContractTest {
             context.registerBean(QuestionReportService.class, () -> mock(QuestionReportService.class));
             context.registerBean(UserReportService.class, () -> mock(UserReportService.class));
             context.registerBean(QueryGateway.class, () -> mock(QueryGateway.class));
-            context.registerBean(com.joutio.bff.application.LeaderboardScopeService.class,
-                    () -> mock(com.joutio.bff.application.LeaderboardScopeService.class));
+            context.registerBean(com.joutio.bff.application.service.leaderboard.LeaderboardScopeService.class,
+                    () -> mock(com.joutio.bff.application.service.leaderboard.LeaderboardScopeService.class));
             context.scan(getClass().getPackageName());
             context.refresh();
             queries = (List) List.copyOf(context.getBeansOfType(Query.class).values());

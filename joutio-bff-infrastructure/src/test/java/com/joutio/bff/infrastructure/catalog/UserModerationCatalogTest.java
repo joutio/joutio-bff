@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.catalog;
 
 import com.joutio.bff.application.command.Caller;
-import com.joutio.bff.application.problem.BffProblem;
+import com.joutio.bff.domain.exception.BffProblem;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.ModerationNote;

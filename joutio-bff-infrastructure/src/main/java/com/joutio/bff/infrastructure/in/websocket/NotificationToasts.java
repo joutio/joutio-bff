@@ -1,5 +1,6 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import com.joutio.notification.domain.event.NotificationEvent.NotificationCreatedEvent;
 import com.joutio.notification.domain.identifier.PlayerIdentifier;
 import com.joutio.notification.domain.model.NotificationType;
@@ -35,6 +36,7 @@ import java.util.concurrent.TimeUnit;
  * poussé est la création brute, sans enveloppe ; l'acteur d'un signalement n'y figure jamais.</p>
  */
 @Component
+@PrimaryAdapter
 public class NotificationToasts {
 
     public static final String DESTINATION_PREFIX = "/topic/notifications/";

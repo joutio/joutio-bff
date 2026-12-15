@@ -1,7 +1,8 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.notice.ContentNotice;
-import com.joutio.bff.application.notice.ContentNoticeService;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.domain.model.ContentNotice;
+import com.joutio.bff.application.service.notice.ContentNoticeService;
 import com.joutio.bff.infrastructure.in.api.request.DecideContentNoticeRequest;
 import com.joutio.microservice.security.SecurityHelper;
 
@@ -28,6 +29,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/admin/content-notices")
 @PreAuthorize("hasRole('ADMIN')")
+@PrimaryAdapter
 public class ContentNoticeAdminController {
 
     private final ContentNoticeService service;

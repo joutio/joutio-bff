@@ -3,7 +3,7 @@
 **Seule surface REST + STOMP** des clients Joutio. Le BFF relaie les lectures et les ressources du catalogue
 (une requête chacune, sans composition ni cache), prépare et envoie les commandes, et pousse les ressources vivantes aux
 clients connectés ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md), appliquée). Il
-porte aussi les médias, le push, la télémétrie, l'administration et les liens universels. Package
+porte aussi les médias, la télémétrie, l'administration et les liens universels. Package
 `com.joutio.bff`, base `joutio_bff`, port local 8092 (8080 en prod).
 
 Lire : `../../AGENTS.md`, puis **[`docs/api/`](../../docs/api/README.md)**, le contrat normatif
@@ -12,14 +12,37 @@ y est documentée dans le même commit.
 
 ## Structure
 
-- `application/` (à plat) : préparations des commandes qui demandent une donnée (`RoomService` : salles, défis et
-  revanches ; `Matchmakings` : ticket, couverture linguistique, blocages ; `ProfileEdits` : droit à l'avatar et titre
-  débloqué ; `QuestionReportService`, `UserReportService`, `TopicAuthoringService` : créations de sujet et de question,
-  limites du plan, staff pour un administrateur ; `AccountDeletionService`) ; `Games.found` (partie introuvable tant que game ne l'a pas projetée) ;
-  `LeaderboardScopeService` (portée d'un classement) ; `Accounts` (compte des joueurs actifs : le record `UserAccount` de identity, poussé entier par identity ; `null` pour un compte inconnu) ; `PresenceSessions` (sessions STOMP de présence comptées dans `presence_session` : la première d'un joueur, ou d'un joueur dans une salle, envoie l'entrée, la dernière la sortie ; renouvellement par pod, balayage des pods morts) ; règles
-  `*Policy`/`*Guard` (`PremiumAccessPolicy`, qui interroge identity, `DuelLimitPolicy`, `DuelCreationGuard`,
-  `TopicCreationLimitPolicy`, `AvatarEntitlementPolicy`) ; `TopicPlayability` (un départ exige un sujet publié) ;
-  médias, push, partage, contenus illicites.
+Un seul module Maven, des couches séparées par packages (hexagonal, types jMolecules, sans agrégat Axon) ; vérifié par
+`ArchitectureTest` (`JoutioArchitectureRules.all()` du SDK).
+
+- `domain/` : ce que le BFF possède en propre.
+  - `model/` : value objects (`MediaAsset`, `MediaImage`, `MediaObject`, `MediaRightsDeclaration`, `ContentNotice`,
+    `ReportLocation`, `LeaderboardScope`, `UploaderUsage`…) et `GameRules.found` (partie introuvable tant que game ne
+    l'a pas projetée) ;
+  - `query/` (`@QueryModel`) : réponses propres au BFF (`UploadedMedia`, `AdminMedia*`, `AdminPage`,
+    `LeaderboardBoard`, `Suggestions`, `TopicFacets`) ;
+  - `exception/` : `BffError`, le catalogue des erreurs du BFF (type, catégorie, statut, titre, détail par défaut), et
+    `BffProblem`, l'exception unique qui le porte : `throw BffError.X.problem().with("clé", valeur)` ;
+  - `port/out/` (`@SecondaryPort`) : `MediaAssetRepositoryPort`, `MediaStoragePort`, `ContentNoticeRepositoryPort`,
+    `PresenceSessionRepositoryPort`, `IdentityAuthPort` (code de suppression du compte).
+- `application/service/<contexte>/` (`@Service` jMolecules) : préparations des commandes qui demandent une donnée et
+  règles du BFF, par contexte :
+  - `game` : `RoomService` (salles, défis, revanches), `Matchmakings` (ticket, couverture linguistique, blocages) ;
+  - `player` : `ProfileEdits` (droit à l'avatar, titre débloqué), `UserReportService`, `UserBlockService` ;
+  - `topic` : `TopicAuthoringService` (créations de sujet et de question, limites du plan, staff pour un
+    administrateur), `QuestionReportService`, `Requesters` ;
+  - `account` : `AccountDeletionService`, `Accounts` (compte des joueurs actifs : le record `UserAccount` de identity,
+    poussé entier ; `null` pour un compte inconnu) ;
+  - `presence` : `PresenceSessions` (sessions STOMP comptées dans `presence_session` : la première d'un joueur, ou d'un
+    joueur dans une salle, envoie l'entrée, la dernière la sortie ; renouvellement par pod, balayage des pods morts) ;
+  - `leaderboard` (portée d'un classement), `media` (dépôt, normalisation, administration, références), `notice`
+    (contenus illicites), `share` (pages `go.joutio.com`), `telemetry`.
+- `application/policy/` : règles `*Policy`/`*Guard` (`PremiumAccessPolicy`, qui interroge identity,
+  `DuelLimitPolicy`, `DuelCreationGuard`, `TopicCreationLimitPolicy`, `AvatarEntitlementPolicy`) et
+  `TopicPlayability` (un départ exige un sujet publié).
+- `application/config/` : propriétés typées (`MediaProperties`, `ShareProperties`, `DuelLimitsProperties`,
+  `CreationLimitsProperties`) ; `application/request/` : corps de création de sujet et de question.
+- `application/handler/event/` : `AccountDeletionHandler` (purge des médias du compte supprimé).
 - `application/query` : le catalogue des requêtes ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md)).
   `Query` : une ressource, déclarée en bean, `Query.of("game", GetGameQuery::new, Game.class, Game::version)` : le
   record du domaine, puis le record entier à chaque changement ([avenant du 2026-12-10](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-10--la-valeur-entière-partout))
@@ -41,51 +64,50 @@ y est documentée dans le même commit.
   le jeton), `.admin()` réserve la commande aux administrateurs, `.then(…)` enchaîne une étape après l'envoi ;
   `Commands` lit et valide le corps, refuse une commande admin sans le rôle (`403`), prépare, envoie
   (`POST /api/commands/<nom>`), renvoie `CommandResult { id }` (l'agrégat créé, sinon `null` ; l'effet d'une commande se lit dans les ressources qu'elle écrit) et compte les refus des services
-  (`joutio.commands.refused{command,type}`). Toutes les écritures des joueurs et de la console y passent, sauf
-  authentification, médias, push, télémétrie, contenus illicites et présence (STOMP).
-- `application/problem` : `BffError`, le catalogue des erreurs du BFF (type, catégorie, statut, titre, détail par
-  défaut), et `BffProblem`, l'exception unique qui le porte : `throw BffError.X.problem().with("clé", valeur)`.
-- `infrastructure/in/api` : contrôleurs minces (catalogue, horloge, médias, push, télémétrie, contenus illicites), `*Request` ; `BffProblemExceptionHandler` (statut du
-  catalogue, délai du bus en `503 urn:joutio:bff:upstream:timeout`), passé avant le gestionnaire du SDK.
-- `infrastructure/in/websocket` : `PresenceChannelListener` (canaux de présence → commandes de
-  salle et de ticket, via `PresenceSessions`), `PresenceSessionListener` (connexion, déconnexion après la grâce, renouvellement et balayage), abonnements `/topic/` à destination exacte
-  (`TopicChannelConfiguration`) ;
-  `QueryChannelConfiguration` (accès aux requêtes avant le broker, suivi des abonnements après lui),
-  `QuerySubscriptions` (pont : un `subscriptionQuery` par destination et par pod, compté par références, fermé 5 s
-  après le dernier départ, dernière valeur renvoyée au nouvel abonné, valeur vide à la suppression, rouvert après la perte des
-  fournisseurs ; les relais d'une session sont libérés au `DISCONNECT` **et** au `SessionDisconnectEvent` d'une fermeture
-  de socket abrupte ; les trames d'une session sont traitées dans l'ordre (`preserveReceiveOrder`) et une session
-  terminée garde une marque 1 min (`SessionSubscriptions`) pour qu'un `SUBSCRIBE` encore en file n'ouvre aucun relais ; gauges `joutio_bff_live_relays` / `joutio_bff_stomp_sessions`, timer `joutio_bff_live_relay_seconds`),
-  `NotificationToasts` (même modèle pour `/topic/notifications/{userId}`, abonné à `WatchNotificationsQuery`, acteur
-  retiré pour `QUESTION_REPORTED`, destinataire seul autorisé) et `QuerySender` (diffusion, ou envoi à un seul abonnement).
-- `infrastructure/in/share` : pages `go.joutio.com`.
-- `infrastructure/out/messaging` : publishers temps réel (inbox, push) et purge à la suppression d'un compte.
-- `infrastructure/out/{media,push,persistence}` : MinIO, Web Push, Expo, tables propres.
+  (`joutio.commands.refused{command,type}`). Toutes les écritures des joueurs et de la console y passent (appareils push
+  compris), sauf authentification, médias, télémétrie, contenus illicites et présence (STOMP).
+- `infrastructure/catalog` : déclarations du catalogue, une classe par contexte.
+- `infrastructure/in/` (`@PrimaryAdapter`) :
+  - `api` : contrôleurs minces (catalogue, horloge, médias, télémétrie, contenus illicites), `request/`, `response/` ;
+    `problem/BffProblemExceptionHandler` (statut du catalogue, délai du bus en `503 urn:joutio:bff:upstream:timeout`),
+    passé avant le gestionnaire du SDK ;
+  - `websocket` : `PresenceChannelListener` (canaux de présence → commandes de salle et de ticket, via
+    `PresenceSessions`), `PresenceSessionListener` (connexion, déconnexion après la grâce, renouvellement et
+    balayage), abonnements `/topic/` à destination exacte (`TopicChannelConfiguration`) ;
+    `QueryChannelConfiguration` (accès aux requêtes avant le broker, suivi des abonnements après lui),
+    `QuerySubscriptions` (pont : un `subscriptionQuery` par destination et par pod, compté par références, fermé 5 s
+    après le dernier départ, dernière valeur renvoyée au nouvel abonné, valeur vide à la suppression, rouvert après la perte des
+    fournisseurs ; les relais d'une session sont libérés au `DISCONNECT` **et** au `SessionDisconnectEvent` d'une fermeture
+    de socket abrupte ; les trames d'une session sont traitées dans l'ordre (`preserveReceiveOrder`) et une session
+    terminée garde une marque 1 min (`SessionSubscriptions`) pour qu'un `SUBSCRIBE` encore en file n'ouvre aucun relais ; gauges `joutio_bff_live_relays` / `joutio_bff_stomp_sessions`, timer `joutio_bff_live_relay_seconds`),
+    `NotificationToasts` (même modèle pour `/topic/notifications/{userId}`, abonné à `WatchNotificationsQuery`, acteur
+    retiré pour `QUESTION_REPORTED`, destinataire seul autorisé) et `QuerySender` (diffusion, ou envoi à un seul abonnement) ;
+  - `security` : filtres (`CurrentUserExistsFilter`) ; `share` : pages `go.joutio.com`.
+- `infrastructure/out/` (`@SecondaryAdapter`) : `media` (MinIO), `identity` (`IdentityAuthAdapter`),
+  `persistence/{adapter,entity,repository}` (tables propres).
 - `infrastructure/config` : chaînes de sécurité (`ShareSecurityConfiguration` @Order 1,
-  `PublicApiSecurityConfiguration` @Order 2, `AdminSecurityConfiguration`), quotas, push, médias.
-- Aucune logique d'agrégat ; pas d'event store propre (seulement le token store Axon).
+  `PublicApiSecurityConfiguration` @Order 2, `AdminSecurityConfiguration`, `AdminRole`), quotas, médias.
+- Aucune logique d'agrégat ; pas d'event store propre (seulement le token store Axon). Le push mobile vit dans
+  `joutio-notification`.
 
 ## Processing groups
 
 | Groupe | Portée |
 |---|---|
-| `notification-push` | global : un seul envoi Web Push / Expo par événement, hors thread du processor |
-| `account-deletion-bff` | global : purge des données du BFF à la suppression d'un compte |
+| `account-deletion-bff` | global : purge des médias à la suppression d'un compte |
 
-Ce sont les deux seules consommations d'événements du BFF, toutes deux globales ([architecture](../../docs/architecture.md)) :
-le push vise un joueur hors ligne, donc sans abonnement. Le toast `/topic/notifications/{userId}` est relayé par
-`NotificationToasts` depuis la requête vivante `WatchNotificationsQuery` du service notification.
+Seule consommation d'événements du BFF ([architecture](../../docs/architecture.md)). Le toast
+`/topic/notifications/{userId}` est relayé par `NotificationToasts` depuis la requête vivante `WatchNotificationsQuery`
+du service notification.
 
 ## Données propres
 
 Tables :
 - `media_asset` : déclaration de droits, sha256, quota ;
-- `push_subscription` ;
-- `expo_push_subscription` et `expo_push_delivery` ;
 - `content_notice` ;
 - `presence_session` : sessions STOMP de présence (joueur, salle éventuelle, pod, dernier renouvellement).
 
-Schéma dans `V1__init_bff.sql`, puis `V2__presence_session.sql`.
+Schéma dans `V1__init_bff.sql`, `V2__presence_session.sql`, puis `V3__drop_push.sql` (retrait des tables du push).
 
 ## Configuration
 
@@ -93,15 +115,13 @@ Schéma dans `V1__init_bff.sql`, puis `V2__presence_session.sql`.
 |---|---|
 | `joutio.duel.limits.*`, `joutio.creation.limits.*` | quotas gratuit / Premium ([parties](../../docs/api/parties.md#salles), [sujets](../../docs/api/sujets.md#atelier-écriture)) |
 | `joutio.media.*` | bucket, quotas par joueur, `require-rights-declaration` |
-| `joutio.push.vapid.*`, `JOUTIO_EXPO_PUSH_*` | Web Push (sans clés = désactivé), push Expo |
 | `joutio.share.*` | liens universels (image par défaut, App Store, Android) |
 | `joutio.room-presence.disconnect-grace` | grâce de déconnexion d'un salon (10 s) |
 
 ## Commandes
 
 ```bash
-mvn -pl joutio-bff-infrastructure test     # avant tout commit
-JOUTIO_EXPO_TEST_DB_URL=jdbc:postgresql://… mvn -pl joutio-bff-infrastructure test -Dtest=ExpoPushJdbcStoreTest
+mvn -pl joutio-bff-infrastructure test     # avant tout commit (ArchitectureTest compris)
 ```
 
 ## Requêtes et commandes
@@ -123,7 +143,7 @@ JOUTIO_EXPO_TEST_DB_URL=jdbc:postgresql://… mvn -pl joutio-bff-infrastructure 
   lectures `.admin()` et commandes dans `TopicModerationCatalog` et `UserModerationCatalog`. Le BFF ne compose aucune lecture admin : la console
   ajoute pseudonymes et noms de sujets depuis les ressources. Seuls médias et contenus illicites, données du BFF, gardent
   des services REST.
-- Les déclarations du catalogue vivent dans `infrastructure/catalog` : `CatalogContractTest` y lit les beans et écrit
+- `CatalogContractTest` lit les beans de `infrastructure/catalog` et écrit
   `target/openapi.json`, jointe à chaque release (`release.yml`). Un type du contrat est un record sérialisable tel
   quel.
 - Le pont ne relaie qu'une version supérieure à la dernière relayée.

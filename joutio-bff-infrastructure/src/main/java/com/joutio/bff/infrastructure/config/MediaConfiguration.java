@@ -1,6 +1,6 @@
 package com.joutio.bff.infrastructure.config;
 
-import com.joutio.bff.infrastructure.out.media.MediaProperties;
+import com.joutio.bff.application.config.MediaProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

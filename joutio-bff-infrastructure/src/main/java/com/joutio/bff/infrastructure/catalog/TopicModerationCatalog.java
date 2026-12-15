@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.Requesters;
-import com.joutio.bff.application.Searches;
+import com.joutio.bff.application.service.topic.Requesters;
+import com.joutio.bff.application.query.Searches;
 import com.joutio.bff.application.command.Command;
 import com.joutio.bff.application.query.Read;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;

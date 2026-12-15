@@ -1,7 +1,8 @@
 package com.joutio.bff.infrastructure.in.security;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.joutio.bff.application.Accounts;
+import com.joutio.bff.application.service.account.Accounts;
 import com.joutio.identity.domain.model.AccountStatus;
 import com.joutio.identity.domain.model.AccountStatusRules;
 import com.joutio.identity.domain.query.UserAccount;
@@ -54,6 +55,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <b>avant</b> le {@code CorsFilter} servlet, sans eux le navigateur masque la réponse.</p>
  */
 @Component
+@PrimaryAdapter
 public class CurrentUserExistsFilter extends OncePerRequestFilter {
 
     private static final Logger logger = LoggerFactory.getLogger(CurrentUserExistsFilter.class);

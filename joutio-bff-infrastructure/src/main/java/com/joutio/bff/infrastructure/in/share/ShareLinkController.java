@@ -1,8 +1,9 @@
 package com.joutio.bff.infrastructure.in.share;
 
-import com.joutio.bff.application.SharePageService;
-import com.joutio.bff.application.SharePageService.SharePage;
-import com.joutio.bff.application.ShareProperties;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.application.service.share.SharePageService;
+import com.joutio.bff.application.service.share.SharePageService.SharePage;
+import com.joutio.bff.application.config.ShareProperties;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,7 @@ import java.util.regex.Pattern;
  * </ul>
  */
 @RestController
+@PrimaryAdapter
 public class ShareLinkController {
 
     /** Identifiants acceptés dans un chemin : aucune balise ni guillemet ne peut atteindre la page. */

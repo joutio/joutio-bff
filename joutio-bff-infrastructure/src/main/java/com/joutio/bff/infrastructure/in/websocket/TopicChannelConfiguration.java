@@ -1,5 +1,6 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -17,6 +18,7 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
  * tous les joueurs, en contournant les règles d'accès de chaque destination.
  */
 @Configuration(proxyBeanMethods = false)
+@PrimaryAdapter
 public class TopicChannelConfiguration implements WebSocketMessageBrokerConfigurer {
 
     @Override

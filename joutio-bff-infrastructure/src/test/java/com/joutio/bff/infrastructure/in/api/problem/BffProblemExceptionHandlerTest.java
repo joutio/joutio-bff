@@ -1,6 +1,6 @@
 package com.joutio.bff.infrastructure.in.api.problem;
 
-import com.joutio.bff.application.problem.BffError;
+import com.joutio.bff.domain.exception.BffError;
 import org.axonframework.queryhandling.QueryExecutionException;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;

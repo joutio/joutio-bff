@@ -1,8 +1,8 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.Searches;
+import com.joutio.bff.application.query.Searches;
 import com.joutio.bff.application.command.Command;
-import com.joutio.bff.application.problem.BffError;
+import com.joutio.bff.domain.exception.BffError;
 import com.joutio.bff.application.query.Read;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.command.UserReportCommand;

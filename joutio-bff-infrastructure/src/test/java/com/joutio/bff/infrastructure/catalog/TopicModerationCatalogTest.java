@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.PremiumAccessPolicy;
-import com.joutio.bff.application.Requesters;
+import com.joutio.bff.application.policy.PremiumAccessPolicy;
+import com.joutio.bff.application.service.topic.Requesters;
 import com.joutio.bff.application.command.Caller;
 import com.joutio.theme.domain.command.QuestionCommand;
 import com.joutio.theme.domain.command.QuestionReportCommand;

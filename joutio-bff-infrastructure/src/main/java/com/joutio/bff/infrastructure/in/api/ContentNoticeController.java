@@ -1,6 +1,7 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.notice.ContentNoticeService;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.application.service.notice.ContentNoticeService;
 import com.joutio.bff.infrastructure.in.api.request.ContentNoticeRequest;
 import com.joutio.microservice.security.SecurityHelper;
 
@@ -23,6 +24,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/public/content-notices")
+@PrimaryAdapter
 public class ContentNoticeController {
 
     private final ContentNoticeService service;

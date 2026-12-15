@@ -1,5 +1,6 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.HashMap;
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeUnit;
  * file dans le canal entrant. Sans la marque, cette trame rouvrirait la session et son relais ne serait plus jamais
  * libéré (relais résiduels après la fin d'une campagne de charge).</p>
  */
+@PrimaryAdapter
 final class SessionSubscriptions {
 
     private static final Map<String, String> ENDED = Map.of();

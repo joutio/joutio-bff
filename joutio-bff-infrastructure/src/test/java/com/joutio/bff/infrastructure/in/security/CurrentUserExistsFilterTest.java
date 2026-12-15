@@ -1,7 +1,7 @@
 package com.joutio.bff.infrastructure.in.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.joutio.bff.application.Accounts;
+import com.joutio.bff.application.service.account.Accounts;
 import com.joutio.identity.domain.model.AccountStatus;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;

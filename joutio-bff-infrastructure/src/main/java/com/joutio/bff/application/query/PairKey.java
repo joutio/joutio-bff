@@ -1,6 +1,6 @@
 package com.joutio.bff.application.query;
 
-import com.joutio.bff.application.problem.BffError;
+import com.joutio.bff.domain.exception.BffError;
 
 /**
  * Clé d'une ressource qui relie deux ids, {@code a:b} : une relation ({@code lecteur:cible}), la progression d'un joueur

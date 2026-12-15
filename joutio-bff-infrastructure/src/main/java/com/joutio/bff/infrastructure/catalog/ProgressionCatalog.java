@@ -1,6 +1,6 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.problem.BffError;
+import com.joutio.bff.domain.exception.BffError;
 import com.joutio.bff.application.query.Access;
 import com.joutio.bff.application.query.PairKey;
 import com.joutio.bff.application.query.Query;

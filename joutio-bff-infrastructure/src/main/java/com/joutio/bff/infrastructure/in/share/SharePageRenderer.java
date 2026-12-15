@@ -1,7 +1,8 @@
 package com.joutio.bff.infrastructure.in.share;
 
-import com.joutio.bff.application.SharePageService.SharePage;
-import com.joutio.bff.application.ShareProperties;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.application.service.share.SharePageService.SharePage;
+import com.joutio.bff.application.config.ShareProperties;
 import org.springframework.web.util.HtmlUtils;
 
 /**
@@ -14,6 +15,7 @@ import org.springframework.web.util.HtmlUtils;
  * </ul>
  * Les robots des messageries ne suivent pas le script : ils lisent l'aperçu.
  */
+@PrimaryAdapter
 final class SharePageRenderer {
 
     private final ShareProperties properties;

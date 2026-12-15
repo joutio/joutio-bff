@@ -1,6 +1,6 @@
 package com.joutio.bff.infrastructure.config;
 
-import com.joutio.bff.application.ShareProperties;
+import com.joutio.bff.application.config.ShareProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

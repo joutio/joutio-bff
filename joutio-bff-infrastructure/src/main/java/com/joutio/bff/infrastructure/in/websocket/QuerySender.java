@@ -1,5 +1,6 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
  * (directement sur le canal sortant, comme une réponse {@code @SubscribeMapping}).
  */
 @Component
+@PrimaryAdapter
 public class QuerySender {
 
     private final SimpMessagingTemplate broker;

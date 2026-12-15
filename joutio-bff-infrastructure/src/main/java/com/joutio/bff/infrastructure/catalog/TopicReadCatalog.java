@@ -1,14 +1,14 @@
 package com.joutio.bff.infrastructure.catalog;
 
-import com.joutio.bff.application.LeaderboardBoard;
-import com.joutio.bff.application.LeaderboardScope;
-import com.joutio.bff.application.LeaderboardScopeService;
-import com.joutio.bff.application.ReportLocation;
-import com.joutio.bff.application.Requesters;
-import com.joutio.bff.application.Searches;
-import com.joutio.bff.application.Suggestions;
-import com.joutio.bff.application.TopicFacets;
-import com.joutio.bff.application.problem.BffError;
+import com.joutio.bff.domain.query.LeaderboardBoard;
+import com.joutio.bff.domain.model.LeaderboardScope;
+import com.joutio.bff.application.service.leaderboard.LeaderboardScopeService;
+import com.joutio.bff.domain.model.ReportLocation;
+import com.joutio.bff.application.service.topic.Requesters;
+import com.joutio.bff.application.query.Searches;
+import com.joutio.bff.domain.query.Suggestions;
+import com.joutio.bff.domain.query.TopicFacets;
+import com.joutio.bff.domain.exception.BffError;
 import com.joutio.bff.application.query.Read;
 import com.joutio.leaderboard.domain.model.LeaderboardPeriod;
 import com.joutio.leaderboard.domain.query.LeaderboardEntry;

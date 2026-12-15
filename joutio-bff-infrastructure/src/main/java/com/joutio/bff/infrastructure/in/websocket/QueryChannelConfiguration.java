@@ -1,6 +1,7 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
-import com.joutio.bff.application.problem.BffError;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.domain.exception.BffError;
 import com.joutio.bff.application.query.Queries;
 import com.joutio.bff.application.query.Query;
 import com.joutio.microservice.core.domain.exception.BaseProblem;
@@ -44,6 +45,7 @@ import java.util.Map;
  * {@link QuerySubscriptions} : l'abonné est déjà inscrit quand le pont lui envoie la valeur courante.</p>
  */
 @Configuration(proxyBeanMethods = false)
+@PrimaryAdapter
 public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigurer {
 
     public static final String ERROR_QUEUE = "/queue/queries";

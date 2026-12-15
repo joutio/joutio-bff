@@ -1,8 +1,8 @@
 package com.joutio.bff.application.query;
 
 import com.joutio.bff.application.command.Caller;
-import com.joutio.bff.application.problem.BffError;
-import com.joutio.bff.application.problem.BffProblem;
+import com.joutio.bff.domain.exception.BffError;
+import com.joutio.bff.domain.exception.BffProblem;
 import jakarta.validation.Validation;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;

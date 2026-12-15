@@ -1,12 +1,13 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.problem.BffError;
-import com.joutio.bff.application.MediaRightsDeclaration;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.domain.exception.BffError;
+import com.joutio.bff.domain.model.MediaRightsDeclaration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.RequestParam;
 import java.time.Instant;
-import com.joutio.bff.application.MediaService;
-import com.joutio.bff.infrastructure.in.api.response.MediaView;
+import com.joutio.bff.application.service.media.MediaService;
+import com.joutio.bff.domain.query.UploadedMedia;
 import com.joutio.microservice.security.SecurityHelper;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ import java.net.URI;
  * attachée aux entités via les endpoints existants (`PUT .../image-url`, bannière de sujet/profil). */
 @RestController
 @RequestMapping("/api/media")
+@PrimaryAdapter
 public class MediaController {
 
     private final MediaService mediaService;
@@ -43,7 +45,7 @@ public class MediaController {
      * licence ou la source. Sans déclaration : {@code 400 urn:joutio:bff:media:rightsNotDeclared}.
      */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<MediaView> upload(
+    public ResponseEntity<UploadedMedia> upload(
             @RequestPart("file") MultipartFile file,
             @RequestParam(name = "rightsDeclared", required = false) Boolean rightsDeclared,
             @RequestParam(name = "termsVersion", required = false) String termsVersion,
@@ -55,7 +57,7 @@ public class MediaController {
         MediaRightsDeclaration declaration = declared
                 ? new MediaRightsDeclaration(Instant.now(), truncate(termsVersion, 32), truncate(sourceNote, 255))
                 : null;
-        MediaView view = mediaService.upload(SecurityHelper.getUserId(), file, declaration);
+        UploadedMedia view = mediaService.upload(SecurityHelper.getUserId(), file, declaration);
         return ResponseEntity.created(URI.create(view.url())).body(view);
     }
 

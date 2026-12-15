@@ -1,6 +1,6 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.AccountDeletionService;
+import com.joutio.bff.application.service.account.AccountDeletionService;
 import com.joutio.microservice.core.domain.model.security.JoutioPrincipal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

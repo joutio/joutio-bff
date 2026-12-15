@@ -1,9 +1,9 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.problem.BffError;
-import com.joutio.bff.application.MediaService;
+import com.joutio.bff.domain.exception.BffError;
+import com.joutio.bff.application.service.media.MediaService;
 import com.joutio.bff.infrastructure.in.api.problem.BffProblemExceptionHandler;
-import com.joutio.bff.infrastructure.in.api.response.MediaView;
+import com.joutio.bff.domain.query.UploadedMedia;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +47,7 @@ class MediaControllerTest {
     @Test
     void upload_returns_created_media_view() throws Exception {
         when(mediaService.upload(eq(USER_ID), any(), any()))
-                .thenReturn(new MediaView(UUID.randomUUID(), URL, "image/jpeg", 1234, 100, 50));
+                .thenReturn(new UploadedMedia(UUID.randomUUID(), URL, "image/jpeg", 1234, 100, 50));
 
         mockMvc.perform(multipart("/api/media")
                         .file(new MockMultipartFile("file", "cover.png", "image/png", new byte[]{1, 2, 3})))
@@ -71,7 +71,7 @@ class MediaControllerTest {
                 .andExpect(status().isBadRequest());
 
         when(mediaService.upload(eq(USER_ID), any(), any()))
-                .thenReturn(new MediaView(UUID.randomUUID(), URL, "image/jpeg", 1234, 100, 50));
+                .thenReturn(new UploadedMedia(UUID.randomUUID(), URL, "image/jpeg", 1234, 100, 50));
         enforced.perform(multipart("/api/media")
                         .file(new MockMultipartFile("file", "cover.png", "image/png", new byte[]{1}))
                         .param("rightsDeclared", "true")

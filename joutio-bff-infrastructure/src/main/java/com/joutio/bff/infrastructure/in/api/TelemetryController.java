@@ -1,6 +1,7 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.TelemetryService;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.application.service.telemetry.TelemetryService;
 import com.joutio.bff.infrastructure.in.api.request.ClientErrorRequest;
 import com.joutio.bff.infrastructure.in.api.request.ProductEventRequest;
 import com.joutio.microservice.security.SecurityHelper;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/telemetry")
+@PrimaryAdapter
 public class TelemetryController {
 
     private final TelemetryService telemetryService;

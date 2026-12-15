@@ -1,14 +1,15 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.MediaAdminService;
-import com.joutio.bff.application.MediaOrigin;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaDeleteResultView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaObjectsView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaOrphansView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaPurgeView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaStatsView;
-import com.joutio.bff.infrastructure.in.api.response.AdminMediaUsageView;
-import com.joutio.bff.infrastructure.in.api.response.PageResponse;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.application.service.media.MediaAdminService;
+import com.joutio.bff.domain.model.MediaOrigin;
+import com.joutio.bff.domain.query.AdminMediaDeleteResult;
+import com.joutio.bff.domain.query.AdminMediaObjects;
+import com.joutio.bff.domain.query.AdminMediaOrphans;
+import com.joutio.bff.domain.query.AdminMediaPurge;
+import com.joutio.bff.domain.query.AdminMediaStats;
+import com.joutio.bff.domain.query.AdminMediaUsage;
+import com.joutio.bff.domain.query.AdminPage;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,6 +33,7 @@ import java.util.concurrent.CompletableFuture;
 @RestController
 @RequestMapping("/api/admin/media")
 @PreAuthorize("hasRole('ADMIN')")
+@PrimaryAdapter
 public class MediaAdminController {
 
     private final MediaAdminService mediaAdminService;
@@ -41,7 +43,7 @@ public class MediaAdminController {
     }
 
     @GetMapping("/objects")
-    public CompletableFuture<ResponseEntity<AdminMediaObjectsView>> objects(
+    public CompletableFuture<ResponseEntity<AdminMediaObjects>> objects(
             @RequestParam(required = false) MediaOrigin origin,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
@@ -50,36 +52,36 @@ public class MediaAdminController {
     }
 
     @GetMapping("/stats")
-    public ResponseEntity<AdminMediaStatsView> stats() {
+    public ResponseEntity<AdminMediaStats> stats() {
         return ResponseEntity.ok(mediaAdminService.stats());
     }
 
     @GetMapping("/orphans")
-    public ResponseEntity<AdminMediaOrphansView> orphans() {
+    public ResponseEntity<AdminMediaOrphans> orphans() {
         return ResponseEntity.ok(mediaAdminService.orphans());
     }
 
     @GetMapping("/usage")
-    public ResponseEntity<PageResponse<AdminMediaUsageView>> usage(
+    public ResponseEntity<AdminPage<AdminMediaUsage>> usage(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
         return ResponseEntity.ok(mediaAdminService.usage(page, size));
     }
 
     @DeleteMapping("/objects")
-    public CompletableFuture<ResponseEntity<AdminMediaDeleteResultView>> deleteObject(
+    public CompletableFuture<ResponseEntity<AdminMediaDeleteResult>> deleteObject(
             @RequestParam String key,
             @RequestParam(defaultValue = "false") boolean force) {
         return mediaAdminService.deleteObject(key, force).thenApply(ResponseEntity::ok);
     }
 
     @DeleteMapping("/assets/{mediaId}")
-    public ResponseEntity<AdminMediaDeleteResultView> deleteAsset(@PathVariable UUID mediaId) {
+    public ResponseEntity<AdminMediaDeleteResult> deleteAsset(@PathVariable UUID mediaId) {
         return ResponseEntity.ok(mediaAdminService.deleteAsset(mediaId));
     }
 
     @PostMapping("/purge-orphans")
-    public CompletableFuture<ResponseEntity<AdminMediaPurgeView>> purgeOrphans() {
+    public CompletableFuture<ResponseEntity<AdminMediaPurge>> purgeOrphans() {
         return mediaAdminService.purgeOrphans().thenApply(ResponseEntity::ok);
     }
 }

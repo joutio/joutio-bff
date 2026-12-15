@@ -1,6 +1,7 @@
 package com.joutio.bff.infrastructure.in.api;
 
-import com.joutio.bff.application.AccountDeletionService;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.bff.application.service.account.AccountDeletionService;
 import com.joutio.microservice.security.SecurityHelper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 /** {@code /api/me/deletion-code} — flux d'authentification, hors catalogue. */
 @RestController
 @RequestMapping("/api/me")
+@PrimaryAdapter
 public class MeController {
 
     private final AccountDeletionService accountDeletionService;
