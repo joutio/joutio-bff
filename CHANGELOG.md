@@ -1,3 +1,9 @@
+## [0.8.3](https://github.com/joutio/joutio-bff/compare/v0.8.2...v0.8.3) (2026-12-15)
+
+### Bug Fixes
+
+* **query:** relay query payloads through Axon's QueryBus with joutio-parent 0.8.0 ([d8a42d7](https://github.com/joutio/joutio-bff/commit/d8a42d780bbfd0b6f9bff9a600d329e28b682036)), closes [BusSerializer#payloadJson](https://github.com/joutio/BusSerializer/issues/payloadJson)
+
 ## [0.8.2](https://github.com/joutio/joutio-bff/compare/v0.8.1...v0.8.2) (2026-12-15)
 
 ### Bug Fixes
