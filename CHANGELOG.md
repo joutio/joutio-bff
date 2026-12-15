@@ -1,3 +1,14 @@
+## [0.9.0](https://github.com/joutio/joutio-bff/compare/v0.8.4...v0.9.0) (2026-12-15)
+
+### ⚠ BREAKING CHANGES
+
+* **bff:** /api/push/** routes are removed. Mobile devices use the
+catalog commands register-push-device and unregister-push-device.
+
+### Features
+
+* **bff:** register push devices through the catalog, drop Web Push ([07471dd](https://github.com/joutio/joutio-bff/commit/07471dd5eb1093b4ce6ecdda051a42c63e8eedfd))
+
 ## [0.8.4](https://github.com/joutio/joutio-bff/compare/v0.8.3...v0.8.4) (2026-12-15)
 
 ### Bug Fixes
