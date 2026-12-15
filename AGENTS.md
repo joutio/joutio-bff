@@ -29,8 +29,9 @@ y est documentée dans le même commit.
   `game-reward`, `notification-inbox`, `notification`).
 
   `Queries` résout une destination et lit une valeur (`GET /api/queries/<requête>/{clé}`). Les valeurs et mises à jour
-  voyagent en JSON brut (`RawJsonResponseType` du SDK) : le BFF ne désérialise ni ne resérialise le record, seule la
-  `version` est lue en flux (`RawJsonVersion`) ; le record de contrat reste déclaré pour l'OpenAPI.
+  sont demandées par le `QueryBus` avec le record de contrat pour type de réponse, comme tout appelant Axon ; le BFF en
+  relaie le JSON reçu du service (`BusSerializer#payloadJson` du SDK, `RawValue` Jackson), sans désérialiser ni
+  resérialiser le record ; seule la `version` est lue en flux (`RawJsonVersion`).
   `Read` : une lecture ponctuelle, `Read.one|list|page(nom, Params.class, Type.class)` puis `.query((user, params) -> requête)`
   (un relais) ou `.prepared(…)` (préparation sans bloquer), `.admin()` ; `Reads` lie les paramètres de l'URL au record,
   le valide et envoie (`GET /api/queries/<nom>?…`).

@@ -1,15 +1,22 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
-import com.joutio.axon.grpc.query.RawJson;
+import com.fasterxml.jackson.databind.util.RawValue;
+import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.application.query.TestQueries;
 import com.joutio.bff.application.query.TestQueries.GetScoreQuery;
+import com.joutio.bff.application.query.TestQueries.ScoreResponse;
 import com.joutio.bff.application.query.QueryValue;
 import com.joutio.bff.application.query.Queries;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.DefaultSubscriptionQueryResult;
+import org.axonframework.queryhandling.GenericQueryResponseMessage;
+import org.axonframework.queryhandling.GenericSubscriptionQueryUpdateMessage;
+import org.axonframework.queryhandling.QueryBus;
 import org.axonframework.queryhandling.QueryExecutionException;
-import org.axonframework.queryhandling.QueryGateway;
+import org.axonframework.queryhandling.QueryResponseMessage;
+import org.axonframework.queryhandling.SubscriptionQueryMessage;
+import org.axonframework.queryhandling.SubscriptionQueryUpdateMessage;
+import org.axonframework.serialization.json.JacksonSerializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.Message;
@@ -236,7 +243,7 @@ class QuerySubscriptionsTest {
         Thread.sleep(50);
         pod.subscriptions.subscribed("s2", "sub-1", SCORE);
 
-        QueryValue<RawJson> deleted = new QueryValue<>("score", "u1", 6, null);
+        QueryValue<RawValue> deleted = new QueryValue<>("score", "u1", 6, null);
         assertThat(pod.broadcasts()).containsExactly(value(5, 100), deleted);
         verify(pod.sender).sendTo("s2", "sub-1", SCORE, deleted);
         assertThat(opening.cancelled).isTrue();
@@ -262,18 +269,19 @@ class QuerySubscriptionsTest {
         return pod;
     }
 
-    private static QueryValue<RawJson> value(long version, int points) {
-        return new QueryValue<>("score", "u1", version, raw(points, version));
+    private static QueryValue<RawValue> value(long version, int points) {
+        return new QueryValue<>("score", "u1", version,
+                new RawValue("{\"userId\":\"u1\",\"points\":" + points + ",\"version\":" + version + "}"));
     }
 
-    private static RawJson raw(int points, long version) {
-        return new RawJson("{\"userId\":\"u1\",\"points\":" + points + ",\"version\":" + version + "}");
+    private static ScoreResponse raw(int points, long version) {
+        return new ScoreResponse("u1", points, version);
     }
 
     /** Un pod du BFF : son pont, son bus de requêtes (simulé) et ses envois STOMP. */
     private static final class Pod {
 
-        final QueryGateway gateway = mock(QueryGateway.class);
+        final QueryBus bus = mock(QueryBus.class);
         final QuerySender sender = mock(QuerySender.class);
         final List<Opening> openings = new CopyOnWriteArrayList<>();
         final QuerySubscriptions subscriptions;
@@ -284,14 +292,16 @@ class QuerySubscriptionsTest {
 
         @SuppressWarnings("unchecked")
         Pod(Duration linger) {
-            when(gateway.subscriptionQuery(any(), any(ResponseType.class), any(ResponseType.class)))
+            when(bus.subscriptionQuery(any(SubscriptionQueryMessage.class)))
                     .thenAnswer(invocation -> {
-                        Opening opening = new Opening(invocation.getArgument(0));
+                        Opening opening = new Opening(
+                                invocation.<SubscriptionQueryMessage<?, ?, ?>>getArgument(0).getPayload());
                         openings.add(opening);
                         return opening.result();
                     });
-            Queries queries = new Queries(List.of(TestQueries.score()), gateway);
-            subscriptions = new QuerySubscriptions(queries, gateway, sender, new SimpleMeterRegistry(),
+            BusSerializer busSerializer = new BusSerializer(JacksonSerializer.defaultSerializer());
+            Queries queries = new Queries(List.of(TestQueries.score()), bus, busSerializer);
+            subscriptions = new QuerySubscriptions(queries, bus, busSerializer, sender, new SimpleMeterRegistry(),
                     Duration.ofMillis(5), Duration.ofMillis(20), linger);
         }
 
@@ -303,35 +313,33 @@ class QuerySubscriptionsTest {
         }
     }
 
-    /** Un {@code subscriptionQuery} ouvert par le pont, piloté par le test. */
+    /** Un {@code subscriptionQuery} ouvert par le pont, piloté par le test : messages du bus, comme d'un pair. */
     private static final class Opening {
 
         final Object query;
-        final Sinks.One<Object> initial = Sinks.one();
-        final Sinks.Many<Object> updates = Sinks.many().unicast().onBackpressureBuffer();
+        final Sinks.One<QueryResponseMessage<ScoreResponse>> initial = Sinks.one();
+        final Sinks.Many<SubscriptionQueryUpdateMessage<ScoreResponse>> updates =
+                Sinks.many().unicast().onBackpressureBuffer();
         volatile boolean cancelled;
 
         Opening(Object query) {
             this.query = query;
         }
 
-        DefaultSubscriptionQueryResult<Object, Object> result() {
+        DefaultSubscriptionQueryResult<QueryResponseMessage<ScoreResponse>, SubscriptionQueryUpdateMessage<ScoreResponse>> result() {
             return new DefaultSubscriptionQueryResult<>(initial.asMono(), updates.asFlux(), () -> {
                 cancelled = true;
                 return true;
             });
         }
 
-        void initial(Object value) {
-            if (value == null) {
-                initial.tryEmitEmpty();
-            } else {
-                initial.tryEmitValue(value);
-            }
+        /** Valeur initiale ; {@code null} : la ressource n'existe pas encore. */
+        void initial(ScoreResponse value) {
+            initial.tryEmitValue(new GenericQueryResponseMessage<>(ScoreResponse.class, value));
         }
 
-        void update(Object value) {
-            updates.tryEmitNext(value);
+        void update(ScoreResponse value) {
+            updates.tryEmitNext(GenericSubscriptionQueryUpdateMessage.asUpdateMessage(value));
         }
 
         void fail(Throwable failure) {

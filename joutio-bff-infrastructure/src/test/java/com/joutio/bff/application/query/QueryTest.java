@@ -1,6 +1,6 @@
 package com.joutio.bff.application.query;
 
-import com.joutio.axon.grpc.query.RawJson;
+import com.fasterxml.jackson.databind.util.RawValue;
 import com.joutio.bff.application.query.TestQueries.GetScoreQuery;
 import com.joutio.bff.application.query.TestQueries.ScoreResponse;
 import org.junit.jupiter.api.Test;
@@ -36,9 +36,9 @@ class QueryTest {
 
     @Test
     void versions_a_value_and_its_deletion() {
-        RawJson response = new RawJson("{\"userId\":\"u1\",\"points\":120,\"version\":7}");
+        String json = "{\"userId\":\"u1\",\"points\":120,\"version\":7}";
 
-        assertThat(score.value("u1", response)).isEqualTo(new QueryValue<>("score", "u1", 7, response));
+        assertThat(score.value("u1", json)).isEqualTo(new QueryValue<>("score", "u1", 7, new RawValue(json)));
         assertThat(score.deleted("u1", 7)).isEqualTo(new QueryValue<>("score", "u1", 8, null));
     }
 }

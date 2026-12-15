@@ -2,7 +2,9 @@ package com.joutio.bff.infrastructure.in.websocket;
 
 import com.joutio.bff.application.query.TestQueries;
 import com.joutio.bff.application.query.Queries;
-import org.axonframework.queryhandling.QueryGateway;
+import com.joutio.axon.grpc.BusSerializer;
+import org.axonframework.queryhandling.QueryBus;
+import org.axonframework.serialization.json.JacksonSerializer;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -42,7 +44,7 @@ class QueryChannelConfigurationTest {
         when(provider.getObject()).thenReturn(messaging);
         ObjectProvider<Queries> queries = mock(ObjectProvider.class);
         when(queries.getObject()).thenReturn(new Queries(List.of(TestQueries.score()),
-                mock(QueryGateway.class)));
+                mock(QueryBus.class), new BusSerializer(JacksonSerializer.defaultSerializer())));
         interceptor = new QueryChannelConfiguration.QueryChannelInterceptor(queries, provider);
     }
 

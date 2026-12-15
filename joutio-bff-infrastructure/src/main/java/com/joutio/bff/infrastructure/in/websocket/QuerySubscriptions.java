@@ -1,6 +1,7 @@
 package com.joutio.bff.infrastructure.in.websocket;
 
-import com.joutio.axon.grpc.query.RawJson;
+import com.fasterxml.jackson.databind.util.RawValue;
+import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.application.query.Query;
 import com.joutio.bff.application.query.QueryValue;
 import com.joutio.bff.application.query.Queries;
@@ -8,8 +9,12 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import jakarta.annotation.PreDestroy;
-import org.axonframework.queryhandling.QueryGateway;
+import org.axonframework.messaging.ResultMessage;
+import org.axonframework.queryhandling.GenericSubscriptionQueryMessage;
+import org.axonframework.queryhandling.QueryBus;
+import org.axonframework.queryhandling.QueryResponseMessage;
 import org.axonframework.queryhandling.SubscriptionQueryResult;
+import org.axonframework.queryhandling.SubscriptionQueryUpdateMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +36,9 @@ import java.util.concurrent.TimeUnit;
  * les abonnements des sessions.
  *
  * <p>Les abonnements sont suivis <b>après</b> leur traitement par le broker ({@link QueryChannelConfiguration}) : un
- * abonné est déjà inscrit quand le pont lui parle, et ne manque donc aucun message.</p>
+ * abonné est déjà inscrit quand le pont lui parle, et ne manque donc aucun message. Le pont s'abonne par le
+ * {@link QueryBus}, qui rend les messages : il relaie le JSON reçu du service ({@link BusSerializer}) sans désérialiser
+ * le record.</p>
  *
  * <ul>
  *   <li>premier abonné du pod : ouverture, puis le résultat initial est diffusé à la destination ;</li>
@@ -55,7 +62,8 @@ public class QuerySubscriptions {
     private static final Duration ENDED_RETENTION = Duration.ofMinutes(1);
 
     private final Queries queries;
-    private final QueryGateway queryGateway;
+    private final QueryBus queryBus;
+    private final BusSerializer busSerializer;
     private final QuerySender sender;
     private final ScheduledExecutorService scheduler;
     private final Duration firstReopen;
@@ -68,15 +76,16 @@ public class QuerySubscriptions {
     private final Map<String, Relay> relays = new ConcurrentHashMap<>();
 
     @Autowired
-    public QuerySubscriptions(Queries queries, QueryGateway queryGateway, QuerySender sender,
+    public QuerySubscriptions(Queries queries, QueryBus queryBus, BusSerializer busSerializer, QuerySender sender,
                               MeterRegistry meterRegistry) {
-        this(queries, queryGateway, sender, meterRegistry, FIRST_REOPEN, MAX_REOPEN, LINGER);
+        this(queries, queryBus, busSerializer, sender, meterRegistry, FIRST_REOPEN, MAX_REOPEN, LINGER);
     }
 
-    QuerySubscriptions(Queries queries, QueryGateway queryGateway, QuerySender sender, MeterRegistry meterRegistry,
-                      Duration firstReopen, Duration maxReopen, Duration linger) {
+    QuerySubscriptions(Queries queries, QueryBus queryBus, BusSerializer busSerializer, QuerySender sender,
+                      MeterRegistry meterRegistry, Duration firstReopen, Duration maxReopen, Duration linger) {
         this.queries = queries;
-        this.queryGateway = queryGateway;
+        this.queryBus = queryBus;
+        this.busSerializer = busSerializer;
         this.sender = sender;
         this.meterRegistry = meterRegistry;
         this.firstReopen = firstReopen;
@@ -199,9 +208,9 @@ public class QuerySubscriptions {
         private int subscribers;
         private ScheduledFuture<?> expiry;
 
-        private SubscriptionQueryResult<RawJson, RawJson> result;
+        private SubscriptionQueryResult<? extends ResultMessage<?>, ? extends ResultMessage<?>> result;
         /** Dernière valeur relayée, renvoyée à chaque nouvel abonné ; {@code null} avant la première. */
-        private QueryValue<RawJson> last;
+        private QueryValue<RawValue> last;
         private int generation;
         private boolean closed;
         private Duration backoff = firstReopen;
@@ -239,7 +248,7 @@ public class QuerySubscriptions {
             }
             int current = ++generation;
             try {
-                result = queryGateway.subscriptionQuery(source.query(key), source.valueType(), source.valueType());
+                result = subscribe(source);
             } catch (RuntimeException failure) {
                 failed(current, failure);
                 return;
@@ -266,9 +275,24 @@ public class QuerySubscriptions {
             }
         }
 
-        private synchronized void received(int current, RawJson response) {
-            if (current == generation && response != null && response.json() != null) {
-                relay(source.value(key, response));
+        private <R> SubscriptionQueryResult<QueryResponseMessage<R>, SubscriptionQueryUpdateMessage<R>> subscribe(
+                Query<R> query) {
+            return queryBus.subscriptionQuery(new GenericSubscriptionQueryMessage<>(query.query(key),
+                    query.valueType(), query.valueType()));
+        }
+
+        /** Valeur initiale ou mise à jour : relayée en JSON, ignorée si la ressource n'existe pas (encore). */
+        private synchronized void received(int current, ResultMessage<?> message) {
+            if (current != generation) {
+                return;
+            }
+            if (message.isExceptional()) {
+                failed(current, message.exceptionResult());
+                return;
+            }
+            String json = busSerializer.payloadJson(message);
+            if (json != null) {
+                relay(source.value(key, json));
             }
         }
 
@@ -279,7 +303,7 @@ public class QuerySubscriptions {
             }
         }
 
-        private void relay(QueryValue<RawJson> value) {
+        private void relay(QueryValue<RawValue> value) {
             if (last != null && value.version() <= last.version()) {
                 return;
             }

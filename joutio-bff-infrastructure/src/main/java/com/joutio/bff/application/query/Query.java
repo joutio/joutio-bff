@@ -1,7 +1,7 @@
 package com.joutio.bff.application.query;
 
-import com.joutio.axon.grpc.query.RawJson;
-import com.joutio.axon.grpc.query.RawJsonResponseType;
+import com.fasterxml.jackson.databind.util.RawValue;
+import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import org.axonframework.messaging.responsetypes.ResponseType;
 
 import java.util.Objects;
@@ -9,9 +9,9 @@ import java.util.function.Function;
 
 /**
  * Une ressource du catalogue (ADR 0002), relayée sans transformation : sa valeur, puis chaque nouvelle valeur entière
- * poussée par la projection, toutes en {@link QueryValue}. La valeur voyage en **JSON brut** ({@link RawJson}) : le
- * service propriétaire sérialise une fois, le BFF ne désérialise ni ne resérialise (avenant du 2026-12-01, point 3) ;
- * le record de contrat reste déclaré pour l'OpenAPI.
+ * poussée par la projection, toutes en {@link QueryValue}. La requête attend le record de contrat, comme tout appelant
+ * Axon ; le BFF relaie son JSON tel que le service l'a sérialisé ({@code BusSerializer#payloadJson}, sans le lier ni le
+ * réécrire : avenant du 2026-12-01, point 3), en {@link RawValue} que Jackson écrit tel quel.
  *
  * <pre>{@code
  * @Bean Query<Topic> topic() {
@@ -24,7 +24,7 @@ import java.util.function.Function;
  * projection émet le record après chaque changement et termine la requête quand la ressource est supprimée. Lecture
  * {@code GET /api/queries/<nom>/{clé}}, abonnement {@code /topic/queries/<nom>/{clé}}.</p>
  *
- * @param <R> record de contrat de la ressource (type OpenAPI), jamais désérialisé par le BFF
+ * @param <R> record de contrat de la ressource (type OpenAPI et type de réponse attendu), jamais désérialisé par le BFF
  */
 public final class Query<R> {
 
@@ -33,7 +33,7 @@ public final class Query<R> {
     private final String name;
     private final Function<String, ?> query;
     private final Class<R> responseType;
-    private final RawJsonResponseType valueType;
+    private final ResponseType<R> valueType;
     private final Access access;
 
     private Query(String name,
@@ -46,7 +46,7 @@ public final class Query<R> {
         this.name = name;
         this.query = Objects.requireNonNull(query);
         this.responseType = Objects.requireNonNull(responseType);
-        this.valueType = new RawJsonResponseType(responseType);
+        this.valueType = QueryResponseTypes.instanceOf(responseType);
         this.access = Objects.requireNonNull(access);
     }
 
@@ -85,18 +85,18 @@ public final class Query<R> {
         return query.apply(key);
     }
 
-    /** Type attendu du bus : le JSON brut, routé vers le handler du record de contrat. */
-    public ResponseType<RawJson> valueType() {
+    /** Type attendu du bus : le record de contrat, pour la valeur initiale comme pour les mises à jour. */
+    public ResponseType<R> valueType() {
         return valueType;
     }
 
-    /** La valeur d'une ressource, telle que sérialisée par le service propriétaire. */
-    public QueryValue<RawJson> value(String key, RawJson response) {
-        return new QueryValue<>(name, key, RawJsonVersion.of(response.json()), response);
+    /** La valeur d'une ressource, le JSON du record tel que sérialisé par le service propriétaire. */
+    public QueryValue<RawValue> value(String key, String json) {
+        return new QueryValue<>(name, key, RawJsonVersion.of(json), new RawValue(json));
     }
 
     /** La ressource supprimée : une valeur vide, à la version qui suit la dernière connue. */
-    public QueryValue<RawJson> deleted(String key, long lastVersion) {
+    public QueryValue<RawValue> deleted(String key, long lastVersion) {
         return new QueryValue<>(name, key, lastVersion + 1, null);
     }
 }
