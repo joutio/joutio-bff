@@ -1,3 +1,9 @@
+## [0.8.1](https://github.com/joutio/joutio-bff/compare/v0.8.0...v0.8.1) (2026-12-15)
+
+### Bug Fixes
+
+* **bff:** never reopen relays of an ended STOMP session ([2183a00](https://github.com/joutio/joutio-bff/commit/2183a00b8f416596b30cef915bf4f93c0887aaf2))
+
 ## [0.8.0](https://github.com/joutio/joutio-bff/compare/v0.7.0...v0.8.0) (2026-12-14)
 
 ### Features
