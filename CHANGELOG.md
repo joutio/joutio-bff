@@ -1,3 +1,14 @@
+## [0.10.0](https://github.com/joutio/joutio-bff/compare/v0.9.0...v0.10.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **bff:** catalog schema names change (same JSON); unused note field
+removed from approve-question, resubmit-question and delete-question.
+
+### Code Refactoring
+
+* **bff:** rigorous hexagonal DDD per BFF context ([50615df](https://github.com/joutio/joutio-bff/commit/50615dfe5b31b4de9d72f4c3d2919e1dac3dfdc3))
+
 ## [0.9.0](https://github.com/joutio/joutio-bff/compare/v0.8.4...v0.9.0) (2026-12-15)
 
 ### ⚠ BREAKING CHANGES
