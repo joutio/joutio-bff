@@ -39,7 +39,7 @@ joutio:
   identity:
     # Appels serveur-à-serveur limités aux OTP de suppression de compte.
     url: ${JOUTIO_IDENTITY_URL:http://joutio-identity}
-  # Quotas de création de duels, gratuit / Premium (`DuelLimitPolicy`) ; salons bot identiques
+  # Quotas de création de duels, gratuit / Premium (`DuelLimits`, appliqués par `DuelistAggregate`) ; salons bot identiques
   # pour tous. 0 = illimité.
   duel:
     limits:
@@ -48,7 +48,7 @@ joutio:
       premium-pending-challenges: ${JOUTIO_DUEL_PREMIUM_MAX_PENDING_CHALLENGES:20}
       premium-open-rooms: ${JOUTIO_DUEL_PREMIUM_MAX_OPEN_ROOMS:20}
       bot-rooms: ${JOUTIO_DUEL_MAX_BOT_ROOMS:5}
-  # Plafonds de création, gratuit / Premium (`TopicCreationLimitPolicy`). 0 = illimité.
+  # Plafonds de création, gratuit / Premium (`CreationLimits`, appliqués par `AuthorAggregate`). 0 = illimité.
   creation:
     limits:
       published-topics: ${JOUTIO_CREATION_MAX_PUBLISHED_TOPICS:1}

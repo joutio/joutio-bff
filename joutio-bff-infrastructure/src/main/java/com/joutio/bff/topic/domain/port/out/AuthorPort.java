@@ -1,0 +1,27 @@
+package com.joutio.bff.topic.domain.port.out;
+
+import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.topic.domain.model.AuthorSnapshot;
+import com.joutio.bff.topic.domain.model.TopicPlan;
+import com.joutio.bff.topic.domain.model.TopicQuestions;
+import com.joutio.theme.domain.identifier.QuestionIdentifier;
+import com.joutio.theme.domain.identifier.TopicIdentifier;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
+
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
+/** Ce qu'une commande de l'atelier lit chez les propriétaires : l'auteur, le plan du sujet visé, ses questions. */
+@SecondaryPort
+public interface AuthorPort {
+
+    CompletableFuture<AuthorSnapshot> author(Caller caller);
+
+    /** Le plan du sujet ; vide pour un sujet inconnu (theme refuse ensuite la commande). */
+    CompletableFuture<Optional<TopicPlan>> topicPlan(TopicIdentifier topicId);
+
+    /** Le plan du sujet de la question ; vide pour une question inconnue. */
+    CompletableFuture<Optional<TopicPlan>> questionTopicPlan(QuestionIdentifier questionId);
+
+    CompletableFuture<TopicQuestions> questions(TopicIdentifier topicId);
+}

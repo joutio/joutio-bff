@@ -1,0 +1,14 @@
+package com.joutio.bff.catalog.domain.port.in;
+
+import com.joutio.bff.catalog.domain.model.QueryValue;
+import org.jmolecules.architecture.hexagonal.PrimaryPort;
+
+import java.util.concurrent.CompletableFuture;
+
+/** Lire la valeur courante d'une ressource du catalogue ({@code GET /api/queries/<requête>/{clé}}). */
+@PrimaryPort
+public interface ReadQueryUseCase {
+
+    /** La valeur lue chez le service propriétaire, après la règle d'accès de la ressource. */
+    CompletableFuture<QueryValue<?>> read(String name, String key, String userId);
+}
