@@ -1,12 +1,12 @@
 package com.joutio.bff.catalog.application.service;
 
-import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
-import com.joutio.bff.catalog.domain.model.QueryTarget;
-import com.joutio.bff.catalog.domain.model.QueryValue;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.catalog.application.port.in.ReadQueryUseCase;
 import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
 import com.joutio.bff.catalog.application.port.out.CatalogBusPort;
-import com.joutio.bff.account.domain.model.SessionPlayer;
+import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
+import com.joutio.bff.catalog.domain.model.QueryTarget;
+import com.joutio.bff.catalog.domain.model.QueryValue;
 import com.joutio.bff.shared.domain.exception.BffError;
 import org.jmolecules.ddd.annotation.Service;
 
@@ -22,7 +22,7 @@ import java.util.concurrent.CompletableFuture;
  *
  * <p>La lecture passe par la même requête et la même règle d'accès que l'abonnement, sans cache du BFF : la
  * projection émet au commit, donc une valeur lue après un envoi en a au moins la version. Le JSON du record est relayé
- * tel que le service propriétaire l'a sérialisé ({@link CatalogBusPort#valueJson}).</p>
+ * tel que le service propriétaire l'a sérialisé ({@link CatalogBusPort#value}).</p>
  */
 @Service
 public class QueryService implements ResolveQueryUseCase, ReadQueryUseCase {
@@ -54,7 +54,7 @@ public class QueryService implements ResolveQueryUseCase, ReadQueryUseCase {
     }
 
     @Override
-    public CompletableFuture<QueryValue<?>> read(String name, String key, SessionPlayer player) {
+    public CompletableFuture<QueryValue<String>> read(String name, String key, SessionPlayer player) {
         SubscribableQueryDeclaration<?> query = resources.get(name);
         if (query == null) {
             return CompletableFuture.failedFuture(BffError.UNKNOWN_QUERY.problem().with("query", name));
@@ -64,15 +64,13 @@ public class QueryService implements ResolveQueryUseCase, ReadQueryUseCase {
                     .with("query", name)
                     .with("key", key));
         }
-        return bus.valueJson(query, key).thenCompose(json -> value(query, key, json));
-    }
-
-    private static CompletableFuture<QueryValue<?>> value(SubscribableQueryDeclaration<?> query, String key, String json) {
-        if (json == null) {
-            return CompletableFuture.failedFuture(BffError.QUERY_VALUE_NOT_FOUND.problem()
-                    .with("query", query.name())
-                    .with("key", key));
-        }
-        return CompletableFuture.completedFuture(query.value(key, json));
+        return bus.value(query, key).thenCompose(value -> {
+            if (value == null) {
+                return CompletableFuture.failedFuture(BffError.QUERY_VALUE_NOT_FOUND.problem()
+                        .with("query", name)
+                        .with("key", key));
+            }
+            return CompletableFuture.completedFuture(value);
+        });
     }
 }

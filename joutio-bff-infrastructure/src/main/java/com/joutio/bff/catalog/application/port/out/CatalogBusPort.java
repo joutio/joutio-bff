@@ -1,8 +1,9 @@
 package com.joutio.bff.catalog.application.port.out;
 
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
 import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
-import com.joutio.bff.account.domain.model.SessionPlayer;
+import com.joutio.bff.catalog.domain.model.QueryValue;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import org.jspecify.annotations.Nullable;
 
@@ -13,10 +14,10 @@ import java.util.concurrent.CompletableFuture;
 public interface CatalogBusPort {
 
     /**
-     * Le JSON du record de la ressource tel que le service propriétaire l'a sérialisé, {@code null} s'il n'existe pas ;
-     * une réponse en erreur échoue le futur.
+     * La valeur courante d'une ressource : son JSON brut et sa version lus dans la réponse du service propriétaire,
+     * {@code null} si la ressource n'existe pas ; une réponse en erreur échoue le futur.
      */
-    <R> CompletableFuture<@Nullable String> valueJson(SubscribableQueryDeclaration<R> query, String key);
+    <R> CompletableFuture<@Nullable QueryValue<String>> value(SubscribableQueryDeclaration<R> query, String key);
 
     /** Une lecture ponctuelle, au nom de ce joueur. */
     <P> CompletableFuture<Object> run(QueryDeclaration<P> read, SessionPlayer player, P params);

@@ -1,19 +1,15 @@
 package com.joutio.bff.catalog.domain.declaration;
 
-import com.fasterxml.jackson.databind.util.RawValue;
-import com.joutio.bff.catalog.domain.model.QueryValue;
 import com.joutio.bff.account.domain.model.SessionPlayer;
-import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import org.axonframework.messaging.responsetypes.ResponseType;
 
 import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Une ressource du catalogue (ADR 0002), relayée sans transformation : sa valeur, puis chaque nouvelle valeur entière
- * poussée par la projection, toutes en {@link QueryValue}. La requête attend le record de contrat, comme tout appelant
- * Axon ; le BFF relaie son JSON tel que le service l'a sérialisé ({@code BusSerializer#payloadJson}, sans le lier ni le
- * réécrire : avenant du 2026-12-01, point 3), en {@link RawValue} que Jackson écrit tel quel.
+ * Une ressource du catalogue (ADR 0002), déclarée par son nom, sa fabrique de requête, son type de réponse et sa règle
+ * d'accès. La déclaration ne connaît ni le bus ni le format JSON : l'adaptateur sortant construit la requête typée pour
+ * le service propriétaire et relaie son JSON brut ; les adaptateurs entrants savent l'écrire sans le désérialiser et
+ * lisent sa version.
  *
  * <pre>{@code
  * @Bean SubscribableQueryDeclaration<Topic> topic() {
@@ -35,7 +31,6 @@ public final class SubscribableQueryDeclaration<R> {
     private final String name;
     private final Function<String, ?> query;
     private final Class<R> responseType;
-    private final ResponseType<R> valueType;
     private final Access access;
 
     private SubscribableQueryDeclaration(String name,
@@ -48,7 +43,6 @@ public final class SubscribableQueryDeclaration<R> {
         this.name = name;
         this.query = Objects.requireNonNull(query);
         this.responseType = Objects.requireNonNull(responseType);
-        this.valueType = QueryResponseTypes.instanceOf(responseType);
         this.access = Objects.requireNonNull(access);
     }
 
@@ -85,20 +79,5 @@ public final class SubscribableQueryDeclaration<R> {
     /** Requête envoyée au service propriétaire pour cette clé (abonnement et lecture). */
     public Object query(String key) {
         return query.apply(key);
-    }
-
-    /** Type attendu du bus : le record de contrat, pour la valeur initiale comme pour les mises à jour. */
-    public ResponseType<R> valueType() {
-        return valueType;
-    }
-
-    /** La valeur d'une ressource, le JSON du record tel que sérialisé par le service propriétaire. */
-    public QueryValue<RawValue> value(String key, String json) {
-        return new QueryValue<>(name, key, RawJsonVersion.of(json), new RawValue(json));
-    }
-
-    /** La ressource supprimée : une valeur vide, à la version qui suit la dernière connue. */
-    public QueryValue<RawValue> deleted(String key, long lastVersion) {
-        return new QueryValue<>(name, key, lastVersion + 1, null);
     }
 }

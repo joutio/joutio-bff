@@ -6,11 +6,14 @@ import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
 import com.joutio.bff.catalog.domain.model.QueryTarget;
 import com.joutio.bff.catalog.domain.model.QueryValue;
 import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
+import com.joutio.bff.catalog.infrastructure.support.RawJsonVersion;
+import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import jakarta.annotation.PreDestroy;
 import org.axonframework.messaging.ResultMessage;
+import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.GenericSubscriptionQueryMessage;
 import org.axonframework.queryhandling.QueryBus;
 import org.axonframework.queryhandling.QueryResponseMessage;
@@ -198,6 +201,14 @@ public class QuerySubscriptions {
         return new Relay(source, key, destination);
     }
 
+    private static QueryValue<RawValue> value(SubscribableQueryDeclaration<?> source, String key, String json) {
+        return new QueryValue<>(source.name(), key, RawJsonVersion.of(json), new RawValue(json));
+    }
+
+    private static QueryValue<RawValue> deleted(SubscribableQueryDeclaration<?> source, String key, long lastVersion) {
+        return new QueryValue<>(source.name(), key, lastVersion + 1, null);
+    }
+
     /**
      * L'abonnement du pod à une destination. Les compteurs d'abonnés et le délai de fermeture sont gardés par
      * {@code relays.compute}.
@@ -280,8 +291,9 @@ public class QuerySubscriptions {
 
         private <R> SubscriptionQueryResult<QueryResponseMessage<R>, SubscriptionQueryUpdateMessage<R>> subscribe(
                 SubscribableQueryDeclaration<R> query) {
+            ResponseType<R> valueType = QueryResponseTypes.instanceOf(query.responseType());
             return queryBus.subscriptionQuery(new GenericSubscriptionQueryMessage<>(query.query(key),
-                    query.valueType(), query.valueType()));
+                    valueType, valueType));
         }
 
         /** Valeur initiale ou mise à jour : relayée en JSON, ignorée si la ressource n'existe pas (encore). */
@@ -295,7 +307,7 @@ public class QuerySubscriptions {
             }
             String json = busSerializer.payloadJson(message);
             if (json != null) {
-                relay(source.value(key, json));
+                relay(QuerySubscriptions.value(source, key, json));
             }
         }
 
@@ -339,7 +351,7 @@ public class QuerySubscriptions {
             cancel();
             logger.debug("SubscribableQueryDeclaration {} completed by its provider", destination);
             if (last != null && last.payload() != null) {
-                relay(source.deleted(key, last.version()));
+                relay(QuerySubscriptions.deleted(source, key, last.version()));
             }
         }
 

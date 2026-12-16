@@ -1,7 +1,6 @@
 package com.joutio.bff.catalog.application.service;
 
 import com.joutio.bff.session.TestSessions;
-import com.fasterxml.jackson.databind.util.RawValue;
 import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.catalog.application.service.TestQueries.GetScoreQuery;
 import com.joutio.bff.catalog.application.service.TestQueries.ScoreResponse;
@@ -59,8 +58,8 @@ class QueryServiceTest {
     void reads_the_current_record_as_json() throws Exception {
         answer(new GenericQueryResponseMessage<>(new ScoreResponse("u1", 120, 7)));
 
-        assertThat(queries.read("score", "u1", TestSessions.player("u1")).get()).isEqualTo(new QueryValue<>("score", "u1", 7,
-                new RawValue("{\"userId\":\"u1\",\"points\":120,\"version\":7}")));
+        assertThat(queries.read("score", "u1", TestSessions.player("u1")).get()).isEqualTo(
+                new QueryValue<>("score", "u1", 7, "{\"userId\":\"u1\",\"points\":120,\"version\":7}"));
     }
 
     @Test

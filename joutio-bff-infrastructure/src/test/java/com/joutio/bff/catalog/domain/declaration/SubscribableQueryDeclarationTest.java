@@ -1,16 +1,15 @@
 package com.joutio.bff.catalog.domain.declaration;
 
-import com.joutio.bff.session.TestSessions;
-import com.fasterxml.jackson.databind.util.RawValue;
+import com.joutio.bff.catalog.application.service.TestQueries;
 import com.joutio.bff.catalog.application.service.TestQueries.GetScoreQuery;
 import com.joutio.bff.catalog.application.service.TestQueries.ScoreResponse;
-import com.joutio.bff.catalog.application.service.TestQueries;
-import com.joutio.bff.catalog.domain.model.QueryValue;
+import com.joutio.bff.session.TestSessions;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/** La déclaration d'une ressource ne porte que son identité, sa requête, son type de réponse et sa règle d'accès. */
 class SubscribableQueryDeclarationTest {
 
     private final SubscribableQueryDeclaration<ScoreResponse> score = TestQueries.score();
@@ -19,6 +18,7 @@ class SubscribableQueryDeclarationTest {
     void declares_its_destination_query_and_access() {
         assertThat(score.destinationPrefix()).isEqualTo("/topic/queries/score/");
         assertThat(score.query("u1")).isEqualTo(new GetScoreQuery("u1"));
+        assertThat(score.responseType()).isEqualTo(ScoreResponse.class);
         assertThat(score.canSubscribe(TestSessions.player("u1"), "u1")).isTrue();
         assertThat(score.canSubscribe(TestSessions.player("u2"), "u1")).isFalse();
     }
@@ -34,13 +34,5 @@ class SubscribableQueryDeclarationTest {
     void rejects_a_name_that_would_break_the_destination() {
         assertThatThrownBy(() -> SubscribableQueryDeclaration.of("a/b", GetScoreQuery::new, ScoreResponse.class))
                 .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void versions_a_value_and_its_deletion() {
-        String json = "{\"userId\":\"u1\",\"points\":120,\"version\":7}";
-
-        assertThat(score.value("u1", json)).isEqualTo(new QueryValue<>("score", "u1", 7, new RawValue(json)));
-        assertThat(score.deleted("u1", 7)).isEqualTo(new QueryValue<>("score", "u1", 8, null));
     }
 }

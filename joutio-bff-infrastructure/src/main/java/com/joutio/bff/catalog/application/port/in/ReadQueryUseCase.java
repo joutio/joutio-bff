@@ -1,7 +1,7 @@
 package com.joutio.bff.catalog.application.port.in;
 
-import com.joutio.bff.catalog.domain.model.QueryValue;
 import com.joutio.bff.account.domain.model.SessionPlayer;
+import com.joutio.bff.catalog.domain.model.QueryValue;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
 import java.util.concurrent.CompletableFuture;
@@ -10,6 +10,6 @@ import java.util.concurrent.CompletableFuture;
 @PrimaryPort
 public interface ReadQueryUseCase {
 
-    /** La valeur lue chez le service propriétaire, après la règle d'accès de la ressource. */
-    CompletableFuture<QueryValue<?>> read(String name, String key, SessionPlayer player);
+    /** La valeur lue chez le service propriétaire, après la règle d'accès de la ressource ; le payload est son JSON brut. */
+    CompletableFuture<QueryValue<String>> read(String name, String key, SessionPlayer player);
 }

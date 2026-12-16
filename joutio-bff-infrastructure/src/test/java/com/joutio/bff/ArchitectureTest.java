@@ -166,6 +166,24 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.persistence..")
             .because("un domain/ n'importe ni Spring ni JPA");
 
+    @ArchTest
+    static final ArchRule domainKnowsNoFrameworkNorSdkInfrastructure = noClasses().that().resideInAPackage(DOMAIN)
+            .should().dependOnClassesThat(DescribedPredicate.describe(
+                    "a framework type or SDK infrastructure outside the search API",
+                    type -> {
+                        String name = type.getName();
+                        if (name.startsWith("com.joutio.microservice.core.infrastructure.")) {
+                            return !(name.startsWith("com.joutio.microservice.core.infrastructure.in.api.request.")
+                                    || name.equals("com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse"));
+                        }
+                        return name.startsWith("org.axonframework.")
+                                || name.startsWith("com.fasterxml.jackson.")
+                                || name.startsWith("io.micrometer.")
+                                || name.startsWith("jakarta.");
+                    }))
+            .because("un domain/ n'importe ni bus, ni JSON, ni infrastructure du SDK ; seule l'API de recherche du SDK "
+                    + "(SearchRequest/SearchResponse) est admise");
+
     // Types du domaine.
 
     @ArchTest

@@ -1,10 +1,10 @@
 package com.joutio.bff.catalog.infrastructure.in.api;
 
-import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
-import com.joutio.bff.catalog.domain.model.QueryValue;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.catalog.application.port.in.ReadQueryUseCase;
 import com.joutio.bff.catalog.application.port.in.RunReadUseCase;
-import com.joutio.bff.account.domain.model.SessionPlayer;
+import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
+import com.joutio.bff.catalog.infrastructure.in.api.response.QueryValueResponse;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
@@ -17,10 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * {@code /api/queries} — les lectures du catalogue, au nom du joueur connecté ({@link SessionPlayer}, résolu par le
- * contexte session). {@code /{query}/{key}} : valeur courante d'une ressource, par le même chemin que son abonnement
- * STOMP (même requête, même règle d'accès). {@code /{query}?…} : une lecture ponctuelle, ses paramètres liés et
- * validés ici ({@link ReadParamsBinder}). Aucun cache du BFF.
+ * {@code /api/queries} — les lectures du catalogue, au nom du joueur connecté ({@link SessionPlayer}). {@code
+ * /{query}/{key}} : valeur courante d'une ressource, par le même chemin que son abonnement STOMP (même requête, même
+ * règle d'accès). {@code /{query}?…} : une lecture ponctuelle, ses paramètres liés et validés ici ({@link
+ * ReadParamsBinder}). Aucun cache du BFF.
  */
 @RestController
 @RequestMapping("/api/queries")
@@ -53,10 +53,11 @@ public class QueryController {
     }
 
     @GetMapping("/{query}/{key}")
-    public CompletableFuture<QueryValue<?>> read(@PathVariable String query,
-                                                 @PathVariable String key,
-                                                 SessionPlayer player) {
-        return queries.read(query, key, player);
+    public CompletableFuture<QueryValueResponse> read(@PathVariable String query,
+                                                      @PathVariable String key,
+                                                      SessionPlayer player) {
+        return queries.read(query, key, player)
+                .thenApply(value -> QueryValueResponse.of(value.query(), value.key(), value.version(), value.payload()));
     }
 
     private <P> CompletableFuture<Object> run(QueryDeclaration<P> read,

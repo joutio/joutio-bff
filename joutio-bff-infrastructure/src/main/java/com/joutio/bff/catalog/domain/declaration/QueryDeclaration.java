@@ -1,18 +1,15 @@
 package com.joutio.bff.catalog.domain.declaration;
 
 import com.joutio.bff.account.domain.model.SessionPlayer;
-import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
-import org.axonframework.messaging.responsetypes.ResponseType;
-import org.axonframework.queryhandling.QueryGateway;
 
 import java.util.Objects;
 import java.util.concurrent.CompletionStage;
 import java.util.function.BiFunction;
 
 /**
- * Une lecture ponctuelle du catalogue : `GET /api/queries/<nom>?…`, non vivante (liste, page, calcul à la demande).
- * Ses paramètres sont un record de premier niveau ({@code in/declaration/…/request/XxxRequest}), lié depuis l'URL et
- * validé comme un corps de commande ; il construit lui-même la requête qu'il nomme ({@code toQuery}).
+ * Une lecture ponctuelle du catalogue : {@code GET /api/queries/<nom>?…}, non vivante (liste, page, calcul à la
+ * demande). Ses paramètres sont un record de premier niveau ({@code in/declaration/…/request/XxxRequest}), lié depuis
+ * l'URL et validé comme un corps de commande ; il construit lui-même la requête qu'il nomme ({@code toQuery}).
  *
  * <pre>{@code
  * @Bean QueryDeclaration<GetBadgeCollectionRequest> playerBadges() {
@@ -23,7 +20,8 @@ import java.util.function.BiFunction;
  *
  * <p>{@link Builder#query} relaie <b>une</b> requête au service propriétaire, sans composition ni mapping ;
  * {@link Builder#prepared} sert une lecture qui demande une donnée avant de lire, sans jamais bloquer. Tout joueur
- * connecté, sauf {@link #admin()}. Une lecture qui ne rend rien répond `204`.</p>
+ * connecté, sauf {@link #admin()}. Une lecture qui ne rend rien répond {@code 204}. La déclaration ne connaît ni le bus
+ * ni le format d'échange : l'exécution appartient à l'adaptateur sortant.</p>
  *
  * @param <P> record des paramètres, un {@code XxxRequest} ({@link NoParams} sans paramètre)
  */
@@ -40,24 +38,25 @@ public final class QueryDeclaration<P> {
     public record NoParams() {
     }
 
-    @FunctionalInterface
-    private interface Execution<P> {
-
-        CompletionStage<?> run(QueryGateway queryGateway, SessionPlayer player, P params);
+    private enum Kind {
+        RELAY,
+        PREPARED
     }
 
     private final String name;
     private final Class<P> paramsType;
     private final Shape shape;
     private final Class<?> responseType;
-    private final Execution<P> execution;
+    private final Kind kind;
+    private final BiFunction<SessionPlayer, P, ?> factory;
     private final boolean admin;
 
     private QueryDeclaration(String name,
                              Class<P> paramsType,
                              Shape shape,
                              Class<?> responseType,
-                             Execution<P> execution,
+                             Kind kind,
+                             BiFunction<SessionPlayer, P, ?> factory,
                              boolean admin) {
         if (name.isBlank() || name.indexOf('/') >= 0) {
             throw new IllegalArgumentException("Invalid read name " + name);
@@ -66,7 +65,8 @@ public final class QueryDeclaration<P> {
         this.paramsType = Objects.requireNonNull(paramsType);
         this.shape = Objects.requireNonNull(shape);
         this.responseType = Objects.requireNonNull(responseType);
-        this.execution = Objects.requireNonNull(execution);
+        this.kind = Objects.requireNonNull(kind);
+        this.factory = Objects.requireNonNull(factory);
         this.admin = admin;
     }
 
@@ -99,26 +99,19 @@ public final class QueryDeclaration<P> {
 
         /** Relais d'une requête : la fabrique la construit au nom du joueur connecté, sans I/O. */
         public QueryDeclaration<P> query(BiFunction<SessionPlayer, P, ?> factory) {
-            ResponseType<?> type = switch (shape) {
-                case ONE -> QueryResponseTypes.instanceOf(responseType);
-                case LIST -> QueryResponseTypes.multipleInstancesOf(responseType);
-                case PAGE -> QueryResponseTypes.searchResponseOf(responseType);
-            };
-            Execution<P> execution = (queryGateway, player, params) ->
-                    queryGateway.query(factory.apply(player, params), type);
-            return new QueryDeclaration<>(name, paramsType, shape, responseType, execution, false);
+            return new QueryDeclaration<>(name, paramsType, shape, responseType, Kind.RELAY, factory, false);
         }
 
         /** Une lecture préparée par la fabrique, en asynchrone. */
         public QueryDeclaration<P> prepared(BiFunction<SessionPlayer, P, ? extends CompletionStage<?>> factory) {
-            Execution<P> execution = (_, player, params) -> factory.apply(player, params);
-            return new QueryDeclaration<>(name, paramsType, shape, responseType, execution, false);
+            BiFunction<SessionPlayer, P, ?> async = (player, params) -> factory.apply(player, params);
+            return new QueryDeclaration<>(name, paramsType, shape, responseType, Kind.PREPARED, async, false);
         }
     }
 
     /** La même lecture, réservée aux administrateurs. */
     public QueryDeclaration<P> admin() {
-        return new QueryDeclaration<>(name, paramsType, shape, responseType, execution, true);
+        return new QueryDeclaration<>(name, paramsType, shape, responseType, kind, factory, true);
     }
 
     public String name() {
@@ -142,8 +135,24 @@ public final class QueryDeclaration<P> {
         return admin;
     }
 
-    /** La lecture, au nom du joueur connecté. */
-    public CompletionStage<?> run(QueryGateway queryGateway, SessionPlayer player, P params) {
-        return execution.run(queryGateway, player, params);
+    /** Une lecture relayée par le bus, ou préparée par sa fabrique sans bus. */
+    public boolean relays() {
+        return kind == Kind.RELAY;
+    }
+
+    /** La requête à envoyer au propriétaire, pour une lecture relayée. */
+    public Object relayedQuery(SessionPlayer player, P params) {
+        if (!relays()) {
+            throw new IllegalStateException("Read " + name + " is prepared, not relayed");
+        }
+        return factory.apply(player, params);
+    }
+
+    /** Le futur de la lecture préparée, sans bus. */
+    public CompletionStage<?> prepared(SessionPlayer player, P params) {
+        if (relays()) {
+            throw new IllegalStateException("Read " + name + " is relayed, not prepared");
+        }
+        return (CompletionStage<?>) factory.apply(player, params);
     }
 }

@@ -1,4 +1,4 @@
-package com.joutio.bff.catalog.domain.declaration;
+package com.joutio.bff.catalog.infrastructure.support;
 
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
@@ -8,16 +8,16 @@ import java.io.IOException;
 
 /**
  * Lit le champ {@code version} d'une valeur de ressource en JSON brut (flux Jackson, sans parser le reste ni lier le
- * record) : le pont et la lecture REST en ont besoin pour {@link QueryValue#version()}.
+ * record) : le pont et l'adaptateur du bus en ont besoin pour la version d'une ressource.
  */
-final class RawJsonVersion {
+public final class RawJsonVersion {
 
     private static final JsonFactory JSON = new JsonFactory();
 
     private RawJsonVersion() {
     }
 
-    static long of(String json) {
+    public static long of(String json) {
         if (json == null) {
             throw new IllegalArgumentException("Valeur de ressource absente");
         }

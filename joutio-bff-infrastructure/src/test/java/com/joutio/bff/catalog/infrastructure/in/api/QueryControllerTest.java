@@ -15,7 +15,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import static org.mockito.Mockito.doReturn;
@@ -57,7 +56,7 @@ class QueryControllerTest {
     void reads_the_current_value_for_the_current_player() throws Exception {
         when(queries.read("score", "user-1", TestSessions.player("user-1")))
                 .thenReturn(CompletableFuture.completedFuture(
-                        new QueryValue<>("score", "user-1", 7, Map.of("points", 120))));
+                        new QueryValue<>("score", "user-1", 7, "{\"points\":120}")));
 
         MvcResult result = mockMvc.perform(get("/api/queries/score/user-1"))
                 .andExpect(request().asyncStarted())
