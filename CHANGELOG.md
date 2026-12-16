@@ -1,3 +1,13 @@
+## [0.13.0](https://github.com/joutio/joutio-bff/compare/v0.12.0...v0.13.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **bff:** enrich session domain and split presence ownership
+
+### Code Refactoring
+
+* **bff:** enrich session domain and split presence ownership ([5783ef2](https://github.com/joutio/joutio-bff/commit/5783ef27f25fe6569a5b1f2097274d35e1632cfa))
+
 ## [0.12.0](https://github.com/joutio/joutio-bff/compare/v0.11.0...v0.12.0) (2026-12-16)
 
 ### ⚠ BREAKING CHANGES
