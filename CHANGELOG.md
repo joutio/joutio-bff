@@ -1,3 +1,14 @@
+## [0.12.0](https://github.com/joutio/joutio-bff/compare/v0.11.0...v0.12.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **bff:** player_session is recreated (V5) with session_channel; a
+disconnect cancels a matchmaking search after the 10 s grace.
+
+### Code Refactoring
+
+* **bff:** simple session, ports in application, aggregates named after their concept ([0313ef8](https://github.com/joutio/joutio-bff/commit/0313ef823881901b03dca35f571baa46b3721a65))
+
 ## [0.11.0](https://github.com/joutio/joutio-bff/compare/v0.10.0...v0.11.0) (2026-12-16)
 
 ### ⚠ BREAKING CHANGES
