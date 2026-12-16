@@ -7,13 +7,12 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.Questi
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.QuestionContentInput;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateQuestionContentRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicNameRequest;
-import com.joutio.bff.premium.domain.port.in.ReadPremiumUseCase;
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.topic.FakeAuthorPort;
 import com.joutio.bff.topic.application.service.RequesterService;
 import com.joutio.bff.topic.application.service.TopicQuotaService;
 import com.joutio.bff.topic.domain.model.TopicPlan;
-import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.theme.domain.command.QuestionCommand;
 import com.joutio.theme.domain.command.TopicCommand;
@@ -31,23 +30,18 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class TopicCatalogTest {
 
     private final TopicCatalog catalog = new TopicCatalog();
-    private final ReadPremiumUseCase premium = mock(ReadPremiumUseCase.class);
     private final FakeAuthorPort authors = new FakeAuthorPort();
     private final RequesterService requesters = new RequesterService(authors);
     private final TopicQuotaService quotas = new TopicQuotaService(authors);
 
     @Test
     void updateTopicName_carriesTheNameAndThePreparedPremium() {
-        authors.premium = true;
-
         Object command = catalog.updateTopicName(quotas)
-                .command(Caller.player("u1"), new UpdateTopicNameRequest("t1", Language.EN, "Movies"))
+                .command(TestSessions.premium("u1"), new UpdateTopicNameRequest("t1", Language.EN, "Movies"))
                 .toCompletableFuture()
                 .join();
 
@@ -58,11 +52,8 @@ class TopicCatalogTest {
 
     @Test
     void addTopicMember_preparesThePremiumOfBothPlayers() {
-        authors.premium = true;
-        when(premium.premium(new UserIdentifier("member"))).thenReturn(CompletableFuture.completedFuture(false));
-
-        Object command = catalog.addTopicMember(requesters, premium)
-                .command(Caller.player("owner"), new AddTopicMemberRequest("t1", "member", TopicTeamRole.ADMIN))
+        Object command = catalog.addTopicMember(requesters, requesters)
+                .command(TestSessions.premium("owner"), new AddTopicMemberRequest("t1", "member", TopicTeamRole.ADMIN))
                 .toCompletableFuture()
                 .join();
 
@@ -76,7 +67,7 @@ class TopicCatalogTest {
         authors.plan = frozenTopic();
 
         CompletableFuture<?> command = catalog.updateQuestionContent(quotas)
-                .command(Caller.player("u1"), new UpdateQuestionContentRequest("q1", content()))
+                .command(TestSessions.player("u1"), new UpdateQuestionContentRequest("q1", content()))
                 .toCompletableFuture();
 
         assertThat(command).isCompletedExceptionally();
@@ -85,7 +76,7 @@ class TopicCatalogTest {
     @Test
     void approveQuestion_isSentAsThePlayer() {
         Object command = catalog.approveQuestion(requesters)
-                .command(Caller.player("u1"), new ApproveQuestionRequest("q1"))
+                .command(TestSessions.player("u1"), new ApproveQuestionRequest("q1"))
                 .toCompletableFuture()
                 .join();
 
@@ -95,11 +86,14 @@ class TopicCatalogTest {
 
     @Test
     void questionReportThreadsAndFollows_areReadByTheirViewerOnly() {
-        assertThat(catalog.questionReportThread().canSubscribe("u1", "u1:q1")).isTrue();
-        assertThat(catalog.questionReportThread().canSubscribe("u2", "u1:q1")).isFalse();
-        assertThat(catalog.topicFollow().canSubscribe("u1", "u1:t1")).isTrue();
-        assertThat(catalog.topicFollow().canSubscribe("u2", "u1:t1")).isFalse();
-        assertThat(Access.AUTHENTICATED.allows("u1", "t1")).isTrue();
+        SessionPlayer u1 = TestSessions.player("u1");
+        SessionPlayer u2 = TestSessions.player("u2");
+
+        assertThat(catalog.questionReportThread().canSubscribe(u1, "u1:q1")).isTrue();
+        assertThat(catalog.questionReportThread().canSubscribe(u2, "u1:q1")).isFalse();
+        assertThat(catalog.topicFollow().canSubscribe(u1, "u1:t1")).isTrue();
+        assertThat(catalog.topicFollow().canSubscribe(u2, "u1:t1")).isFalse();
+        assertThat(Access.AUTHENTICATED.allows(u1, "t1")).isTrue();
     }
 
     @Test
@@ -107,7 +101,7 @@ class TopicCatalogTest {
         authors.plan = frozenTopic();
 
         Object command = catalog.updateQuestionContent(quotas)
-                .command(new Caller("admin-1", true), new UpdateQuestionContentRequest("q1", content()))
+                .command(TestSessions.admin("admin-1"), new UpdateQuestionContentRequest("q1", content()))
                 .toCompletableFuture()
                 .join();
 

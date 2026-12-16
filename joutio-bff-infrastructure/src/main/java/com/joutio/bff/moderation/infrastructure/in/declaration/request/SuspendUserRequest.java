@@ -2,6 +2,7 @@ package com.joutio.bff.moderation.infrastructure.in.declaration.request;
 
 import com.joutio.bff.catalog.domain.model.ModerationNoteRules;
 import com.joutio.bff.moderation.domain.model.SuspensionTerm;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
@@ -27,7 +28,7 @@ public record SuspendUserRequest(
         boolean permanent) {
 
     /** Une durée incohérente est refusée par {@link SuspensionTerm}. */
-    public UserCommand.SuspendUserCommand toCommand(String adminId) {
+    public UserCommand.SuspendUserCommand toCommand(SessionPlayer admin) {
         Instant now = Instant.now();
         SuspensionTerm term = new SuspensionTerm(permanent, durationHours);
         return new UserCommand.SuspendUserCommand(
@@ -35,7 +36,7 @@ public record SuspendUserRequest(
                 new UserSuspensionIdentifier(UUID.randomUUID().toString()),
                 reason,
                 ModerationNoteRules.accountNote(note),
-                new UserIdentifier(adminId),
+                admin.userId(),
                 term.endFrom(now),
                 now);
     }

@@ -4,6 +4,7 @@ import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
 import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
 import com.joutio.bff.catalog.domain.port.out.CatalogBusPort;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.axonframework.commandhandling.CommandExecutionException;
 import org.axonframework.commandhandling.gateway.CommandGateway;
@@ -56,8 +57,8 @@ public class CatalogBusAdapter implements CatalogBusPort {
     }
 
     @Override
-    public <P> CompletableFuture<Object> run(QueryDeclaration<P> read, String userId, P params) {
-        return read.run(queryGateway, userId, params)
+    public <P> CompletableFuture<Object> run(QueryDeclaration<P> read, SessionPlayer player, P params) {
+        return read.run(queryGateway, player, params)
                 .toCompletableFuture()
                 .thenApply(response -> response);
     }

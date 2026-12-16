@@ -1,5 +1,8 @@
 package com.joutio.bff.catalog.infrastructure.in.websocket;
 
+import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.session.domain.model.SessionCredentials;
+import com.joutio.bff.session.domain.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.catalog.application.service.QueryService;
 import com.joutio.bff.catalog.application.service.TestQueries;
@@ -46,7 +49,14 @@ class QueryChannelConfigurationTest {
         ObjectProvider<ResolveQueryUseCase> queries = mock(ObjectProvider.class);
         when(queries.getObject()).thenReturn(new QueryService(List.of(TestQueries.score()),
                 TestQueries.bus(mock(QueryBus.class), new BusSerializer(JacksonSerializer.defaultSerializer()))));
-        interceptor = new QueryChannelConfiguration.QueryChannelInterceptor(queries, provider);
+        ResolveSessionPlayerUseCase resolver = mock(ResolveSessionPlayerUseCase.class);
+        when(resolver.current(any())).thenAnswer(invocation -> {
+            SessionCredentials credentials = invocation.getArgument(0);
+            return TestSessions.player(credentials.userId().value());
+        });
+        ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers = mock(ObjectProvider.class);
+        when(sessionPlayers.getObject()).thenReturn(resolver);
+        interceptor = new QueryChannelConfiguration.QueryChannelInterceptor(queries, sessionPlayers, provider);
     }
 
     @Test

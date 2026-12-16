@@ -1,5 +1,6 @@
 package com.joutio.bff.media.infrastructure.in.api;
 
+import com.joutio.bff.session.TestSessions;
 import com.joutio.bff.media.domain.command.UploadMediaCommand;
 import com.joutio.bff.media.domain.port.in.UploadMediaUseCase;
 import com.joutio.bff.media.domain.query.UploadedMedia;
@@ -40,7 +41,8 @@ class MediaControllerTest {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new MediaController(uploadMedia))
                 .setControllerAdvice(new BffProblemExceptionHandler())
-                .build();
+                
+                .setCustomArgumentResolvers(TestSessions.resolver()).build();
     }
 
     @AfterEach

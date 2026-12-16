@@ -1,6 +1,6 @@
 package com.joutio.bff.topic.domain.port.in;
 
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.theme.domain.identifier.QuestionIdentifier;
 import com.joutio.theme.domain.identifier.TopicIdentifier;
 import com.joutio.theme.domain.model.Requester;
@@ -16,14 +16,14 @@ import java.util.concurrent.CompletableFuture;
 public interface CheckTopicQuotaUseCase {
 
     /** Publication : place libre parmi les sujets publiés du créateur, et taille du sujet. */
-    CompletableFuture<Requester> ensureCanPublish(Caller caller, TopicIdentifier topicId);
+    CompletableFuture<Requester> ensureCanPublish(SessionPlayer player, TopicIdentifier topicId);
 
     /** Modification d'un sujet : refusée si le sujet publié est gelé. */
-    CompletableFuture<Requester> ensureTopicEditable(Caller caller, TopicIdentifier topicId);
+    CompletableFuture<Requester> ensureTopicEditable(SessionPlayer player, TopicIdentifier topicId);
 
     /** Modification d'une question : refusée si son sujet est gelé. */
-    CompletableFuture<Requester> ensureQuestionEditable(Caller caller, QuestionIdentifier questionId);
+    CompletableFuture<Requester> ensureQuestionEditable(SessionPlayer player, QuestionIdentifier questionId);
 
     /** Une question revient en attente : elle compte de nouveau dans le plafond de son sujet. */
-    CompletableFuture<Requester> ensureQuestionCanReturn(Caller caller, QuestionIdentifier questionId);
+    CompletableFuture<Requester> ensureQuestionCanReturn(SessionPlayer player, QuestionIdentifier questionId);
 }

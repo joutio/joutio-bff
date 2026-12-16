@@ -6,6 +6,7 @@ import com.joutio.bff.catalog.domain.model.QueryValue;
 import com.joutio.bff.catalog.domain.port.in.ReadQueryUseCase;
 import com.joutio.bff.catalog.domain.port.in.ResolveQueryUseCase;
 import com.joutio.bff.catalog.domain.port.out.CatalogBusPort;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.exception.BffError;
 import org.jmolecules.ddd.annotation.Service;
 
@@ -53,12 +54,12 @@ public class QueryService implements ResolveQueryUseCase, ReadQueryUseCase {
     }
 
     @Override
-    public CompletableFuture<QueryValue<?>> read(String name, String key, String userId) {
+    public CompletableFuture<QueryValue<?>> read(String name, String key, SessionPlayer player) {
         SubscribableQueryDeclaration<?> query = resources.get(name);
         if (query == null) {
             return CompletableFuture.failedFuture(BffError.UNKNOWN_QUERY.problem().with("query", name));
         }
-        if (!query.canSubscribe(userId, key)) {
+        if (!query.canSubscribe(player, key)) {
             return CompletableFuture.failedFuture(BffError.QUERY_FORBIDDEN.problem()
                     .with("query", name)
                     .with("key", key));

@@ -2,6 +2,7 @@ package com.joutio.bff.catalog.domain.declaration;
 
 import com.fasterxml.jackson.databind.util.RawValue;
 import com.joutio.bff.catalog.domain.model.QueryValue;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import org.axonframework.messaging.responsetypes.ResponseType;
 
@@ -76,9 +77,9 @@ public final class SubscribableQueryDeclaration<R> {
         return DESTINATION_PREFIX + name + "/";
     }
 
-    /** Règle d'accès, évaluée avant l'abonnement : <b>locale, sans I/O</b>. */
-    public boolean canSubscribe(String userId, String key) {
-        return access.allows(userId, key);
+    /** Règle d'accès sur le joueur connecté, évaluée avant l'abonnement : <b>locale, sans I/O</b>. */
+    public boolean canSubscribe(SessionPlayer player, String key) {
+        return access.allows(player, key);
     }
 
     /** Requête envoyée au service propriétaire pour cette clé (abonnement et lecture). */

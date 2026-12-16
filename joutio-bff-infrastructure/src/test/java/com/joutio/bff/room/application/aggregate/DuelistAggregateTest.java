@@ -1,5 +1,6 @@
 package com.joutio.bff.room.application.aggregate;
 
+import com.joutio.bff.session.TestSessions;
 import com.joutio.bff.room.application.service.TestRooms;
 import com.joutio.bff.room.domain.command.CreateBotRoomCommand;
 import com.joutio.bff.room.domain.command.CreateChallengeCommand;
@@ -359,19 +360,19 @@ class DuelistAggregateTest {
         if (gameId != null) {
             sourceGameId = new GameIdentifier(gameId);
         }
-        return new CreateChallengeCommand(player(ME), player(opponent), topic(TOPIC), sourceGameId);
+        return new CreateChallengeCommand(TestSessions.player(ME), player(opponent), topic(TOPIC), sourceGameId);
     }
 
     private static CreateSharedRoomCommand sharedRoom() {
-        return new CreateSharedRoomCommand(player(ME), topic(TOPIC));
+        return new CreateSharedRoomCommand(TestSessions.player(ME), topic(TOPIC));
     }
 
     private static CreateBotRoomCommand botRoom() {
-        return new CreateBotRoomCommand(player(ME), topic(TOPIC), BotDifficulty.HARD);
+        return new CreateBotRoomCommand(TestSessions.player(ME), topic(TOPIC), BotDifficulty.HARD);
     }
 
     private static EnterMatchmakingCommand matchmaking() {
-        return new EnterMatchmakingCommand(player(ME), topic(TOPIC));
+        return new EnterMatchmakingCommand(TestSessions.player(ME), topic(TOPIC));
     }
 
     private static OpponentStatus active() {

@@ -39,7 +39,7 @@ public class MatchmakingService implements EnterMatchmakingUseCase, CancelMatchm
 
     @Override
     public CompletableFuture<MatchmakingCommand.StartMatchmakingCommand> enter(EnterMatchmakingCommand command) {
-        CompletableFuture<DuelistSnapshot> duelist = duelists.duelist(command.playerId());
+        CompletableFuture<DuelistSnapshot> duelist = duelists.duelist(command.player());
         CompletableFuture<PlayableTopic> topic = duelists.topic(command.topicId());
         CompletableFuture<TopicLanguageCoverage> coverage = duelists.coverage(command.topicId());
         return CompletableFuture.allOf(duelist, topic, coverage).thenApply(_ ->

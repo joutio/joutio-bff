@@ -1,5 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.player;
 
+import com.joutio.bff.session.TestSessions;
 import com.joutio.bff.catalog.infrastructure.in.declaration.player.request.EquipTitleRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.player.request.UpdateAvatarRequest;
 import com.joutio.bff.player.domain.command.EquipTitleCommand;
@@ -18,7 +19,7 @@ class ProfileCatalogTest {
 
     @Test
     void a_title_key_becomes_the_title_to_wear() {
-        EquipTitleCommand command = new EquipTitleRequest("topic-1:OR").toCommand("u1");
+        EquipTitleCommand command = new EquipTitleRequest("topic-1:OR").toCommand(TestSessions.player("u1"));
 
         assertThat(command.playerId()).isEqualTo(new PlayerIdentifier("u1"));
         assertThat(command.title()).isEqualTo(new TitleKey("topic-1:OR"));
@@ -26,18 +27,18 @@ class ProfileCatalogTest {
 
     @Test
     void a_blank_title_key_removes_the_title() {
-        assertThat(new EquipTitleRequest(" ").toCommand("u1").title()).isNull();
+        assertThat(new EquipTitleRequest(" ").toCommand(TestSessions.player("u1")).title()).isNull();
     }
 
     @Test
     void a_malformed_title_key_is_refused() {
-        assertThatThrownBy(() -> new EquipTitleRequest("topic-1").toCommand("u1"))
+        assertThatThrownBy(() -> new EquipTitleRequest("topic-1").toCommand(TestSessions.player("u1")))
                 .is(problem(BffError.INVALID_EQUIPPED_TITLE));
     }
 
     @Test
     void blank_avatar_options_clear_the_avatar() {
-        UpdateAvatarCommand command = new UpdateAvatarRequest("").toCommand("u1");
+        UpdateAvatarCommand command = new UpdateAvatarRequest("").toCommand(TestSessions.player("u1"));
 
         assertThat(command.avatarOptions()).isNull();
     }

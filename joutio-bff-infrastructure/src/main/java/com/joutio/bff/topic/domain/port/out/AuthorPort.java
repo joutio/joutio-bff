@@ -1,9 +1,10 @@
 package com.joutio.bff.topic.domain.port.out;
 
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.topic.domain.model.AuthorSnapshot;
 import com.joutio.bff.topic.domain.model.TopicPlan;
 import com.joutio.bff.topic.domain.model.TopicQuestions;
+import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.theme.domain.identifier.QuestionIdentifier;
 import com.joutio.theme.domain.identifier.TopicIdentifier;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
@@ -15,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 @SecondaryPort
 public interface AuthorPort {
 
-    CompletableFuture<AuthorSnapshot> author(Caller caller);
+    CompletableFuture<AuthorSnapshot> author(SessionPlayer player);
 
     /** Le plan du sujet ; vide pour un sujet inconnu (theme refuse ensuite la commande). */
     CompletableFuture<Optional<TopicPlan>> topicPlan(TopicIdentifier topicId);
@@ -24,4 +25,7 @@ public interface AuthorPort {
     CompletableFuture<Optional<TopicPlan>> questionTopicPlan(QuestionIdentifier questionId);
 
     CompletableFuture<TopicQuestions> questions(TopicIdentifier topicId);
+
+    /** Le Premium effectif d'un autre joueur (membre d'équipe), tel qu'identity le juge. */
+    CompletableFuture<Boolean> premium(UserIdentifier userId);
 }

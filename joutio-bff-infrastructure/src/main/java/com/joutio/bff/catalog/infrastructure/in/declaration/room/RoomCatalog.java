@@ -55,26 +55,26 @@ public class RoomCatalog {
     @Bean
     CommandDeclaration<AcceptRoomInvitationRequest> acceptRoomInvitation() {
         return CommandDeclaration.of("accept-room-invitation", AcceptRoomInvitationRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<DeclineRoomInvitationRequest> declineRoomInvitation() {
         return CommandDeclaration.of("decline-room-invitation", DeclineRoomInvitationRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<CancelRoomRequest> cancelRoom() {
         return CommandDeclaration.of("cancel-room", CancelRoomRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Invitation renvoyée (10 min), ou adversaire absent appelé (10 s). */
     @Bean
     CommandDeclaration<RemindRoomRequest> remindRoom() {
         return CommandDeclaration.of("remind-room", RemindRoomRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Défi ou revanche : la salle naît {@code INVITED} ; l'id de la salle est renvoyé. */
@@ -82,7 +82,7 @@ public class RoomCatalog {
     CommandDeclaration<CreateChallengeRequest> createChallenge(CreateChallengeUseCase challenges) {
         return CommandDeclaration.prepared("create-challenge",
                 CreateChallengeRequest.class,
-                (user, body) -> challenges.challenge(body.toCommand(user)));
+                (session, body) -> challenges.challenge(body.toCommand(session)));
     }
 
     /** Salon partagé par lien ; l'id de la salle est renvoyé. */
@@ -90,7 +90,7 @@ public class RoomCatalog {
     CommandDeclaration<CreateSharedRoomRequest> createRoom(CreateSharedRoomUseCase rooms) {
         return CommandDeclaration.prepared("create-room",
                 CreateSharedRoomRequest.class,
-                (user, body) -> rooms.open(body.toCommand(user)));
+                (session, body) -> rooms.open(body.toCommand(session)));
     }
 
     /** Salle contre le bot ; l'id de la salle est renvoyé. */
@@ -98,7 +98,7 @@ public class RoomCatalog {
     CommandDeclaration<CreateBotRoomRequest> createBotRoom(CreateBotRoomUseCase rooms) {
         return CommandDeclaration.prepared("create-bot-room",
                 CreateBotRoomRequest.class,
-                (user, body) -> rooms.open(body.toCommand(user)));
+                (session, body) -> rooms.open(body.toCommand(session)));
     }
 
     /** Entrée en recherche d'appariement public ; l'id du ticket est renvoyé, son flux suit. */
@@ -106,20 +106,20 @@ public class RoomCatalog {
     CommandDeclaration<EnterMatchmakingRequest> enterMatchmaking(EnterMatchmakingUseCase matchmakings) {
         return CommandDeclaration.prepared("enter-matchmaking",
                 EnterMatchmakingRequest.class,
-                (user, body) -> matchmakings.enter(body.toCommand(user)));
+                (session, body) -> matchmakings.enter(body.toCommand(session)));
     }
 
     /** « Annuler la recherche » : le joueur seul annule son ticket (agrégat). */
     @Bean
     CommandDeclaration<CancelMatchmakingRequest> cancelMatchmaking() {
         return CommandDeclaration.of("cancel-matchmaking", CancelMatchmakingRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Salles non terminales du joueur connecté, invitations comprises ; chacune se suit par {@code room}. */
     @Bean
     QueryDeclaration<QueryDeclaration.NoParams> myRooms() {
         return QueryDeclaration.list("my-rooms", QueryDeclaration.NoParams.class, Room.class)
-                .query((user, _) -> new RoomQuery.GetRoomsByPlayerQuery(new PlayerIdentifier(user)));
+                .query((session, _) -> new RoomQuery.GetRoomsByPlayerQuery(new PlayerIdentifier(session.userId().value())));
     }
 }

@@ -2,6 +2,7 @@ package com.joutio.bff.catalog.domain.port.out;
 
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
 import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import org.jspecify.annotations.Nullable;
 
@@ -18,7 +19,7 @@ public interface CatalogBusPort {
     <R> CompletableFuture<@Nullable String> valueJson(SubscribableQueryDeclaration<R> query, String key);
 
     /** Une lecture ponctuelle, au nom de ce joueur. */
-    <P> CompletableFuture<Object> run(QueryDeclaration<P> read, String userId, P params);
+    <P> CompletableFuture<Object> run(QueryDeclaration<P> read, SessionPlayer player, P params);
 
     /**
      * Une commande de contrat, envoyée au service propriétaire ; rend sa réponse (l'id créé, ou rien). Le nom de la

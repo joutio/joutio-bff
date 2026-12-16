@@ -1,5 +1,6 @@
 package com.joutio.bff.report.infrastructure.in.declaration;
 
+import com.joutio.bff.session.TestSessions;
 import com.joutio.bff.report.domain.command.ReportPlayerCommand;
 import com.joutio.bff.report.domain.command.ReportQuestionCommand;
 import com.joutio.bff.report.infrastructure.in.declaration.request.ReportPlayerRequest;
@@ -24,7 +25,7 @@ class ReportCatalogTest {
                 " ",
                 "");
 
-        ReportPlayerCommand command = request.toCommand("reporter");
+        ReportPlayerCommand command = request.toCommand(TestSessions.player("reporter"));
 
         assertThat(command.targetId()).isEqualTo(new UserIdentifier("target"));
         assertThat(command.reporterId()).isEqualTo(new UserIdentifier("reporter"));
@@ -40,7 +41,7 @@ class ReportCatalogTest {
                 "Réponse fausse",
                 Language.values()[0]);
 
-        ReportQuestionCommand command = request.toCommand("reporter");
+        ReportQuestionCommand command = request.toCommand(TestSessions.player("reporter"));
 
         assertThat(command.reporterId()).isEqualTo(new UserIdentifier("reporter"));
         assertThat(command.gameId().value()).isEqualTo("game-1");

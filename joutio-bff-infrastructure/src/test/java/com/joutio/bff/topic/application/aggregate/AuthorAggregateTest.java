@@ -1,7 +1,8 @@
 package com.joutio.bff.topic.application.aggregate;
 
 import com.joutio.bff.shared.domain.exception.BffError;
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.topic.domain.command.CreateTopicCommand;
 import com.joutio.bff.topic.domain.model.AuthorSnapshot;
 import com.joutio.bff.topic.domain.model.CreationLimits;
@@ -156,7 +157,7 @@ class AuthorAggregateTest {
     @Test
     void only_staff_creates_official_topics() {
         CreateTopicCommand command = new CreateTopicCommand(
-                Caller.player("u1"),
+                TestSessions.player("u1"),
                 mock(TopicNames.class),
                 mock(TopicDescriptions.class),
                 TopicCategory.values()[0],

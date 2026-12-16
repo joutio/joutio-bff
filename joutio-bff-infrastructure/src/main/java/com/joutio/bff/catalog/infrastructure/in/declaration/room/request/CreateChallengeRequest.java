@@ -1,6 +1,7 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.room.request;
 
 import com.joutio.bff.room.domain.command.CreateChallengeCommand;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.model.OptionalTextRules;
 import com.joutio.matchmaking.domain.identifier.GameIdentifier;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
@@ -14,9 +15,9 @@ public record CreateChallengeRequest(@NotBlank @Size(max = 255) String topicId,
                                      @NotBlank @Size(max = 255) String opponentId,
                                      @Nullable @Size(max = 255) String gameId) {
 
-    public CreateChallengeCommand toCommand(String challengerId) {
+    public CreateChallengeCommand toCommand(SessionPlayer challenger) {
         return new CreateChallengeCommand(
-                new PlayerIdentifier(challengerId),
+                challenger,
                 new PlayerIdentifier(opponentId),
                 new TopicIdentifier(topicId),
                 OptionalTextRules.of(gameId, GameIdentifier::new));

@@ -1,6 +1,7 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.notification.request;
 
 import com.joutio.bff.catalog.domain.model.NotificationSearchRules;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.notification.domain.identifier.PlayerIdentifier;
 import com.joutio.notification.domain.query.NotificationQuery;
 import jakarta.validation.constraints.Max;
@@ -13,9 +14,9 @@ public record SearchNotificationsRequest(@Nullable Boolean unread,
                                          @Nullable @Min(1) @Max(100) Integer size) {
 
     /** La plus récente d'abord. */
-    public NotificationQuery.SearchNotificationsQuery toQuery(String userId) {
+    public NotificationQuery.SearchNotificationsQuery toQuery(SessionPlayer player) {
         return new NotificationQuery.SearchNotificationsQuery(
-                new PlayerIdentifier(userId),
+                new PlayerIdentifier(player.userId().value()),
                 NotificationSearchRules.inbox(unread, page, size));
     }
 }

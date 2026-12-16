@@ -61,72 +61,72 @@ public class NotificationCatalog {
     @Bean
     CommandDeclaration<MarkNotificationReadRequest> readNotification() {
         return CommandDeclaration.of("read-notification", MarkNotificationReadRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<MarkNotificationUnreadRequest> unreadNotification() {
         return CommandDeclaration.of("unread-notification", MarkNotificationUnreadRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<DeleteNotificationRequest> deleteNotification() {
         return CommandDeclaration.of("delete-notification", DeleteNotificationRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<Void> readAllNotifications() {
         return CommandDeclaration.of("read-all-notifications",
-                user -> new NotificationCommand.MarkAllNotificationsReadCommand(new PlayerIdentifier(user), Instant.now()));
+                session -> new NotificationCommand.MarkAllNotificationsReadCommand(new PlayerIdentifier(session.userId().value()), Instant.now()));
     }
 
     @Bean
     CommandDeclaration<Void> deleteAllNotifications() {
         return CommandDeclaration.of("delete-all-notifications",
-                user -> new NotificationCommand.DeleteAllNotificationsCommand(new PlayerIdentifier(user), Instant.now()));
+                session -> new NotificationCommand.DeleteAllNotificationsCommand(new PlayerIdentifier(session.userId().value()), Instant.now()));
     }
 
     /** Un fait seulement si l'état change. */
     @Bean
     CommandDeclaration<EnableNotificationCategoryRequest> enableNotificationCategory() {
         return CommandDeclaration.of("enable-notification-category", EnableNotificationCategoryRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Couper {@code ACCOUNT} est refusé par notification. */
     @Bean
     CommandDeclaration<DisableNotificationCategoryRequest> disableNotificationCategory() {
         return CommandDeclaration.of("disable-notification-category", DisableNotificationCategoryRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Une installation n'appartient qu'à un joueur : notification la retire à son titulaire précédent. */
     @Bean
     CommandDeclaration<RegisterPushDeviceRequest> registerPushDevice() {
         return CommandDeclaration.of("register-push-device", RegisterPushDeviceRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Sans effet si l'installation n'est pas celle du joueur. */
     @Bean
     CommandDeclaration<UnregisterPushDeviceRequest> unregisterPushDevice() {
         return CommandDeclaration.of("unregister-push-device", UnregisterPushDeviceRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Une page de la boîte, la plus récente d'abord ; la pastille est {@code notification-inbox}. */
     @Bean
     QueryDeclaration<SearchNotificationsRequest> notifications() {
         return QueryDeclaration.page("notifications", SearchNotificationsRequest.class, Notification.class)
-                .query((user, params) -> params.toQuery(user));
+                .query((session, params) -> params.toQuery(session));
     }
 
     /** Les catégories coupées ; toutes les autres sont actives. */
     @Bean
     QueryDeclaration<QueryDeclaration.NoParams> notificationPreferences() {
         return QueryDeclaration.one("notification-preferences", QueryDeclaration.NoParams.class, NotificationPreferences.class)
-                .query((user, _) -> new NotificationQuery.GetNotificationPreferencesQuery(new PlayerIdentifier(user)));
+                .query((session, _) -> new NotificationQuery.GetNotificationPreferencesQuery(new PlayerIdentifier(session.userId().value())));
     }
 }

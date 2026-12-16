@@ -35,26 +35,26 @@ public class TopicModerationCatalog {
 
     @Bean
     CommandDeclaration<SuspendQuestionRequest> suspendQuestion() {
-        return CommandDeclaration.of("suspend-question", SuspendQuestionRequest.class, (user, body) -> body.toCommand(user))
+        return CommandDeclaration.of("suspend-question", SuspendQuestionRequest.class, (session, body) -> body.toCommand(session))
                 .admin();
     }
 
     @Bean
     CommandDeclaration<UpdateTopicOfficialRequest> updateTopicOfficial() {
-        return CommandDeclaration.of("update-topic-official", UpdateTopicOfficialRequest.class, (user, body) -> body.toCommand(user))
+        return CommandDeclaration.of("update-topic-official", UpdateTopicOfficialRequest.class, (session, body) -> body.toCommand(session))
                 .admin();
     }
 
     /** Le sujet repasse en brouillon, publication bloquée ; l'auteur reçoit le motif. */
     @Bean
     CommandDeclaration<CloseTopicRequest> closeTopic() {
-        return CommandDeclaration.of("close-topic", CloseTopicRequest.class, (user, body) -> body.toCommand(user))
+        return CommandDeclaration.of("close-topic", CloseTopicRequest.class, (session, body) -> body.toCommand(session))
                 .admin();
     }
 
     @Bean
     CommandDeclaration<ReopenTopicRequest> reopenTopic() {
-        return CommandDeclaration.of("reopen-topic", ReopenTopicRequest.class, (user, body) -> body.toCommand(user))
+        return CommandDeclaration.of("reopen-topic", ReopenTopicRequest.class, (session, body) -> body.toCommand(session))
                 .admin();
     }
 
@@ -62,11 +62,11 @@ public class TopicModerationCatalog {
     @Bean
     CommandDeclaration<ResolveQuestionReportRequest> resolveQuestionReport(PrepareRequesterUseCase requesters,
                                                                            ReadQuestionReportUseCase reports) {
-        return CommandDeclaration.preparedFor("resolve-question-report", ResolveQuestionReportRequest.class,
-                (caller, body) -> {
+        return CommandDeclaration.prepared("resolve-question-report", ResolveQuestionReportRequest.class,
+                (session, body) -> {
                     QuestionReportIdentifier reportId = new QuestionReportIdentifier(body.reportId());
                     return reports.questionReport(reportId)
-                            .thenCombine(requesters.requester(caller), body::toCommand);
+                            .thenCombine(requesters.requester(session), body::toCommand);
                 });
     }
 
@@ -74,11 +74,11 @@ public class TopicModerationCatalog {
     @Bean
     CommandDeclaration<DismissQuestionReportRequest> dismissQuestionReport(PrepareRequesterUseCase requesters,
                                                                            ReadQuestionReportUseCase reports) {
-        return CommandDeclaration.preparedFor("dismiss-question-report", DismissQuestionReportRequest.class,
-                (caller, body) -> {
+        return CommandDeclaration.prepared("dismiss-question-report", DismissQuestionReportRequest.class,
+                (session, body) -> {
                     QuestionReportIdentifier reportId = new QuestionReportIdentifier(body.reportId());
                     return reports.questionReport(reportId)
-                            .thenCombine(requesters.requester(caller), body::toCommand);
+                            .thenCombine(requesters.requester(session), body::toCommand);
                 });
     }
 

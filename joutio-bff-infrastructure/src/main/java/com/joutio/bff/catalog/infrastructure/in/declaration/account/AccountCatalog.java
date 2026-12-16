@@ -47,14 +47,14 @@ public class AccountCatalog {
     @Bean
     CommandDeclaration<UpdateBirthDateRequest> setBirthDate() {
         return CommandDeclaration.of("set-birth-date", UpdateBirthDateRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Acceptation explicite d'une version des CGU (preuve du consentement, conservée dans identity). */
     @Bean
     CommandDeclaration<AcceptTermsRequest> acceptTerms() {
         return CommandDeclaration.of("accept-terms", AcceptTermsRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /**
@@ -64,8 +64,8 @@ public class AccountCatalog {
     @Bean
     CommandDeclaration<ConfirmAccountDeletionRequest> deleteAccount(ConfirmAccountDeletionUseCase confirmAccountDeletion) {
         return CommandDeclaration.prepared("delete-account", ConfirmAccountDeletionRequest.class,
-                        (user, body) -> confirmAccountDeletion.confirm(body.toCommand(user)))
-                .then(user -> confirmAccountDeletion.awaitDeleted(new UserIdentifier(user)));
+                        (session, body) -> confirmAccountDeletion.confirm(body.toCommand(session)))
+                .then(session -> confirmAccountDeletion.awaitDeleted(session.userId()));
     }
 
     /** CGU en vigueur et date depuis laquelle la date de naissance est exigée, communes à tous. */

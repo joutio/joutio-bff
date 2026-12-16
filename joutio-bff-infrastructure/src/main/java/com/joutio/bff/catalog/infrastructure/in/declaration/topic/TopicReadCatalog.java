@@ -12,7 +12,6 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.Sugges
 import com.joutio.bff.leaderboard.domain.port.in.ReadTopicLeaderboardUseCase;
 import com.joutio.bff.leaderboard.domain.port.in.ReadTopicRankUseCase;
 import com.joutio.bff.leaderboard.domain.query.LeaderboardBoard;
-import com.joutio.bff.shared.domain.model.Caller;
 import com.joutio.bff.topic.domain.port.in.BrowseTopicsUseCase;
 import com.joutio.bff.topic.domain.port.in.CountTopicFacetsUseCase;
 import com.joutio.bff.topic.domain.port.in.ListEditorQuestionsUseCase;
@@ -46,7 +45,7 @@ public class TopicReadCatalog {
     @Bean
     public QueryDeclaration<BrowseTopicsRequest> topics(BrowseTopicsUseCase topics) {
         return QueryDeclaration.page("topics", BrowseTopicsRequest.class, TopicCard.class)
-                .prepared((user, params) -> topics.browse(params.toQuery(user)));
+                .prepared((session, params) -> topics.browse(params.toQuery(session)));
     }
 
     /** « Pour toi » : pour chaque centre d'intérêt, ses sujets publiés les plus suivis, hors exclus. */
@@ -60,50 +59,50 @@ public class TopicReadCatalog {
     @Bean
     QueryDeclaration<CountTopicFacetsRequest> topicFacets(CountTopicFacetsUseCase facets) {
         return QueryDeclaration.one("topic-facets", CountTopicFacetsRequest.class, TopicFacets.class)
-                .prepared((user, params) -> facets.facets(params.toQuery(user)));
+                .prepared((session, params) -> facets.facets(params.toQuery(session)));
     }
 
     /** Les suivis en cours du joueur connecté ; chacun se suit par {@code topic-follow}. */
     @Bean
     QueryDeclaration<QueryDeclaration.NoParams> followedTopics() {
         return QueryDeclaration.list("followed-topics", QueryDeclaration.NoParams.class, PlayerTopicFollow.class)
-                .query((user, _) -> new RelationQuery.GetFollowedTopicsQuery(
-                        new com.joutio.player.domain.identifier.PlayerIdentifier(user)));
+                .query((session, _) -> new RelationQuery.GetFollowedTopicsQuery(
+                        session.playerId()));
     }
 
     /** « Mes sujets » : ceux dont le joueur est membre, brouillons compris ; chacun se suit par {@code topic}. */
     @Bean
     QueryDeclaration<QueryDeclaration.NoParams> myTopics() {
         return QueryDeclaration.list("my-topics", QueryDeclaration.NoParams.class, Topic.class)
-                .query((user, _) -> new TopicQuery.GetTopicsByMemberQuery(new PlayerIdentifier(user)));
+                .query((session, _) -> new TopicQuery.GetTopicsByMemberQuery(new PlayerIdentifier(session.userId().value())));
     }
 
     /** Rang du joueur connecté dans le classement depuis toujours ; rien s'il n'y figure pas. */
     @Bean
     QueryDeclaration<ReadTopicRankRequest> topicRank(ReadTopicRankUseCase ranks) {
         return QueryDeclaration.one("topic-rank", ReadTopicRankRequest.class, LeaderboardRank.class)
-                .prepared((user, params) -> ranks.rank(params.toQuery(user)));
+                .prepared((session, params) -> ranks.rank(params.toQuery(session)));
     }
 
     /** Une page du classement et le rang du joueur connecté, dans la portée demandée. */
     @Bean
     QueryDeclaration<ReadTopicLeaderboardRequest> topicLeaderboard(ReadTopicLeaderboardUseCase leaderboards) {
         return QueryDeclaration.one("topic-leaderboard", ReadTopicLeaderboardRequest.class, LeaderboardBoard.class)
-                .prepared((user, params) -> leaderboards.board(params.toQuery(user)));
+                .prepared((session, params) -> leaderboards.board(params.toQuery(session)));
     }
 
     /** Les questions signalées d'un sujet, pour son équipe de gestion (theme refuse les autres). */
     @Bean
     QueryDeclaration<GetReportedQuestionsRequest> reportedQuestions() {
         return QueryDeclaration.list("reported-questions", GetReportedQuestionsRequest.class, ReportedQuestion.class)
-                .query((user, params) -> params.toQuery(user));
+                .query((session, params) -> params.toQuery(session));
     }
 
     /** Les questions de l'atelier : toutes pour un gestionnaire, les siennes pour un rédacteur (theme). */
     @Bean
     QueryDeclaration<ListEditorQuestionsRequest> editorQuestions(ListEditorQuestionsUseCase questions) {
         return QueryDeclaration.list("editor-questions", ListEditorQuestionsRequest.class, EditorQuestion.class)
-                .prepared((user, params) -> questions.editorQuestions(params.toQuery(Caller.player(user))));
+                .prepared((session, params) -> questions.editorQuestions(params.toQuery(session)));
     }
 
     /** Recherche globale (palette ⌘K) : sujets les plus suivis et joueurs dont le pseudonyme correspond. */

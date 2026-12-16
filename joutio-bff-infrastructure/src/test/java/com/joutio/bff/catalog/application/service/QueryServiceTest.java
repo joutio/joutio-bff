@@ -1,5 +1,6 @@
 package com.joutio.bff.catalog.application.service;
 
+import com.joutio.bff.session.TestSessions;
 import com.fasterxml.jackson.databind.util.RawValue;
 import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.catalog.application.service.TestQueries.GetScoreQuery;
@@ -58,7 +59,7 @@ class QueryServiceTest {
     void reads_the_current_record_as_json() throws Exception {
         answer(new GenericQueryResponseMessage<>(new ScoreResponse("u1", 120, 7)));
 
-        assertThat(queries.read("score", "u1", "u1").get()).isEqualTo(new QueryValue<>("score", "u1", 7,
+        assertThat(queries.read("score", "u1", TestSessions.player("u1")).get()).isEqualTo(new QueryValue<>("score", "u1", 7,
                 new RawValue("{\"userId\":\"u1\",\"points\":120,\"version\":7}")));
     }
 
@@ -66,7 +67,7 @@ class QueryServiceTest {
     void an_absent_value_is_not_found() {
         answer(new GenericQueryResponseMessage<>(ScoreResponse.class, (ScoreResponse) null));
 
-        assertThatThrownBy(() -> queries.read("score", "u1", "u1").get())
+        assertThatThrownBy(() -> queries.read("score", "u1", TestSessions.player("u1")).get())
                 .isInstanceOf(ExecutionException.class)
                 .cause().is(problem(BffError.QUERY_VALUE_NOT_FOUND));
     }
@@ -76,16 +77,16 @@ class QueryServiceTest {
         QueryExecutionException refusal = new QueryExecutionException("score hidden", null);
         answer(new GenericQueryResponseMessage<>(ScoreResponse.class, refusal));
 
-        assertThatThrownBy(() -> queries.read("score", "u1", "u1").get())
+        assertThatThrownBy(() -> queries.read("score", "u1", TestSessions.player("u1")).get())
                 .isInstanceOf(ExecutionException.class)
                 .hasCause(refusal);
     }
 
     @Test
     void refuses_unknown_queries_and_other_players_without_querying() {
-        assertThatThrownBy(() -> queries.read("unknown", "u1", "u1").get())
+        assertThatThrownBy(() -> queries.read("unknown", "u1", TestSessions.player("u1")).get())
                 .cause().is(problem(BffError.UNKNOWN_QUERY));
-        assertThatThrownBy(() -> queries.read("score", "u2", "u1").get())
+        assertThatThrownBy(() -> queries.read("score", "u1", TestSessions.player("u2")).get())
                 .cause().is(problem(BffError.QUERY_FORBIDDEN));
         verifyNoInteractions(bus);
     }

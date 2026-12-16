@@ -36,21 +36,21 @@ public class GameCatalog {
     @Bean
     CommandDeclaration<AnswerQuestionRequest> answerQuestion() {
         return CommandDeclaration.of("answer-question", AnswerQuestionRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Abandon : la partie est perdue par forfait. */
     @Bean
     CommandDeclaration<ForfeitGameRequest> abandonGame() {
         return CommandDeclaration.of("abandon-game", ForfeitGameRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Parties en cours du joueur connecté, les plus récentes d'abord ; chacune se suit par {@code game}. */
     @Bean
     QueryDeclaration<QueryDeclaration.NoParams> activeGames() {
         return QueryDeclaration.list("active-games", QueryDeclaration.NoParams.class, Game.class)
-                .query((user, _) -> new GameQuery.GetActiveGamesQuery(new PlayerIdentifier(user)));
+                .query((session, _) -> new GameQuery.GetActiveGamesQuery(new PlayerIdentifier(session.userId().value())));
     }
 
     /** Historique d'un joueur : filtres et tri appliqués par game, la pagination reste exacte. */
@@ -71,6 +71,6 @@ public class GameCatalog {
     @Bean
     QueryDeclaration<GetTopicCompletionRequest> topicCompletion() {
         return QueryDeclaration.one("topic-completion", GetTopicCompletionRequest.class, Integer.class)
-                .query((user, params) -> params.toQuery(user));
+                .query((session, params) -> params.toQuery(session));
     }
 }

@@ -1,6 +1,7 @@
 package com.joutio.bff.report.infrastructure.in.declaration.request;
 
 import com.joutio.bff.report.domain.command.ReportPlayerCommand;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.model.OptionalTextRules;
 import com.joutio.game.domain.identifier.GameIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
@@ -20,10 +21,10 @@ public record ReportPlayerRequest(@NotBlank String userId,
                                   @Nullable @Size(max = ReportComment.MAX_LENGTH) String comment,
                                   @Nullable String gameId) {
 
-    public ReportPlayerCommand toCommand(String reporterId) {
+    public ReportPlayerCommand toCommand(SessionPlayer reporter) {
         return new ReportPlayerCommand(
                 new UserIdentifier(userId),
-                new UserIdentifier(reporterId),
+                reporter.userId(),
                 new UserReportReasons(reasons),
                 OptionalTextRules.of(comment, ReportComment::new),
                 OptionalTextRules.of(gameId, GameIdentifier::new));

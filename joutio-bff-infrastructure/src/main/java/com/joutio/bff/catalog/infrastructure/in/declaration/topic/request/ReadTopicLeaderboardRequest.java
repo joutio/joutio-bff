@@ -3,6 +3,7 @@ package com.joutio.bff.catalog.infrastructure.in.declaration.topic.request;
 import com.joutio.bff.leaderboard.domain.model.LeaderboardHorizon;
 import com.joutio.bff.leaderboard.domain.model.LeaderboardScope;
 import com.joutio.bff.leaderboard.domain.model.ReadTopicLeaderboardQuery;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.leaderboard.domain.identifier.PlayerIdentifier;
 import com.joutio.leaderboard.domain.identifier.TopicIdentifier;
 import jakarta.validation.constraints.Max;
@@ -23,7 +24,7 @@ public record ReadTopicLeaderboardRequest(@NotBlank String topicId,
                                           @Nullable @Min(1) @Max(100) Integer size) {
 
     /** Le classement demandé ; la portée sera résolue pour le lecteur. */
-    public ReadTopicLeaderboardQuery toQuery(String userId) {
+    public ReadTopicLeaderboardQuery toQuery(SessionPlayer player) {
         return ReadTopicLeaderboardQuery.of(
                 new TopicIdentifier(topicId),
                 period,
@@ -31,6 +32,6 @@ public record ReadTopicLeaderboardRequest(@NotBlank String topicId,
                 scope,
                 page,
                 size,
-                new PlayerIdentifier(userId));
+                new PlayerIdentifier(player.userId().value()));
     }
 }

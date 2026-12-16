@@ -1,5 +1,6 @@
 package com.joutio.bff.catalog.domain.declaration;
 
+import com.joutio.bff.session.TestSessions;
 import com.fasterxml.jackson.databind.util.RawValue;
 import com.joutio.bff.catalog.application.service.TestQueries.GetScoreQuery;
 import com.joutio.bff.catalog.application.service.TestQueries.ScoreResponse;
@@ -18,16 +19,15 @@ class SubscribableQueryDeclarationTest {
     void declares_its_destination_query_and_access() {
         assertThat(score.destinationPrefix()).isEqualTo("/topic/queries/score/");
         assertThat(score.query("u1")).isEqualTo(new GetScoreQuery("u1"));
-        assertThat(score.canSubscribe("u1", "u1")).isTrue();
-        assertThat(score.canSubscribe("u2", "u1")).isFalse();
-        assertThat(score.canSubscribe(null, "u1")).isFalse();
+        assertThat(score.canSubscribe(TestSessions.player("u1"), "u1")).isTrue();
+        assertThat(score.canSubscribe(TestSessions.player("u2"), "u1")).isFalse();
     }
 
     @Test
     void is_closed_to_everyone_until_its_access_is_declared() {
         SubscribableQueryDeclaration<ScoreResponse> closed = SubscribableQueryDeclaration.of("score", GetScoreQuery::new, ScoreResponse.class);
 
-        assertThat(closed.canSubscribe("u1", "u1")).isFalse();
+        assertThat(closed.canSubscribe(TestSessions.player("u1"), "u1")).isFalse();
     }
 
     @Test

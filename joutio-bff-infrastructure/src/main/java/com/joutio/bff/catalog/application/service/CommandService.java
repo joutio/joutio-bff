@@ -4,9 +4,9 @@ import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
 import com.joutio.bff.catalog.domain.port.in.SendCommandUseCase;
 import com.joutio.bff.catalog.domain.port.out.CatalogBusPort;
 import com.joutio.bff.catalog.domain.query.CommandResult;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.shared.domain.exception.BffProblem;
-import com.joutio.bff.shared.domain.model.Caller;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -33,23 +33,23 @@ public class CommandService implements SendCommandUseCase {
     }
 
     @Override
-    public CommandDeclaration<?> command(String name, Caller caller) {
+    public CommandDeclaration<?> command(String name, SessionPlayer player) {
         CommandDeclaration<?> command = commands.get(name);
         if (command == null) {
             throw BffError.UNKNOWN_COMMAND.problem().with("command", name);
         }
-        if (command.adminOnly() && !caller.admin()) {
+        if (command.adminOnly() && !player.admin()) {
             throw BffError.COMMAND_FORBIDDEN.problem().with("command", name);
         }
         return command;
     }
 
     @Override
-    public <B> CompletableFuture<CommandResult> send(CommandDeclaration<B> command, Caller caller, @Nullable B body) {
+    public <B> CompletableFuture<CommandResult> send(CommandDeclaration<B> command, SessionPlayer player, @Nullable B body) {
         try {
-            return command.command(caller, body).toCompletableFuture()
+            return command.command(player, body).toCompletableFuture()
                     .thenCompose(prepared -> bus.send(command.name(), prepared))
-                    .thenCompose(result -> command.after(caller)
+                    .thenCompose(result -> command.after(player)
                             .thenApply(_ -> new CommandResult(createdId(result))));
         } catch (BffProblem problem) {
             return CompletableFuture.failedFuture(problem);

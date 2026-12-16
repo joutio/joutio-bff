@@ -1,5 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.notification.request;
 
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.notification.domain.command.NotificationCommand;
 import com.joutio.notification.domain.identifier.NotificationIdentifier;
 import com.joutio.notification.domain.identifier.PlayerIdentifier;
@@ -10,10 +11,10 @@ import java.time.Instant;
 /** Corps de {@code delete-notification}. */
 public record DeleteNotificationRequest(@NotBlank String notificationId) {
 
-    public NotificationCommand.DeleteNotificationCommand toCommand(String userId) {
+    public NotificationCommand.DeleteNotificationCommand toCommand(SessionPlayer player) {
         return new NotificationCommand.DeleteNotificationCommand(
                 new NotificationIdentifier(notificationId),
-                new PlayerIdentifier(userId),
+                new PlayerIdentifier(player.userId().value()),
                 Instant.now());
     }
 }

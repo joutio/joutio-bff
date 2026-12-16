@@ -1,5 +1,6 @@
 package com.joutio.bff.catalog.domain.declaration;
 
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import org.axonframework.messaging.responsetypes.ResponseType;
 import org.axonframework.queryhandling.QueryGateway;
@@ -42,7 +43,7 @@ public final class QueryDeclaration<P> {
     @FunctionalInterface
     private interface Execution<P> {
 
-        CompletionStage<?> run(QueryGateway queryGateway, String userId, P params);
+        CompletionStage<?> run(QueryGateway queryGateway, SessionPlayer player, P params);
     }
 
     private final String name;
@@ -97,20 +98,20 @@ public final class QueryDeclaration<P> {
         }
 
         /** Relais d'une requête : la fabrique la construit au nom du joueur connecté, sans I/O. */
-        public QueryDeclaration<P> query(BiFunction<String, P, ?> factory) {
+        public QueryDeclaration<P> query(BiFunction<SessionPlayer, P, ?> factory) {
             ResponseType<?> type = switch (shape) {
                 case ONE -> QueryResponseTypes.instanceOf(responseType);
                 case LIST -> QueryResponseTypes.multipleInstancesOf(responseType);
                 case PAGE -> QueryResponseTypes.searchResponseOf(responseType);
             };
-            Execution<P> execution = (queryGateway, userId, params) ->
-                    queryGateway.query(factory.apply(userId, params), type);
+            Execution<P> execution = (queryGateway, player, params) ->
+                    queryGateway.query(factory.apply(player, params), type);
             return new QueryDeclaration<>(name, paramsType, shape, responseType, execution, false);
         }
 
         /** Une lecture préparée par la fabrique, en asynchrone. */
-        public QueryDeclaration<P> prepared(BiFunction<String, P, ? extends CompletionStage<?>> factory) {
-            Execution<P> execution = (_, userId, params) -> factory.apply(userId, params);
+        public QueryDeclaration<P> prepared(BiFunction<SessionPlayer, P, ? extends CompletionStage<?>> factory) {
+            Execution<P> execution = (_, player, params) -> factory.apply(player, params);
             return new QueryDeclaration<>(name, paramsType, shape, responseType, execution, false);
         }
     }
@@ -141,7 +142,8 @@ public final class QueryDeclaration<P> {
         return admin;
     }
 
-    public CompletionStage<?> run(QueryGateway queryGateway, String userId, P params) {
-        return execution.run(queryGateway, userId, params);
+    /** La lecture, au nom du joueur connecté. */
+    public CompletionStage<?> run(QueryGateway queryGateway, SessionPlayer player, P params) {
+        return execution.run(queryGateway, player, params);
     }
 }

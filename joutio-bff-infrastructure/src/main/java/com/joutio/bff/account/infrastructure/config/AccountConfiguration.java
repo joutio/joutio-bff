@@ -1,8 +1,6 @@
 package com.joutio.bff.account.infrastructure.config;
 
 import com.joutio.bff.account.application.service.AccountDeletionService;
-import com.joutio.bff.account.application.service.ActiveAccountService;
-import com.joutio.bff.account.domain.port.out.ActiveAccountPort;
 import com.joutio.bff.account.domain.port.out.IdentityAccountPort;
 import com.joutio.bff.account.domain.port.out.IdentityAuthPort;
 import org.springframework.context.annotation.Bean;
@@ -19,8 +17,4 @@ public class AccountConfiguration {
         return new AccountDeletionService(identityAuth, identityAccounts);
     }
 
-    @Bean
-    public ActiveAccountService activeAccountService(ActiveAccountPort activeAccounts) {
-        return new ActiveAccountService(activeAccounts);
-    }
 }

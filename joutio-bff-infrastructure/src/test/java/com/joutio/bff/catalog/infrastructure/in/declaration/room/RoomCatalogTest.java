@@ -5,7 +5,8 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.AcceptR
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.CancelRoomRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.DeclineRoomInvitationRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.RemindRoomRequest;
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.matchmaking.domain.command.RoomCommand;
 import com.joutio.matchmaking.domain.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
@@ -29,29 +30,29 @@ class RoomCatalogTest {
         SubscribableQueryDeclaration<?> ticket = catalog.matchmaking();
 
         assertThat(room.query("r1")).isEqualTo(new RoomQuery.GetRoomQuery(ROOM));
-        assertThat(room.canSubscribe("u2", "r1")).isTrue();
+        assertThat(room.canSubscribe(TestSessions.player("u2"), "r1")).isTrue();
         assertThat(ticket.query("m1")).isEqualTo(new MatchmakingQuery.GetMatchmakingQuery(new MatchmakingIdentifier("m1")));
-        assertThat(ticket.canSubscribe("u2", "m1")).isTrue();
+        assertThat(ticket.canSubscribe(TestSessions.player("u2"), "m1")).isTrue();
     }
 
     @Test
     void commands_act_on_behalf_of_the_current_player() {
         RoomCommand.AcceptRoomInvitationCommand accept = (RoomCommand.AcceptRoomInvitationCommand) catalog
-                .acceptRoomInvitation().command(Caller.player("u2"), new AcceptRoomInvitationRequest("r1")).toCompletableFuture().join();
+                .acceptRoomInvitation().command(TestSessions.player("u2"), new AcceptRoomInvitationRequest("r1")).toCompletableFuture().join();
         assertThat(accept.roomId()).isEqualTo(ROOM);
         assertThat(accept.playerId()).isEqualTo(new PlayerIdentifier("u2"));
 
         RoomCommand.DeclineRoomInvitationCommand decline = (RoomCommand.DeclineRoomInvitationCommand) catalog
-                .declineRoomInvitation().command(Caller.player("u2"), new DeclineRoomInvitationRequest("r1")).toCompletableFuture().join();
+                .declineRoomInvitation().command(TestSessions.player("u2"), new DeclineRoomInvitationRequest("r1")).toCompletableFuture().join();
         assertThat(decline.playerId()).isEqualTo(new PlayerIdentifier("u2"));
 
         RoomCommand.CancelRoomCommand cancel = (RoomCommand.CancelRoomCommand) catalog
-                .cancelRoom().command(Caller.player("u1"), new CancelRoomRequest("r1")).toCompletableFuture().join();
+                .cancelRoom().command(TestSessions.player("u1"), new CancelRoomRequest("r1")).toCompletableFuture().join();
         assertThat(cancel.playerId()).isEqualTo(new PlayerIdentifier("u1"));
         assertThat(cancel.reason()).isEqualTo(RoomCancelReason.PLAYER_CANCELLED);
 
         RoomCommand.RemindRoomCommand remind = (RoomCommand.RemindRoomCommand) catalog
-                .remindRoom().command(Caller.player("u1"), new RemindRoomRequest("r1")).toCompletableFuture().join();
+                .remindRoom().command(TestSessions.player("u1"), new RemindRoomRequest("r1")).toCompletableFuture().join();
         assertThat(remind.roomId()).isEqualTo(ROOM);
     }
 }

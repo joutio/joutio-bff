@@ -1,6 +1,7 @@
 package com.joutio.bff.moderation.infrastructure.in.declaration.request;
 
 import com.joutio.bff.catalog.domain.model.ModerationNoteRules;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.ModerationNote;
@@ -14,11 +15,11 @@ import java.time.Instant;
 public record RevokePremiumRequest(@NotBlank String userId,
                                    @Nullable @Size(max = ModerationNote.MAX_LENGTH) String note) {
 
-    public UserCommand.RevokePremiumCommand toCommand(String adminId) {
+    public UserCommand.RevokePremiumCommand toCommand(SessionPlayer admin) {
         return new UserCommand.RevokePremiumCommand(
                 new UserIdentifier(userId),
                 ModerationNoteRules.accountNote(note),
-                new UserIdentifier(adminId),
+                admin.userId(),
                 Instant.now());
     }
 }

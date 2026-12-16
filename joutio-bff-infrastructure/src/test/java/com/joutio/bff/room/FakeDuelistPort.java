@@ -7,6 +7,7 @@ import com.joutio.bff.room.domain.model.OpponentStatus;
 import com.joutio.bff.room.domain.model.PlayableTopic;
 import com.joutio.bff.room.domain.model.RematchSource;
 import com.joutio.bff.room.domain.port.out.DuelistPort;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.identity.domain.model.AccountStatus;
 import com.joutio.matchmaking.domain.identifier.GameIdentifier;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
@@ -21,7 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-/** Faux {@link DuelistPort} : un duelliste gratuit sans salle, un adversaire actif, des sujets publiés. */
+/** Faux {@link DuelistPort} : le duelliste de la session (Premium compris), sans salle, un adversaire actif, des sujets publiés. */
 public final class FakeDuelistPort implements DuelistPort {
 
     public static final DuelLimits LIMITS = new DuelLimits(5, 5, 20, 20, 5);
@@ -32,10 +33,10 @@ public final class FakeDuelistPort implements DuelistPort {
     public Optional<RematchSource> rematch = Optional.empty();
 
     @Override
-    public CompletableFuture<DuelistSnapshot> duelist(PlayerIdentifier playerId) {
+    public CompletableFuture<DuelistSnapshot> duelist(SessionPlayer player) {
         return CompletableFuture.completedFuture(new DuelistSnapshot(
-                playerId,
-                false,
+                new PlayerIdentifier(player.userId().value()),
+                player.premium(),
                 LIMITS,
                 openRooms,
                 Set.of(),

@@ -1,5 +1,6 @@
 package com.joutio.bff.moderation.infrastructure.in.declaration.request;
 
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.theme.domain.command.TopicCommand;
 import com.joutio.theme.domain.identifier.PlayerIdentifier;
 import com.joutio.theme.domain.identifier.TopicIdentifier;
@@ -12,10 +13,10 @@ import java.time.Instant;
 public record ReopenTopicRequest(@NotBlank String topicId) {
 
     /** L'administrateur agit en staff. */
-    public TopicCommand.ReopenTopicCommand toCommand(String adminId) {
+    public TopicCommand.ReopenTopicCommand toCommand(SessionPlayer admin) {
         return new TopicCommand.ReopenTopicCommand(
                 new TopicIdentifier(topicId),
-                Requester.staff(new PlayerIdentifier(adminId)),
+                Requester.staff(new PlayerIdentifier(admin.userId().value())),
                 Instant.now());
     }
 }

@@ -21,6 +21,7 @@ import com.joutio.bff.room.application.service.RoomPreparationService;
 import com.joutio.bff.shared.infrastructure.in.api.BffProblemExceptionHandler;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.shared.domain.exception.BffProblem;
+import com.joutio.microservice.security.SecurityHelper;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaAccess;
@@ -302,6 +303,13 @@ class ArchitectureTest {
             .should().dependOnClassesThat().belongToAnyOf(QueryGateway.class, CommandGateway.class, QueryBus.class)
             .because("une déclaration du catalogue (catalog, report, moderation) relaie ou appelle un cas d'usage, "
                     + "jamais le bus directement");
+
+    @ArchTest
+    static final ArchRule securityHelperOnlyInSession = noClasses()
+            .that().resideOutsideOfPackage("com.joutio.bff.session.infrastructure.in..")
+            .should().dependOnClassesThat().belongToAnyOf(SecurityHelper.class)
+            .because("le joueur connecté se lit par ResolveSessionPlayerUseCase : seul l'adaptateur entrant de session "
+                    + "lit le jeton");
 
     @ArchTest
     static final ArchRule declarationsAndControllersNestNoType = classes()

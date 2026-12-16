@@ -6,10 +6,11 @@ import com.joutio.bff.player.domain.command.EquipTitleCommand;
 import com.joutio.bff.player.domain.command.UpdateAvatarCommand;
 import com.joutio.bff.player.domain.model.TitleKey;
 import com.joutio.bff.player.infrastructure.out.avatar.AvatarStyleAdapter;
+import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.player.domain.command.PlayerProfileCommand.UpdatePlayerAvatarCommand;
 import com.joutio.player.domain.command.PlayerProfileCommand.UpdatePlayerEquippedTitleCommand;
-import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.model.AvatarOptions;
 import com.joutio.progression.domain.identifier.TopicIdentifier;
 import com.joutio.progression.domain.model.MasteryTier;
@@ -25,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** Le style est lu dans les options, l'état du profil chez ses propriétaires, puis l'agrégat décide. */
 class ProfileEditServiceTest {
 
-    private static final PlayerIdentifier PLAYER = new PlayerIdentifier("u1");
+    private static final SessionPlayer PLAYER = TestSessions.player("u1");
 
     private final FakePlayerProfileSnapshotPort profiles = new FakePlayerProfileSnapshotPort();
     private final ProfileEditService edits =
@@ -63,10 +64,10 @@ class ProfileEditServiceTest {
         profiles.unlockedTitles.add(new PlayerTitle(new TopicIdentifier("topic-1"), MasteryTier.OR));
 
         UpdatePlayerEquippedTitleCommand command =
-                edits.equip(new EquipTitleCommand(PLAYER, new TitleKey("topic-1:OR"))).join();
+                edits.equip(new EquipTitleCommand(PLAYER.playerId(), new TitleKey("topic-1:OR"))).join();
 
         assertThat(command.equippedTitle()).isNotNull();
-        assertThatThrownBy(() -> edits.equip(new EquipTitleCommand(PLAYER, new TitleKey("topic-1:PLATINE"))).join())
+        assertThatThrownBy(() -> edits.equip(new EquipTitleCommand(PLAYER.playerId(), new TitleKey("topic-1:PLATINE"))).join())
                 .isInstanceOf(CompletionException.class)
                 .cause().is(problem(BffError.TITLE_NOT_EARNED));
     }

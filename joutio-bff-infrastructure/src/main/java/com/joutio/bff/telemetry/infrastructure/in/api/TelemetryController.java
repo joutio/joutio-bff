@@ -1,12 +1,11 @@
 package com.joutio.bff.telemetry.infrastructure.in.api;
 
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.telemetry.domain.model.TelemetryOutcome;
 import com.joutio.bff.telemetry.domain.port.in.RecordClientErrorUseCase;
 import com.joutio.bff.telemetry.domain.port.in.RecordProductEventUseCase;
 import com.joutio.bff.telemetry.infrastructure.in.api.request.RecordClientErrorRequest;
 import com.joutio.bff.telemetry.infrastructure.in.api.request.RecordProductEventRequest;
-import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.microservice.security.SecurityHelper;
 import jakarta.validation.Valid;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.http.HttpStatus;
@@ -35,19 +34,16 @@ public class TelemetryController {
     }
 
     @PostMapping("/events")
-    public ResponseEntity<Void> event(@Valid @RequestBody RecordProductEventRequest request) {
-        TelemetryOutcome outcome = recordProductEvent.recordProductEvent(request.toCommand(player()));
+    public ResponseEntity<Void> event(@Valid @RequestBody RecordProductEventRequest request, SessionPlayer player) {
+        TelemetryOutcome outcome = recordProductEvent.recordProductEvent(request.toCommand(player.userId()));
         return respond(outcome);
     }
 
     @PostMapping("/client-errors")
-    public ResponseEntity<Void> clientError(@Valid @RequestBody RecordClientErrorRequest request) {
-        TelemetryOutcome outcome = recordClientError.recordClientError(request.toCommand(player()));
+    public ResponseEntity<Void> clientError(@Valid @RequestBody RecordClientErrorRequest request,
+                                            SessionPlayer player) {
+        TelemetryOutcome outcome = recordClientError.recordClientError(request.toCommand(player.userId()));
         return respond(outcome);
-    }
-
-    private static UserIdentifier player() {
-        return new UserIdentifier(SecurityHelper.getUserId());
     }
 
     private static ResponseEntity<Void> respond(TelemetryOutcome outcome) {

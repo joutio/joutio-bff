@@ -31,11 +31,11 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.Update
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicNameRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicPictogramRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicTitlesRequest;
-import com.joutio.bff.premium.domain.port.in.ReadPremiumUseCase;
 import com.joutio.bff.topic.domain.port.in.CheckTopicQuotaUseCase;
 import com.joutio.bff.topic.domain.port.in.CreateQuestionUseCase;
 import com.joutio.bff.topic.domain.port.in.CreateTopicUseCase;
 import com.joutio.bff.topic.domain.port.in.PrepareRequesterUseCase;
+import com.joutio.bff.topic.domain.port.in.ReadMemberPremiumUseCase;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.player.domain.query.PlayerTopicFollow;
 import com.joutio.player.domain.query.RelationQuery;
@@ -115,9 +115,9 @@ public class TopicCatalog {
     /** Brouillon de sujet ; un administrateur crée un sujet « Officiel ». L'id du sujet est renvoyé. */
     @Bean
     CommandDeclaration<CreateTopicRequest> createTopic(CreateTopicUseCase topics) {
-        return CommandDeclaration.preparedFor("create-topic",
+        return CommandDeclaration.prepared("create-topic",
                 CreateTopicRequest.class,
-                (caller, body) -> topics.create(body.toCommand(caller)));
+                (session, body) -> topics.create(body.toCommand(session)));
     }
 
     @Bean
@@ -173,9 +173,9 @@ public class TopicCatalog {
     /** La limite de sujets publiés du plan gratuit est vérifiée avant l'envoi. */
     @Bean
     CommandDeclaration<PublishTopicRequest> publishTopic(CheckTopicQuotaUseCase quotas) {
-        return CommandDeclaration.preparedFor("publish-topic", PublishTopicRequest.class, (caller, body) -> {
+        return CommandDeclaration.prepared("publish-topic", PublishTopicRequest.class, (session, body) -> {
             TopicIdentifier topicId = new TopicIdentifier(body.topicId());
-            return quotas.ensureCanPublish(caller, topicId).thenApply(body::toCommand);
+            return quotas.ensureCanPublish(session, topicId).thenApply(body::toCommand);
         });
     }
 
@@ -195,10 +195,10 @@ public class TopicCatalog {
     /** Le Premium du membre est préparé aussi : un administrateur doit l'avoir. */
     @Bean
     CommandDeclaration<AddTopicMemberRequest> addTopicMember(PrepareRequesterUseCase requesters,
-                                                             ReadPremiumUseCase premium) {
-        return CommandDeclaration.preparedFor("add-topic-member", AddTopicMemberRequest.class, (caller, body) -> {
+                                                             ReadMemberPremiumUseCase premium) {
+        return CommandDeclaration.prepared("add-topic-member", AddTopicMemberRequest.class, (session, body) -> {
             UserIdentifier member = new UserIdentifier(body.userId());
-            return requesters.requester(caller).thenCombine(
+            return requesters.requester(session).thenCombine(
                     premium.premium(member),
                     body::toCommand);
         });
@@ -206,11 +206,11 @@ public class TopicCatalog {
 
     @Bean
     CommandDeclaration<UpdateTopicMemberRoleRequest> updateTopicMemberRole(PrepareRequesterUseCase requesters,
-                                                                           ReadPremiumUseCase premium) {
-        return CommandDeclaration.preparedFor("update-topic-member-role", UpdateTopicMemberRoleRequest.class,
-                (caller, body) -> {
+                                                                           ReadMemberPremiumUseCase premium) {
+        return CommandDeclaration.prepared("update-topic-member-role", UpdateTopicMemberRoleRequest.class,
+                (session, body) -> {
                     UserIdentifier member = new UserIdentifier(body.userId());
-                    return requesters.requester(caller).thenCombine(
+                    return requesters.requester(session).thenCombine(
                             premium.premium(member),
                             body::toCommand);
                 });
@@ -225,9 +225,9 @@ public class TopicCatalog {
     /** Question en attente, dans les limites du plan ; un administrateur la crée en staff. L'id est renvoyé. */
     @Bean
     CommandDeclaration<CreateQuestionRequest> createQuestion(CreateQuestionUseCase questions) {
-        return CommandDeclaration.preparedFor("create-question",
+        return CommandDeclaration.prepared("create-question",
                 CreateQuestionRequest.class,
-                (caller, body) -> questions.create(body.toCommand(caller)));
+                (session, body) -> questions.create(body.toCommand(session)));
     }
 
     @Bean
@@ -301,13 +301,13 @@ public class TopicCatalog {
     @Bean
     CommandDeclaration<FollowTopicRequest> followTopic() {
         return CommandDeclaration.of("follow-topic", FollowTopicRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<UnfollowTopicRequest> unfollowTopic() {
         return CommandDeclaration.of("unfollow-topic", UnfollowTopicRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Une commande dont seul le {@link Requester} est préparé. */
@@ -315,8 +315,8 @@ public class TopicCatalog {
                                                              Class<B> bodyType,
                                                              PrepareRequesterUseCase requesters,
                                                              BiFunction<B, Requester, Object> factory) {
-        return CommandDeclaration.preparedFor(name, bodyType, (caller, body) ->
-                requesters.requester(caller).thenApply(requester -> factory.apply(body, requester)));
+        return CommandDeclaration.prepared(name, bodyType, (session, body) ->
+                requesters.requester(session).thenApply(requester -> factory.apply(body, requester)));
     }
 
     /** Une modification de sujet : un sujet publié gelé par la limite du plan gratuit ne s'édite plus. */
@@ -325,9 +325,9 @@ public class TopicCatalog {
                                                                  CheckTopicQuotaUseCase quotas,
                                                                  Function<B, String> topicId,
                                                                  BiFunction<B, Requester, Object> factory) {
-        return CommandDeclaration.preparedFor(name, bodyType, (caller, body) -> {
+        return CommandDeclaration.prepared(name, bodyType, (session, body) -> {
             TopicIdentifier topic = new TopicIdentifier(topicId.apply(body));
-            return quotas.ensureTopicEditable(caller, topic)
+            return quotas.ensureTopicEditable(session, topic)
                     .thenApply(requester -> factory.apply(body, requester));
         });
     }
@@ -338,9 +338,9 @@ public class TopicCatalog {
                                                                     CheckTopicQuotaUseCase quotas,
                                                                     Function<B, String> questionId,
                                                                     BiFunction<B, Requester, Object> factory) {
-        return CommandDeclaration.preparedFor(name, bodyType, (caller, body) -> {
+        return CommandDeclaration.prepared(name, bodyType, (session, body) -> {
             QuestionIdentifier question = new QuestionIdentifier(questionId.apply(body));
-            return quotas.ensureQuestionEditable(caller, question)
+            return quotas.ensureQuestionEditable(session, question)
                     .thenApply(requester -> factory.apply(body, requester));
         });
     }
@@ -351,9 +351,9 @@ public class TopicCatalog {
                                                                      CheckTopicQuotaUseCase quotas,
                                                                      Function<B, String> questionId,
                                                                      BiFunction<B, Requester, Object> factory) {
-        return CommandDeclaration.preparedFor(name, bodyType, (caller, body) -> {
+        return CommandDeclaration.prepared(name, bodyType, (session, body) -> {
             QuestionIdentifier question = new QuestionIdentifier(questionId.apply(body));
-            return quotas.ensureQuestionCanReturn(caller, question)
+            return quotas.ensureQuestionCanReturn(session, question)
                     .thenApply(requester -> factory.apply(body, requester));
         });
     }

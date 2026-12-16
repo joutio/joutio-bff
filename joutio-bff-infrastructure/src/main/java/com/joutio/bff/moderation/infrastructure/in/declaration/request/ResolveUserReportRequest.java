@@ -1,8 +1,8 @@
 package com.joutio.bff.moderation.infrastructure.in.declaration.request;
 
 import com.joutio.bff.catalog.domain.model.ModerationNoteRules;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.identity.domain.command.UserReportCommand;
-import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserReportIdentifier;
 import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
 import com.joutio.identity.domain.model.ModerationNote;
@@ -21,12 +21,12 @@ public record ResolveUserReportRequest(
         @NotNull UserReportResolution resolution,
         @Nullable @Size(max = ModerationNote.MAX_LENGTH) String note) {
 
-    public UserReportCommand.ResolveUserReportCommand toCommand(String adminId) {
+    public UserReportCommand.ResolveUserReportCommand toCommand(SessionPlayer admin) {
         return new UserReportCommand.ResolveUserReportCommand(
                 new UserReportThreadIdentifier(threadId),
                 new UserReportIdentifier(reportId),
                 resolution,
-                new UserIdentifier(adminId),
+                admin.userId(),
                 ModerationNoteRules.accountNote(note),
                 Instant.now());
     }

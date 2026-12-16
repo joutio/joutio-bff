@@ -7,8 +7,7 @@ import com.joutio.bff.notice.domain.port.in.DecideContentNoticeUseCase;
 import com.joutio.bff.notice.domain.port.in.SearchContentNoticesUseCase;
 import com.joutio.bff.notice.domain.query.ContentNotice;
 import com.joutio.bff.notice.domain.query.ContentNoticeSummary;
-import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.microservice.security.SecurityHelper;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import jakarta.validation.Valid;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.http.ResponseEntity;
@@ -57,9 +56,10 @@ public class ContentNoticeAdminController {
 
     @PostMapping("/{id}/decision")
     public ResponseEntity<ContentNotice> decide(@PathVariable UUID id,
-                                                @Valid @RequestBody DecideContentNoticeRequest request) {
-        UserIdentifier admin = new UserIdentifier(SecurityHelper.getUserId());
-        ContentNotice decided = decideContentNotice.decide(request.toCommand(new ContentNoticeIdentifier(id), admin));
+                                                @Valid @RequestBody DecideContentNoticeRequest request,
+                                                SessionPlayer admin) {
+        ContentNoticeIdentifier noticeId = new ContentNoticeIdentifier(id);
+        ContentNotice decided = decideContentNotice.decide(request.toCommand(noticeId, admin.userId()));
         return ResponseEntity.ok(decided);
     }
 }

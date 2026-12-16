@@ -8,7 +8,8 @@ import com.joutio.bff.catalog.infrastructure.out.bus.CatalogBusAdapter;
 import com.joutio.bff.moderation.application.service.AdminUserSearchService;
 import com.joutio.bff.moderation.infrastructure.in.declaration.UserModerationCatalog;
 import com.joutio.bff.moderation.infrastructure.out.identity.AdminUserAdapter;
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.game.domain.query.GameQuery;
 import com.joutio.identity.domain.query.AdminUser;
 import com.joutio.microservice.core.infrastructure.in.api.request.FilterRequest;
@@ -68,6 +69,6 @@ class ReadCatalogTest {
         ReadService reads = new ReadService(List.of(read), new CatalogBusAdapter(null, null, queryGateway, null, null));
         ReadParamsBinder binder = new ReadParamsBinder(Validation.buildDefaultValidatorFactory().getValidator());
         P bound = binder.bind(read, params);
-        return reads.run(read, new Caller("me", true), bound).join();
+        return reads.run(read, TestSessions.admin("me"), bound).join();
     }
 }

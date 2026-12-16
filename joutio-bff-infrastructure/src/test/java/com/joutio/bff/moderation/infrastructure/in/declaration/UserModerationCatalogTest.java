@@ -1,7 +1,8 @@
 package com.joutio.bff.moderation.infrastructure.in.declaration;
 
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.SuspendUserRequest;
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.ModerationNote;
@@ -14,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class UserModerationCatalogTest {
 
-    private static final Caller ADMIN = new Caller("admin-1", true);
+    private static final SessionPlayer ADMIN = TestSessions.admin("admin-1");
 
     private final UserModerationCatalog catalog = new UserModerationCatalog();
 

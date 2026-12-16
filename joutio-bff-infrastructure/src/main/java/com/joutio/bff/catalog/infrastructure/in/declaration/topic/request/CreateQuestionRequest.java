@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.topic.request;
 
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.topic.domain.command.CreateQuestionCommand;
 import com.joutio.bff.topic.domain.model.MediaUrlRules;
 import com.joutio.bff.topic.domain.model.QuestionContentRules;
@@ -31,12 +31,12 @@ public record CreateQuestionRequest(
 ) {
 
     /** Un seul contenu par langue ({@link QuestionContentRules}). */
-    public CreateQuestionCommand toCommand(Caller caller) {
+    public CreateQuestionCommand toCommand(SessionPlayer player) {
         List<QuestionContent> questionContents = contents.stream()
                 .map(QuestionContentInput::toContent)
                 .toList();
         return new CreateQuestionCommand(
-                caller,
+                player,
                 new TopicIdentifier(topicId),
                 QuestionContentRules.contents(questionContents),
                 correctAnswer,

@@ -4,7 +4,8 @@ import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
 import com.joutio.bff.catalog.domain.model.QueryValue;
 import com.joutio.bff.catalog.domain.port.in.ReadQueryUseCase;
 import com.joutio.bff.catalog.domain.port.in.RunReadUseCase;
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.shared.infrastructure.in.api.TestSecurity;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.AfterEach;
@@ -32,7 +33,7 @@ class QueryControllerTest {
     record TopicRequest(String topicId) {
     }
 
-    private static final Caller PLAYER = new Caller("user-1", false);
+    private static final SessionPlayer PLAYER = TestSessions.player("user-1");
 
     private final ReadQueryUseCase queries = mock(ReadQueryUseCase.class);
     private final RunReadUseCase reads = mock(RunReadUseCase.class);
@@ -42,7 +43,8 @@ class QueryControllerTest {
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new QueryController(queries,
                 reads,
-                new ReadParamsBinder(Validation.buildDefaultValidatorFactory().getValidator()))).build();
+                new ReadParamsBinder(Validation.buildDefaultValidatorFactory().getValidator())))
+                .setCustomArgumentResolvers(TestSessions.resolver()).build();
         TestSecurity.authenticate("user-1");
     }
 
@@ -53,7 +55,7 @@ class QueryControllerTest {
 
     @Test
     void reads_the_current_value_for_the_current_player() throws Exception {
-        when(queries.read("score", "user-1", "user-1"))
+        when(queries.read("score", "user-1", TestSessions.player("user-1")))
                 .thenReturn(CompletableFuture.completedFuture(
                         new QueryValue<>("score", "user-1", 7, Map.of("points", 120))));
 

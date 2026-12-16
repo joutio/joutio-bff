@@ -119,7 +119,7 @@ public class ProfileCatalog {
     /** Pseudonyme unique, vérifié par player. */
     @Bean
     CommandDeclaration<UpdatePlayerPseudonymRequest> updatePseudonym() {
-        return CommandDeclaration.of("update-pseudonym", UpdatePlayerPseudonymRequest.class, (user, body) -> body.toCommand(user));
+        return CommandDeclaration.of("update-pseudonym", UpdatePlayerPseudonymRequest.class, (session, body) -> body.toCommand(session));
     }
 
     /** Un style réservé exige le Premium ou la récompense ({@link UpdateAvatarUseCase}). */
@@ -127,22 +127,22 @@ public class ProfileCatalog {
     CommandDeclaration<UpdateAvatarRequest> updateAvatar(UpdateAvatarUseCase avatars) {
         return CommandDeclaration.prepared("update-avatar",
                 UpdateAvatarRequest.class,
-                (user, body) -> avatars.update(body.toCommand(user)));
+                (session, body) -> avatars.update(body.toCommand(session)));
     }
 
     @Bean
     CommandDeclaration<UpdatePlayerBioRequest> updateBio() {
-        return CommandDeclaration.of("update-bio", UpdatePlayerBioRequest.class, (user, body) -> body.toCommand(user));
+        return CommandDeclaration.of("update-bio", UpdatePlayerBioRequest.class, (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<UpdatePlayerCountryRequest> updateCountry() {
-        return CommandDeclaration.of("update-country", UpdatePlayerCountryRequest.class, (user, body) -> body.toCommand(user));
+        return CommandDeclaration.of("update-country", UpdatePlayerCountryRequest.class, (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<UpdatePlayerBannerRequest> updateBanner() {
-        return CommandDeclaration.of("update-banner", UpdatePlayerBannerRequest.class, (user, body) -> body.toCommand(user));
+        return CommandDeclaration.of("update-banner", UpdatePlayerBannerRequest.class, (session, body) -> body.toCommand(session));
     }
 
     /** Le titre doit être débloqué (progression, {@link EquipTitleUseCase}). */
@@ -150,36 +150,36 @@ public class ProfileCatalog {
     CommandDeclaration<EquipTitleRequest> updateEquippedTitle(EquipTitleUseCase titles) {
         return CommandDeclaration.prepared("update-equipped-title",
                 EquipTitleRequest.class,
-                (user, body) -> titles.equip(body.toCommand(user)));
+                (session, body) -> titles.equip(body.toCommand(session)));
     }
 
     @Bean
     CommandDeclaration<UpdatePlayerLanguageRequest> updateLanguage() {
-        return CommandDeclaration.of("update-language", UpdatePlayerLanguageRequest.class, (user, body) -> body.toCommand(user));
+        return CommandDeclaration.of("update-language", UpdatePlayerLanguageRequest.class, (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<UpdatePlayerInterestsRequest> updateInterests() {
-        return CommandDeclaration.of("update-interests", UpdatePlayerInterestsRequest.class, (user, body) -> body.toCommand(user));
+        return CommandDeclaration.of("update-interests", UpdatePlayerInterestsRequest.class, (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<UpdatePlayerAutoTrainRequest> updateAutoTrain() {
-        return CommandDeclaration.of("update-auto-train", UpdatePlayerAutoTrainRequest.class, (user, body) -> body.toCommand(user));
+        return CommandDeclaration.of("update-auto-train", UpdatePlayerAutoTrainRequest.class, (session, body) -> body.toCommand(session));
     }
 
     /** Fin explicite ou passage de l'onboarding ; idempotente. */
     @Bean
     CommandDeclaration<Void> completeOnboarding() {
         return CommandDeclaration.of("complete-onboarding",
-                user -> CompleteOnboardingCommand.of(new PlayerIdentifier(user), Instant.now()));
+                session -> CompleteOnboardingCommand.of(session.playerId(), Instant.now()));
     }
 
     /** Refusé entre deux joueurs en relation de blocage. */
     @Bean
     CommandDeclaration<FollowPlayerRequest> followPlayer(CheckPlayerBlockUseCase blocks) {
-        return CommandDeclaration.prepared("follow-player", FollowPlayerRequest.class, (user, body) -> {
-            FollowPlayerCommand command = body.toCommand(user);
+        return CommandDeclaration.prepared("follow-player", FollowPlayerRequest.class, (session, body) -> {
+            FollowPlayerCommand command = body.toCommand(session);
             return blocks.requireNotBlocked(command.followerId(), command.followedId())
                     .thenApply(_ -> command);
         });
@@ -188,27 +188,27 @@ public class ProfileCatalog {
     @Bean
     CommandDeclaration<UnfollowPlayerRequest> unfollowPlayer() {
         return CommandDeclaration.of("unfollow-player", UnfollowPlayerRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Effet symétrique (défis, abonnements, salons, appariement) ; les abonnements sont retirés. */
     @Bean
     CommandDeclaration<BlockPlayerRequest> blockPlayer() {
         return CommandDeclaration.of("block-player", BlockPlayerRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     @Bean
     CommandDeclaration<UnblockPlayerRequest> unblockPlayer() {
         return CommandDeclaration.of("unblock-player", UnblockPlayerRequest.class,
-                (user, body) -> body.toCommand(user));
+                (session, body) -> body.toCommand(session));
     }
 
     /** Pseudonyme en saisie ; le pseudonyme actuel du joueur est « disponible ». */
     @Bean
     QueryDeclaration<CheckPseudonymAvailabilityRequest> pseudonymAvailability() {
         return QueryDeclaration.one("pseudonym-availability", CheckPseudonymAvailabilityRequest.class, PseudonymAvailability.class)
-                .query((user, params) -> params.toQuery(user));
+                .query((session, params) -> params.toQuery(session));
     }
 
     /** Suivis en cours du joueur, les plus récents d'abord. */
@@ -229,6 +229,6 @@ public class ProfileCatalog {
     @Bean
     QueryDeclaration<QueryDeclaration.NoParams> blockedPlayers() {
         return QueryDeclaration.list("blocked-players", QueryDeclaration.NoParams.class, PlayerBlock.class)
-                .query((user, _) -> new RelationQuery.GetBlockedPlayersQuery(new PlayerIdentifier(user)));
+                .query((session, _) -> new RelationQuery.GetBlockedPlayersQuery(session.playerId()));
     }
 }

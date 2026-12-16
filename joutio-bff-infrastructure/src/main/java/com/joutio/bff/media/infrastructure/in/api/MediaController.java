@@ -5,9 +5,8 @@ import com.joutio.bff.media.domain.model.MediaFile;
 import com.joutio.bff.media.domain.model.MediaRightsDeclaration;
 import com.joutio.bff.media.domain.port.in.UploadMediaUseCase;
 import com.joutio.bff.media.domain.query.UploadedMedia;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.exception.BffError;
-import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.microservice.security.SecurityHelper;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
@@ -48,12 +47,13 @@ public class MediaController {
             @RequestPart("file") MultipartFile file,
             @RequestParam(name = "rightsDeclared", required = false) @Nullable Boolean rightsDeclared,
             @RequestParam(name = "termsVersion", required = false) @Nullable String termsVersion,
-            @RequestParam(name = "sourceNote", required = false) @Nullable String sourceNote) {
+            @RequestParam(name = "sourceNote", required = false) @Nullable String sourceNote,
+            SessionPlayer player) {
         MediaRightsDeclaration declaration = null;
         if (Boolean.TRUE.equals(rightsDeclared)) {
             declaration = new MediaRightsDeclaration(Instant.now(), termsVersion, sourceNote);
         }
-        UploadMediaCommand command = new UploadMediaCommand(new UserIdentifier(SecurityHelper.getUserId()),
+        UploadMediaCommand command = new UploadMediaCommand(player.userId(),
                 new MediaFile(contentOf(file)),
                 declaration);
         UploadedMedia media = uploadMedia.upload(command);

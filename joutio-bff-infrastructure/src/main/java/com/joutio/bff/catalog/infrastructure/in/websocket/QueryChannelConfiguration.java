@@ -2,7 +2,11 @@ package com.joutio.bff.catalog.infrastructure.in.websocket;
 
 import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
 import com.joutio.bff.catalog.domain.port.in.ResolveQueryUseCase;
+import com.joutio.bff.session.domain.model.SessionCredentials;
+import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.session.domain.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.bff.shared.domain.exception.BffError;
+import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.microservice.core.domain.exception.BaseProblem;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.slf4j.Logger;
@@ -51,16 +55,19 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
     public static final String ERROR_QUEUE = "/queue/queries";
 
     private final ObjectProvider<ResolveQueryUseCase> queries;
+    private final ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers;
     private final ObjectProvider<SimpMessagingTemplate> messagingTemplate;
     private final ObjectProvider<QuerySubscriptions> subscriptions;
     private final ObjectProvider<NotificationToasts> toasts;
 
     /** Fournisseurs paresseux : les configurers STOMP sont créés avant le bus de requêtes et le broker. */
     public QueryChannelConfiguration(ObjectProvider<ResolveQueryUseCase> queries,
-                                        ObjectProvider<SimpMessagingTemplate> messagingTemplate,
-                                        ObjectProvider<QuerySubscriptions> subscriptions,
-                                        ObjectProvider<NotificationToasts> toasts) {
+                                     ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers,
+                                     ObjectProvider<SimpMessagingTemplate> messagingTemplate,
+                                     ObjectProvider<QuerySubscriptions> subscriptions,
+                                     ObjectProvider<NotificationToasts> toasts) {
         this.queries = queries;
+        this.sessionPlayers = sessionPlayers;
         this.messagingTemplate = messagingTemplate;
         this.subscriptions = subscriptions;
         this.toasts = toasts;
@@ -77,7 +84,7 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new QueryChannelInterceptor(queries, messagingTemplate),
+        registration.interceptors(new QueryChannelInterceptor(queries, sessionPlayers, messagingTemplate),
                 new QueryBrokerTracker(subscriptions, toasts));
     }
 
@@ -134,10 +141,14 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
         private static final Logger logger = LoggerFactory.getLogger(QueryChannelInterceptor.class);
 
         private final ObjectProvider<ResolveQueryUseCase> queries;
+        private final ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers;
         private final ObjectProvider<SimpMessagingTemplate> messagingTemplate;
 
-        QueryChannelInterceptor(ObjectProvider<ResolveQueryUseCase> queries, ObjectProvider<SimpMessagingTemplate> messagingTemplate) {
+        QueryChannelInterceptor(ObjectProvider<ResolveQueryUseCase> queries,
+                                ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers,
+                                ObjectProvider<SimpMessagingTemplate> messagingTemplate) {
             this.queries = queries;
+            this.sessionPlayers = sessionPlayers;
             this.messagingTemplate = messagingTemplate;
         }
 
@@ -155,7 +166,7 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
                     return message;
                 }
                 Principal user = frame.getUser();
-                if (user != null && toastRecipient.get().equals(user.getName())) {
+                if (user != null && toastRecipient.get().equals(player(user).userId().value())) {
                     return message;
                 }
                 refusal = BffError.QUERY_FORBIDDEN.problem().with("query", destination);
@@ -187,7 +198,7 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
             Principal user = frame.getUser();
             if (target.isEmpty()) {
                 refusal = BffError.UNKNOWN_QUERY.problem().with("query", destination);
-            } else if (user == null || !target.get().source().canSubscribe(user.getName(), target.get().key())) {
+            } else if (user == null || !target.get().source().canSubscribe(player(user), target.get().key())) {
                 refusal = BffError.QUERY_FORBIDDEN.problem()
                         .with("query", destination)
                         .with("key", (target.get().key()));
@@ -207,6 +218,12 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
                 messagingTemplate.getObject().convertAndSendToUser(user.getName(), ERROR_QUEUE, payload);
             }
             return null;
+        }
+
+        /** Le joueur de la session STOMP ({@code Principal} posé par le SDK au {@code CONNECT}). */
+        private SessionPlayer player(Principal user) {
+            SessionCredentials credentials = SessionCredentials.player(new UserIdentifier(user.getName()));
+            return sessionPlayers.getObject().current(credentials);
         }
     }
 }

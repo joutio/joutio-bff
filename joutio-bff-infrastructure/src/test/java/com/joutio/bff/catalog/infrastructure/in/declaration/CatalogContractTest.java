@@ -12,7 +12,6 @@ import com.joutio.bff.moderation.domain.port.in.SearchAdminUsersUseCase;
 import com.joutio.bff.player.domain.port.in.CheckPlayerBlockUseCase;
 import com.joutio.bff.player.domain.port.in.EquipTitleUseCase;
 import com.joutio.bff.player.domain.port.in.UpdateAvatarUseCase;
-import com.joutio.bff.premium.domain.port.in.ReadPremiumUseCase;
 import com.joutio.bff.report.domain.port.in.LocateQuestionReportUseCase;
 import com.joutio.bff.report.domain.port.in.ReadQuestionReportUseCase;
 import com.joutio.bff.report.domain.port.in.ReportPlayerUseCase;
@@ -28,6 +27,7 @@ import com.joutio.bff.topic.domain.port.in.CreateQuestionUseCase;
 import com.joutio.bff.topic.domain.port.in.CreateTopicUseCase;
 import com.joutio.bff.topic.domain.port.in.ListEditorQuestionsUseCase;
 import com.joutio.bff.topic.domain.port.in.PrepareRequesterUseCase;
+import com.joutio.bff.topic.domain.port.in.ReadMemberPremiumUseCase;
 import com.joutio.bff.topic.domain.port.in.SuggestTopicsAndPlayersUseCase;
 import io.swagger.v3.core.util.Json;
 import org.junit.jupiter.api.Test;
@@ -62,7 +62,7 @@ class CatalogContractTest {
             // Les cas d'usage des préparations ne servent pas à décrire le contrat.
             List<Class<?>> useCases = List.of(
                     PrepareRequesterUseCase.class,
-                    ReadPremiumUseCase.class,
+                    ReadMemberPremiumUseCase.class,
                     CheckTopicQuotaUseCase.class,
                     CreateTopicUseCase.class,
                     CreateQuestionUseCase.class,

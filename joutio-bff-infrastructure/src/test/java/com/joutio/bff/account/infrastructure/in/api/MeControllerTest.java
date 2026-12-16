@@ -1,5 +1,6 @@
 package com.joutio.bff.account.infrastructure.in.api;
 
+import com.joutio.bff.session.TestSessions;
 import com.joutio.bff.account.domain.port.in.RequestAccountDeletionCodeUseCase;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.microservice.core.domain.model.security.JoutioPrincipal;
@@ -30,7 +31,8 @@ class MeControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new MeController(requestAccountDeletionCode)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new MeController(requestAccountDeletionCode))
+                .setCustomArgumentResolvers(TestSessions.resolver()).build();
         JoutioPrincipal principal = new JoutioPrincipal() {
             @Override
             public String getUserId() {

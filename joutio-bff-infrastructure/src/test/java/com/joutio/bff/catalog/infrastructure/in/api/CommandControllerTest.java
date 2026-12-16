@@ -4,7 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
 import com.joutio.bff.catalog.domain.port.in.SendCommandUseCase;
 import com.joutio.bff.catalog.domain.query.CommandResult;
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.shared.infrastructure.in.api.TestSecurity;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.AfterEach;
@@ -38,7 +39,7 @@ class CommandControllerTest {
     record ResetScoreCommand(String userId) {
     }
 
-    private static final Caller PLAYER = Caller.player("user-1");
+    private static final SessionPlayer PLAYER = TestSessions.player("user-1");
 
     private final SendCommandUseCase commands = mock(SendCommandUseCase.class);
     private final CommandBodyReader bodies = new CommandBodyReader(new ObjectMapper(),
@@ -47,7 +48,8 @@ class CommandControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new CommandController(commands, bodies)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new CommandController(commands, bodies))
+                .setCustomArgumentResolvers(TestSessions.resolver()).build();
         TestSecurity.authenticate("user-1");
     }
 
@@ -59,7 +61,7 @@ class CommandControllerTest {
     @Test
     void sends_the_body_read_for_the_current_player() throws Exception {
         CommandDeclaration<JoinRequest> join =
-                CommandDeclaration.of("join-room", JoinRequest.class, (user, body) -> new JoinRoomCommand(body.roomId(), user));
+                CommandDeclaration.of("join-room", JoinRequest.class, (session, body) -> new JoinRoomCommand(body.roomId(), session.userId().value()));
         doReturn(join).when(commands).command("join-room", PLAYER);
         when(commands.send(join, PLAYER, new JoinRequest("r1")))
                 .thenReturn(CompletableFuture.completedFuture(new CommandResult("r1")));
@@ -77,7 +79,7 @@ class CommandControllerTest {
 
     @Test
     void sends_a_command_without_body() throws Exception {
-        CommandDeclaration<Void> reset = CommandDeclaration.of("reset-score", ResetScoreCommand::new);
+        CommandDeclaration<Void> reset = CommandDeclaration.of("reset-score", session -> new ResetScoreCommand(session.userId().value()));
         doReturn(reset).when(commands).command("reset-score", PLAYER);
         when(commands.send(org.mockito.ArgumentMatchers.eq(reset), org.mockito.ArgumentMatchers.eq(PLAYER), isNull()))
                 .thenReturn(CompletableFuture.completedFuture(new CommandResult(null)));

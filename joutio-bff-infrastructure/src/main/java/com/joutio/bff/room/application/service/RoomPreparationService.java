@@ -80,7 +80,7 @@ public class RoomPreparationService implements CreateChallengeUseCase,
     /** Défi ou revanche : la partie d'origine n'est lue que pour une revanche. */
     @Override
     public CompletableFuture<RoomCommand.CreateRoomCommand> challenge(CreateChallengeCommand command) {
-        CompletableFuture<DuelistSnapshot> duelist = duelists.duelist(command.challengerId());
+        CompletableFuture<DuelistSnapshot> duelist = duelists.duelist(command.challenger());
         CompletableFuture<OpponentStatus> opponent = duelists.opponent(command.opponentId());
         CompletableFuture<PlayableTopic> topic = duelists.topic(command.topicId());
         CompletableFuture<Optional<RematchSource>> rematch = rematchSource(command.sourceGameId());
@@ -95,7 +95,7 @@ public class RoomPreparationService implements CreateChallengeUseCase,
 
     @Override
     public CompletableFuture<RoomCommand.CreateRoomCommand> open(CreateSharedRoomCommand command) {
-        CompletableFuture<DuelistSnapshot> duelist = duelists.duelist(command.initiatorId());
+        CompletableFuture<DuelistSnapshot> duelist = duelists.duelist(command.initiator());
         CompletableFuture<PlayableTopic> topic = duelists.topic(command.topicId());
         return duelist.thenCombine(topic, (snapshot, playable) ->
                 DuelistAggregate.from(snapshot).openSharedRoom(command, playable, Instant.now()));
@@ -103,7 +103,7 @@ public class RoomPreparationService implements CreateChallengeUseCase,
 
     @Override
     public CompletableFuture<RoomCommand.CreateRoomCommand> open(CreateBotRoomCommand command) {
-        CompletableFuture<DuelistSnapshot> duelist = duelists.duelist(command.initiatorId());
+        CompletableFuture<DuelistSnapshot> duelist = duelists.duelist(command.initiator());
         CompletableFuture<PlayableTopic> topic = duelists.topic(command.topicId());
         return duelist.thenCombine(topic, (snapshot, playable) ->
                 DuelistAggregate.from(snapshot).openBotRoom(command, playable, Instant.now()));

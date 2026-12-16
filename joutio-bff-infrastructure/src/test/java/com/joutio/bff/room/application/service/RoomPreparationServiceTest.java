@@ -1,5 +1,6 @@
 package com.joutio.bff.room.application.service;
 
+import com.joutio.bff.session.TestSessions;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.CreateBotRoomRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.CreateChallengeRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.CreateSharedRoomRequest;
@@ -64,7 +65,7 @@ class RoomPreparationServiceTest {
     @Test
     void a_challenge_reads_no_game_unless_it_is_a_rematch() {
         RoomCommand.CreateRoomCommand command =
-                service.challenge(new CreateChallengeRequest("topic-1", "opponent-1", null).toCommand("user-1")).join();
+                service.challenge(new CreateChallengeRequest("topic-1", "opponent-1", null).toCommand(TestSessions.player("user-1"))).join();
 
         assertThat(command.origin()).isEqualTo(RoomOrigin.CHALLENGE);
         assertThat(duelists.rematchReads).isEmpty();
@@ -77,7 +78,7 @@ class RoomPreparationServiceTest {
                 new GameSeat(new PlayerIdentifier("opponent-1"), false))));
 
         CreateChallengeRequest rematch = new CreateChallengeRequest("topic-1", "opponent-1", "game-1");
-        RoomCommand.CreateRoomCommand command = service.challenge(rematch.toCommand("user-1")).join();
+        RoomCommand.CreateRoomCommand command = service.challenge(rematch.toCommand(TestSessions.player("user-1"))).join();
 
         assertThat(command.origin()).isEqualTo(RoomOrigin.REMATCH);
         assertThat(duelists.rematchReads).containsExactly(new GameIdentifier("game-1"));
@@ -88,14 +89,14 @@ class RoomPreparationServiceTest {
         duelists.openRooms.add(OpenRoom.of(
                 TestRooms.room("room-1", "user-1", null, "topic-1", RoomOrigin.SHARED, RoomStatus.WAITING_PLAYERS)));
 
-        assertThatThrownBy(() -> service.open(new CreateSharedRoomRequest("topic-1").toCommand("user-1")).join())
+        assertThatThrownBy(() -> service.open(new CreateSharedRoomRequest("topic-1").toCommand(TestSessions.player("user-1"))).join())
                 .cause().is(problem(BffError.ROOM_ALREADY_OPEN_ON_TOPIC));
     }
 
     @Test
     void a_bot_room_is_prepared_on_a_playable_topic() {
         RoomCommand.CreateRoomCommand command =
-                service.open(new CreateBotRoomRequest("topic-1", null).toCommand("user-1")).join();
+                service.open(new CreateBotRoomRequest("topic-1", null).toCommand(TestSessions.player("user-1"))).join();
 
         assertThat(command.origin()).isEqualTo(RoomOrigin.BOT);
     }

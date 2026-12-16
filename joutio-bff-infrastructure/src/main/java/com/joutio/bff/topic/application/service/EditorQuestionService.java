@@ -24,7 +24,7 @@ public class EditorQuestionService implements ListEditorQuestionsUseCase {
 
     @Override
     public CompletableFuture<List<EditorQuestion>> editorQuestions(ListEditorQuestionsQuery query) {
-        return requesters.requester(query.caller())
+        return requesters.requester(query.player())
                 .thenCompose(requester -> topics.editorQuestions(query.topicId(), requester));
     }
 }

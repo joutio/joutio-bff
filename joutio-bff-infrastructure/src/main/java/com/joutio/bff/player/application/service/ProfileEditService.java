@@ -38,7 +38,11 @@ public class ProfileEditService implements UpdateAvatarUseCase, EquipTitleUseCas
         AvatarOptions options = command.avatarOptions();
         Optional<AvatarStyle> style = Optional.ofNullable(options).flatMap(avatarStyles::styleOf);
         return profiles.snapshot(command.playerId()).thenApply(snapshot ->
-                PlayerProfileAggregate.from(snapshot).changeAvatar(options, style, Instant.now()));
+                PlayerProfileAggregate.from(snapshot).changeAvatar(
+                        options,
+                        style,
+                        command.player().premium(),
+                        Instant.now()));
     }
 
     @Override

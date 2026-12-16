@@ -2,7 +2,6 @@ package com.joutio.bff.room.infrastructure.out.duelist;
 
 import com.joutio.bff.player.domain.port.out.PlayerProfilePort;
 import com.joutio.bff.player.domain.port.out.ProgressionPort;
-import com.joutio.bff.premium.domain.port.in.ReadPremiumUseCase;
 import com.joutio.bff.room.domain.model.DuelLimits;
 import com.joutio.bff.room.domain.model.DuelistSnapshot;
 import com.joutio.bff.room.domain.model.GameSeat;
@@ -12,6 +11,7 @@ import com.joutio.bff.room.domain.model.PlayableTopic;
 import com.joutio.bff.room.domain.model.RematchSource;
 import com.joutio.bff.room.domain.model.RoomRules;
 import com.joutio.bff.room.domain.port.out.DuelistPort;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.topic.domain.port.out.TopicReadPort;
 import com.joutio.game.domain.model.PlayerType;
 import com.joutio.game.domain.query.Game;
@@ -45,7 +45,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Compose l'état d'un duelliste et ce que vise sa création, lus chez leurs propriétaires en parallèle : Premium
- * (identity, par le contexte premium), salles (matchmaking), blocages et langue (player), Elo (progression), statut de
+ * (le joueur connecté, résolu par le contexte session), salles (matchmaking), blocages et langue (player), Elo (progression), statut de
  * l'adversaire (identity), sujet et couverture (theme), partie d'origine (game). Traduit les records servis en value
  * objects du contexte room.
  */
@@ -54,20 +54,17 @@ import java.util.concurrent.CompletableFuture;
 public class DuelistAdapter implements DuelistPort {
 
     private final QueryGateway queryGateway;
-    private final ReadPremiumUseCase premiums;
     private final PlayerProfilePort players;
     private final ProgressionPort progressions;
     private final TopicReadPort topics;
     private final DuelLimits limits;
 
     public DuelistAdapter(QueryGateway queryGateway,
-                          ReadPremiumUseCase premiums,
                           PlayerProfilePort players,
                           ProgressionPort progressions,
                           TopicReadPort topics,
                           DuelLimits limits) {
         this.queryGateway = queryGateway;
-        this.premiums = premiums;
         this.players = players;
         this.progressions = progressions;
         this.topics = topics;
@@ -76,10 +73,10 @@ public class DuelistAdapter implements DuelistPort {
 
     /** Une progression absente ou illisible ne bloque rien : Elo absent. */
     @Override
-    public CompletableFuture<DuelistSnapshot> duelist(PlayerIdentifier playerId) {
+    public CompletableFuture<DuelistSnapshot> duelist(SessionPlayer duelist) {
+        PlayerIdentifier playerId = new PlayerIdentifier(duelist.userId().value());
         com.joutio.player.domain.identifier.PlayerIdentifier player =
                 new com.joutio.player.domain.identifier.PlayerIdentifier(playerId.value());
-        CompletableFuture<Boolean> premium = premiums.premium(new UserIdentifier(playerId.value()));
         CompletableFuture<List<Room>> rooms = queryGateway.query(
                 new RoomQuery.GetRoomsByPlayerQuery(playerId),
                 QueryResponseTypes.multipleInstancesOf(Room.class));
@@ -89,10 +86,10 @@ public class DuelistAdapter implements DuelistPort {
         CompletableFuture<@Nullable DuelProgress> progression = progressions
                 .duelProgress(new com.joutio.progression.domain.identifier.PlayerIdentifier(playerId.value()))
                 .exceptionally(_ -> null);
-        return CompletableFuture.allOf(premium, rooms, blocked, settings, progression).thenApply(_ ->
+        return CompletableFuture.allOf(rooms, blocked, settings, progression).thenApply(_ ->
                 new DuelistSnapshot(
                         playerId,
-                        premium.join(),
+                        duelist.premium(),
                         limits,
                         rooms.join().stream().map(OpenRoom::of).toList(),
                         blockRelations(blocked.join()),

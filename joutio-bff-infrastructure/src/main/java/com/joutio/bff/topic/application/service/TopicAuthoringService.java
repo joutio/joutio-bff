@@ -33,13 +33,13 @@ public class TopicAuthoringService implements CreateTopicUseCase, CreateQuestion
 
     @Override
     public CompletableFuture<TopicCommand.CreateTopicCommand> create(CreateTopicCommand command) {
-        return authors.author(command.caller()).thenApply(snapshot ->
+        return authors.author(command.player()).thenApply(snapshot ->
                 AuthorAggregate.from(snapshot).proposeTopic(command, Instant.now()));
     }
 
     @Override
     public CompletableFuture<QuestionCommand.CreateQuestionCommand> create(CreateQuestionCommand command) {
-        CompletableFuture<AuthorSnapshot> author = authors.author(command.caller());
+        CompletableFuture<AuthorSnapshot> author = authors.author(command.player());
         CompletableFuture<Optional<TopicPlan>> plan = authors.topicPlan(command.topicId());
         CompletableFuture<TopicQuestions> questions = authors.questions(command.topicId());
         return CompletableFuture.allOf(author, plan, questions).thenApply(_ ->

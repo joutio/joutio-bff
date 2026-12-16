@@ -26,7 +26,7 @@ class CommandBodyReaderTest {
     private final CommandBodyReader bodies = new CommandBodyReader(json,
             Validation.buildDefaultValidatorFactory().getValidator());
     private final CommandDeclaration<JoinRequest> join =
-            CommandDeclaration.of("join-room", JoinRequest.class, (user, body) -> new JoinRoomCommand(body.roomId(), user));
+            CommandDeclaration.of("join-room", JoinRequest.class, (session, body) -> new JoinRoomCommand(body.roomId(), session.userId().value()));
 
     @Test
     void reads_a_valid_body() throws Exception {
@@ -35,7 +35,7 @@ class CommandBodyReaderTest {
 
     @Test
     void reads_nothing_for_a_command_without_body() {
-        assertThat(bodies.read(CommandDeclaration.of("reset-score", ResetScoreCommand::new), null)).isNull();
+        assertThat(bodies.read(CommandDeclaration.of("reset-score", session -> new ResetScoreCommand(session.userId().value())), null)).isNull();
     }
 
     @Test

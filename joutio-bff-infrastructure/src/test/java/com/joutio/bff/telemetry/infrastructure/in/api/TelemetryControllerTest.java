@@ -1,5 +1,6 @@
 package com.joutio.bff.telemetry.infrastructure.in.api;
 
+import com.joutio.bff.session.TestSessions;
 import com.joutio.bff.shared.infrastructure.in.api.TestSecurity;
 import com.joutio.bff.telemetry.domain.command.RecordClientErrorCommand;
 import com.joutio.bff.telemetry.domain.command.RecordProductEventCommand;
@@ -38,7 +39,8 @@ class TelemetryControllerTest {
     @BeforeEach
     void setUp() {
         TelemetryController controller = new TelemetryController(recordProductEvent, recordClientError);
-        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setCustomArgumentResolvers(TestSessions.resolver()).build();
         TestSecurity.authenticate(USER_ID);
     }
 

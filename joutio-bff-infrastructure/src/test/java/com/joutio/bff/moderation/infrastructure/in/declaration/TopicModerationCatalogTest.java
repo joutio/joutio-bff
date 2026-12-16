@@ -3,7 +3,8 @@ package com.joutio.bff.moderation.infrastructure.in.declaration;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.ResolveQuestionReportRequest;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.SuspendQuestionRequest;
 import com.joutio.bff.report.domain.port.in.ReadQuestionReportUseCase;
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.topic.FakeAuthorPort;
 import com.joutio.bff.topic.application.service.RequesterService;
 import com.joutio.theme.domain.command.QuestionCommand;
@@ -42,7 +43,7 @@ class TopicModerationCatalogTest {
     @Test
     void suspend_question_is_a_manual_suspension_by_staff() {
         Object command = catalog.suspendQuestion()
-                .command(new Caller("admin-1", true),
+                .command(TestSessions.admin("admin-1"),
                         new SuspendQuestionRequest("q1", "Contenu douteux"))
                 .toCompletableFuture()
                 .join();
@@ -64,7 +65,7 @@ class TopicModerationCatalogTest {
         when(reports.questionReport(reportId)).thenReturn(CompletableFuture.completedFuture(report));
 
         Object command = catalog.resolveQuestionReport(requesters, reports)
-                .command(Caller.player("u1"), new ResolveQuestionReportRequest("r1", null))
+                .command(TestSessions.player("u1"), new ResolveQuestionReportRequest("r1", null))
                 .toCompletableFuture()
                 .join();
 

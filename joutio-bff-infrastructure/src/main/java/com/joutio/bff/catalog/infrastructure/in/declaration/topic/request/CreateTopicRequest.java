@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.topic.request;
 
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.topic.domain.command.CreateTopicCommand;
 import com.joutio.bff.topic.domain.model.MediaUrlRules;
 import com.joutio.bff.topic.domain.model.TopicTextRules;
@@ -29,9 +29,9 @@ public record CreateTopicRequest(
         @Pattern(regexp = "^https?://.+", message = "doit être une URL http(s)") String imageUrl
 ) {
 
-    public CreateTopicCommand toCommand(Caller caller) {
+    public CreateTopicCommand toCommand(SessionPlayer player) {
         return new CreateTopicCommand(
-                caller,
+                player,
                 TopicTextRules.names(names),
                 TopicTextRules.frenchDescription(description),
                 category,

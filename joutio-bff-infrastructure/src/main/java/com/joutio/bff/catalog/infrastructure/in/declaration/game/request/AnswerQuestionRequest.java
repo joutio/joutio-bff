@@ -1,5 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.game.request;
 
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.game.domain.command.GameCommand;
 import com.joutio.game.domain.identifier.GameIdentifier;
 import com.joutio.game.domain.identifier.PlayerIdentifier;
@@ -22,10 +23,10 @@ public record AnswerQuestionRequest(@NotBlank String gameId, @NotNull @Min(1) @M
                                     @NotNull Choice choice, @Nullable @Min(0) Long clientElapsedMs) {
 
     /** La réponse, horodatée à réception. */
-    public GameCommand.AnswerQuestionCommand toCommand(String userId) {
+    public GameCommand.AnswerQuestionCommand toCommand(SessionPlayer player) {
         return new GameCommand.AnswerQuestionCommand(
                 new GameIdentifier(gameId),
-                new PlayerIdentifier(userId),
+                new PlayerIdentifier(player.userId().value()),
                 RoundIdentifier.values()[round - 1],
                 choice,
                 Instant.now(),

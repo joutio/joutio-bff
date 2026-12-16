@@ -3,9 +3,9 @@ package com.joutio.bff.catalog.application.service;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
 import com.joutio.bff.catalog.domain.port.in.RunReadUseCase;
 import com.joutio.bff.catalog.domain.port.out.CatalogBusPort;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.shared.domain.exception.BffProblem;
-import com.joutio.bff.shared.domain.model.Caller;
 import org.jmolecules.ddd.annotation.Service;
 
 import java.util.HashMap;
@@ -30,21 +30,21 @@ public class ReadService implements RunReadUseCase {
     }
 
     @Override
-    public QueryDeclaration<?> read(String name, Caller caller) {
+    public QueryDeclaration<?> read(String name, SessionPlayer player) {
         QueryDeclaration<?> read = reads.get(name);
         if (read == null) {
             throw BffError.UNKNOWN_QUERY.problem().with("query", name);
         }
-        if (read.adminOnly() && !caller.admin()) {
+        if (read.adminOnly() && !player.admin()) {
             throw BffError.QUERY_FORBIDDEN.problem().with("query", name);
         }
         return read;
     }
 
     @Override
-    public <P> CompletableFuture<Object> run(QueryDeclaration<P> read, Caller caller, P params) {
+    public <P> CompletableFuture<Object> run(QueryDeclaration<P> read, SessionPlayer player, P params) {
         try {
-            return bus.run(read, caller.userId(), params);
+            return bus.run(read, player, params);
         } catch (BffProblem problem) {
             return CompletableFuture.failedFuture(problem);
         }

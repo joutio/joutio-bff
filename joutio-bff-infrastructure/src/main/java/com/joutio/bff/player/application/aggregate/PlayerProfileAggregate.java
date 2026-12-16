@@ -2,7 +2,6 @@ package com.joutio.bff.player.application.aggregate;
 
 import com.joutio.bff.player.domain.model.AvatarStyle;
 import com.joutio.bff.player.domain.model.PlayerProfileSnapshot;
-import com.joutio.bff.player.domain.model.PremiumGrant;
 import com.joutio.bff.player.domain.model.TitleKey;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.player.domain.command.PlayerProfileCommand.UpdatePlayerAvatarCommand;
@@ -31,14 +30,12 @@ import java.util.Set;
 public final class PlayerProfileAggregate implements AggregateRoot<PlayerProfileAggregate, PlayerIdentifier> {
 
     private final PlayerIdentifier id;
-    private final @Nullable PremiumGrant premium;
     private final boolean micahRewarded;
     private final List<PlayerTitle> unlockedTitles;
     private final Set<PlayerIdentifier> blockRelations;
 
     private PlayerProfileAggregate(PlayerProfileSnapshot snapshot) {
         this.id = snapshot.playerId();
-        this.premium = snapshot.premium();
         this.micahRewarded = snapshot.micahRewarded();
         this.unlockedTitles = snapshot.unlockedTitles();
         this.blockRelations = snapshot.blockRelations();
@@ -68,26 +65,26 @@ public final class PlayerProfileAggregate implements AggregateRoot<PlayerProfile
     /**
      * Change l'avatar, ou l'efface sans options. Le style est lu dans les options ({@code style} vide : options
      * illisibles) : l'avatar de base est gratuit, Micah demande la récompense ou le Premium, Lorelei et Notionists le
-     * Premium.
+     * Premium ({@code premium} : le Premium effectif du joueur connecté).
      */
     public UpdatePlayerAvatarCommand changeAvatar(@Nullable AvatarOptions options,
                                                   Optional<AvatarStyle> style,
+                                                  boolean premium,
                                                   Instant at) {
         if (options == null) {
             return UpdatePlayerAvatarCommand.of(id, id, null, at);
         }
         AvatarStyle chosen = style.orElseThrow(BffError.INVALID_AVATAR_OPTIONS::problem);
-        boolean premiumActive = premiumAt(at);
         switch (chosen) {
             case BASE -> {
             }
             case MICAH -> {
-                if (!micahRewarded && !premiumActive) {
+                if (!micahRewarded && !premium) {
                     throw BffError.MICAH_LOCKED.problem();
                 }
             }
             case LORELEI, NOTIONISTS -> {
-                if (!premiumActive) {
+                if (!premium) {
                     throw BffError.PREMIUM_REQUIRED.problem();
                 }
             }
@@ -107,19 +104,12 @@ public final class PlayerProfileAggregate implements AggregateRoot<PlayerProfile
     }
 
     public PlayerProfileSnapshot snapshot() {
-        return new PlayerProfileSnapshot(id, premium, micahRewarded, unlockedTitles, blockRelations);
+        return new PlayerProfileSnapshot(id, micahRewarded, unlockedTitles, blockRelations);
     }
 
     @Override
     public PlayerIdentifier getId() {
         return id;
-    }
-
-    private boolean premiumAt(Instant at) {
-        if (premium == null) {
-            return false;
-        }
-        return premium.activeAt(at);
     }
 
     private void requireUnlocked(PlayerTitle title) {

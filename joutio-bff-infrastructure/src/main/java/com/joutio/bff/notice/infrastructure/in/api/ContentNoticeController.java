@@ -5,8 +5,8 @@ import com.joutio.bff.notice.domain.model.ClientAddress;
 import com.joutio.bff.notice.domain.port.in.SubmitContentNoticeUseCase;
 import com.joutio.bff.notice.infrastructure.in.api.request.SubmitContentNoticeRequest;
 import com.joutio.bff.notice.infrastructure.in.api.response.ContentNoticeReceipt;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.microservice.security.SecurityHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
@@ -17,10 +17,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Optional;
+
 /**
  * {@code /api/public/content-notices} — formulaire de notification de contenu illicite (landing « Signaler un contenu »,
  * app), **sans authentification** (exception actée du 2026-11-15, chaîne {@code PublicApiSecurityConfiguration}).
- * Répond {@code 202} avec l'identifiant de la notification, à rappeler dans tout échange.
+ * Un joueur connecté y est noté comme notifiant. Répond {@code 202} avec l'identifiant de la notification, à rappeler dans tout échange.
  */
 @RestController
 @RequestMapping("/api/public/content-notices")
@@ -35,8 +37,9 @@ public class ContentNoticeController {
 
     @PostMapping
     public ResponseEntity<ContentNoticeReceipt> submit(@Valid @RequestBody SubmitContentNoticeRequest request,
-                                                   HttpServletRequest http) {
-        UserIdentifier reporter = SecurityHelper.findUserId().map(UserIdentifier::new).orElse(null);
+                                                   HttpServletRequest http,
+                                                   Optional<SessionPlayer> player) {
+        UserIdentifier reporter = player.map(SessionPlayer::userId).orElse(null);
         ContentNoticeIdentifier id = submitContentNotice.submit(request.toCommand(reporter, clientAddress(http)));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ContentNoticeReceipt.of(id));
     }

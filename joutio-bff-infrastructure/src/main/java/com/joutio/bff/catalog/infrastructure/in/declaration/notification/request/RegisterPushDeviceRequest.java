@@ -1,5 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.notification.request;
 
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.notification.domain.command.PushDeviceCommand.RegisterPushDeviceCommand;
 import com.joutio.notification.domain.identifier.InstallationIdentifier;
 import com.joutio.notification.domain.identifier.PlayerIdentifier;
@@ -17,9 +18,9 @@ public record RegisterPushDeviceRequest(@NotBlank @Pattern(regexp = "[a-zA-Z0-9-
                                         @NotBlank @Size(max = PushToken.MAX_LENGTH) String token,
                                         @NotNull PushPlatform platform) {
 
-    public RegisterPushDeviceCommand toCommand(String userId) {
+    public RegisterPushDeviceCommand toCommand(SessionPlayer player) {
         return RegisterPushDeviceCommand.of(
-                new PlayerIdentifier(userId),
+                new PlayerIdentifier(player.userId().value()),
                 new InstallationIdentifier(installationId),
                 new PushToken(token),
                 platform,

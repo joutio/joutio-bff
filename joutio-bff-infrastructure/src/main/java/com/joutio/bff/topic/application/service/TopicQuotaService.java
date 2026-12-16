@@ -1,6 +1,6 @@
 package com.joutio.bff.topic.application.service;
 
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.topic.application.aggregate.AuthorAggregate;
 import com.joutio.bff.topic.domain.model.AuthorSnapshot;
 import com.joutio.bff.topic.domain.model.TopicPlan;
@@ -30,8 +30,8 @@ public class TopicQuotaService implements CheckTopicQuotaUseCase {
     }
 
     @Override
-    public CompletableFuture<Requester> ensureCanPublish(Caller caller, TopicIdentifier topicId) {
-        CompletableFuture<AuthorSnapshot> author = authors.author(caller);
+    public CompletableFuture<Requester> ensureCanPublish(SessionPlayer player, TopicIdentifier topicId) {
+        CompletableFuture<AuthorSnapshot> author = authors.author(player);
         CompletableFuture<Optional<TopicPlan>> plan = authors.topicPlan(topicId);
         CompletableFuture<TopicQuestions> questions = authors.questions(topicId);
         return CompletableFuture.allOf(author, plan, questions).thenApply(_ ->
@@ -39,22 +39,22 @@ public class TopicQuotaService implements CheckTopicQuotaUseCase {
     }
 
     @Override
-    public CompletableFuture<Requester> ensureTopicEditable(Caller caller, TopicIdentifier topicId) {
-        CompletableFuture<AuthorSnapshot> author = authors.author(caller);
+    public CompletableFuture<Requester> ensureTopicEditable(SessionPlayer player, TopicIdentifier topicId) {
+        CompletableFuture<AuthorSnapshot> author = authors.author(player);
         CompletableFuture<Optional<TopicPlan>> plan = authors.topicPlan(topicId);
         return author.thenCombine(plan, (snapshot, topic) -> AuthorAggregate.from(snapshot).edit(topic));
     }
 
     @Override
-    public CompletableFuture<Requester> ensureQuestionEditable(Caller caller, QuestionIdentifier questionId) {
-        CompletableFuture<AuthorSnapshot> author = authors.author(caller);
+    public CompletableFuture<Requester> ensureQuestionEditable(SessionPlayer player, QuestionIdentifier questionId) {
+        CompletableFuture<AuthorSnapshot> author = authors.author(player);
         CompletableFuture<Optional<TopicPlan>> plan = authors.questionTopicPlan(questionId);
         return author.thenCombine(plan, (snapshot, topic) -> AuthorAggregate.from(snapshot).edit(topic));
     }
 
     @Override
-    public CompletableFuture<Requester> ensureQuestionCanReturn(Caller caller, QuestionIdentifier questionId) {
-        CompletableFuture<AuthorSnapshot> author = authors.author(caller);
+    public CompletableFuture<Requester> ensureQuestionCanReturn(SessionPlayer player, QuestionIdentifier questionId) {
+        CompletableFuture<AuthorSnapshot> author = authors.author(player);
         CompletableFuture<Optional<TopicPlan>> plan = authors.questionTopicPlan(questionId);
         CompletableFuture<TopicQuestions> questions = plan.thenCompose(this::questionsOf);
         return CompletableFuture.allOf(author, plan, questions).thenApply(_ ->

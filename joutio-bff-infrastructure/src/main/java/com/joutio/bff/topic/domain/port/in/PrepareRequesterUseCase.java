@@ -1,6 +1,6 @@
 package com.joutio.bff.topic.domain.port.in;
 
-import com.joutio.bff.shared.domain.model.Caller;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.theme.domain.model.Requester;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
@@ -11,5 +11,5 @@ import java.util.concurrent.CompletableFuture;
 public interface PrepareRequesterUseCase {
 
     /** Le joueur connecté et son Premium ; un administrateur agit en staff. */
-    CompletableFuture<Requester> requester(Caller caller);
+    CompletableFuture<Requester> requester(SessionPlayer player);
 }

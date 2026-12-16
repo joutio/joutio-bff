@@ -1,6 +1,7 @@
 package com.joutio.bff.moderation.infrastructure.in.declaration.request;
 
 import com.joutio.bff.catalog.domain.model.ModerationNoteRules;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.theme.domain.command.QuestionCommand;
 import com.joutio.theme.domain.identifier.PlayerIdentifier;
 import com.joutio.theme.domain.identifier.QuestionIdentifier;
@@ -18,10 +19,10 @@ public record SuspendQuestionRequest(@NotBlank String questionId,
                                      @Nullable @Size(max = ModerationNote.MAX_LENGTH) String note) {
 
     /** L'administrateur agit en staff. */
-    public QuestionCommand.SuspendQuestionCommand toCommand(String adminId) {
+    public QuestionCommand.SuspendQuestionCommand toCommand(SessionPlayer admin) {
         return new QuestionCommand.SuspendQuestionCommand(
                 new QuestionIdentifier(questionId),
-                Requester.staff(new PlayerIdentifier(adminId)),
+                Requester.staff(new PlayerIdentifier(admin.userId().value())),
                 QuestionSuspensionReason.MANUAL,
                 ModerationNoteRules.topicNote(note),
                 null,

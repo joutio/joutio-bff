@@ -1,2 +1,2 @@
-/** Le compte connecté : comptes actifs, suppression du compte et purge de ses données. */
+/** Le compte du joueur : suppression du compte (code par e-mail) et purge de ses données. */
 package com.joutio.bff.account;

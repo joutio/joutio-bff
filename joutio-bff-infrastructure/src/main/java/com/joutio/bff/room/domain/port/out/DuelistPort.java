@@ -4,6 +4,7 @@ import com.joutio.bff.room.domain.model.DuelistSnapshot;
 import com.joutio.bff.room.domain.model.OpponentStatus;
 import com.joutio.bff.room.domain.model.PlayableTopic;
 import com.joutio.bff.room.domain.model.RematchSource;
+import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.matchmaking.domain.identifier.GameIdentifier;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
 import com.joutio.matchmaking.domain.identifier.TopicIdentifier;
@@ -17,8 +18,8 @@ import java.util.concurrent.CompletableFuture;
 @SecondaryPort
 public interface DuelistPort {
 
-    /** L'état du duelliste, ses lectures faites en parallèle. */
-    CompletableFuture<DuelistSnapshot> duelist(PlayerIdentifier playerId);
+    /** L'état du duelliste (le joueur connecté, avec son Premium), ses lectures faites en parallèle. */
+    CompletableFuture<DuelistSnapshot> duelist(SessionPlayer player);
 
     /** Le compte et le profil de l'adversaire d'un défi. */
     CompletableFuture<OpponentStatus> opponent(PlayerIdentifier opponentId);
