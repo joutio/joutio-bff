@@ -1,9 +1,9 @@
 package com.joutio.bff.session;
 
-import com.joutio.bff.session.domain.model.SessionCredentials;
-import com.joutio.bff.session.domain.model.SessionPlayer;
-import com.joutio.bff.session.domain.model.SessionStanding;
-import com.joutio.bff.session.application.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.account.domain.model.SessionCredentials;
+import com.joutio.bff.account.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionStanding;
+import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.bff.session.infrastructure.in.security.SessionPlayerArgumentResolver;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 

@@ -5,7 +5,7 @@ import com.joutio.bff.notice.domain.model.ClientAddress;
 import com.joutio.bff.notice.application.port.in.SubmitContentNoticeUseCase;
 import com.joutio.bff.notice.infrastructure.in.api.request.SubmitContentNoticeRequest;
 import com.joutio.bff.notice.infrastructure.in.api.response.ContentNoticeReceipt;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;

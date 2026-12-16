@@ -1,15 +1,20 @@
 package com.joutio.bff.session.domain.event;
 
-import com.joutio.bff.session.domain.model.PresenceChannel;
+import com.joutio.bff.session.domain.identifier.SessionIdentifier;
+import com.joutio.bff.session.domain.model.SessionChannel;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.jmolecules.event.types.DomainEvent;
 
-/**
- * Une session du joueur a ouvert un canal de présence.
- *
- * @param firstForPlayer aucune autre session du joueur n'avait ce canal ouvert
- */
+import java.util.Objects;
+
+/** Une session s'est abonnée à un canal de présence. */
 public record ChannelSubscribed(PlayerIdentifier playerId,
-                                PresenceChannel channel,
-                                boolean firstForPlayer) implements DomainEvent {
+                                SessionIdentifier sessionId,
+                                SessionChannel channel) implements DomainEvent {
+
+    public ChannelSubscribed {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(sessionId, "sessionId");
+        Objects.requireNonNull(channel, "channel");
+    }
 }

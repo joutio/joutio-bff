@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.domain.declaration;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 
 /**
  * Règle d'accès d'une requête, évaluée au {@code SUBSCRIBE} et à la lecture sur le joueur connecté : <b>locale, sans

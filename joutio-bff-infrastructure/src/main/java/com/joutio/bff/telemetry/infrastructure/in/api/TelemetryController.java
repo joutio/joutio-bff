@@ -1,6 +1,6 @@
 package com.joutio.bff.telemetry.infrastructure.in.api;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.telemetry.domain.model.TelemetryOutcome;
 import com.joutio.bff.telemetry.application.port.in.RecordClientErrorUseCase;
 import com.joutio.bff.telemetry.application.port.in.RecordProductEventUseCase;

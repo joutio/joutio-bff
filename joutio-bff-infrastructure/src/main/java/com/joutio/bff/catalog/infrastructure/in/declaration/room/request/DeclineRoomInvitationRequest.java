@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.room.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.matchmaking.domain.command.RoomCommand;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;

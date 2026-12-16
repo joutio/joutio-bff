@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.account.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.model.TermsVersion;
 import jakarta.validation.constraints.NotBlank;

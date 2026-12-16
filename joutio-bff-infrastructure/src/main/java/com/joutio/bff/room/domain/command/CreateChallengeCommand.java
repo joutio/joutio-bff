@@ -1,6 +1,6 @@
 package com.joutio.bff.room.domain.command;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.matchmaking.domain.identifier.GameIdentifier;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
 import com.joutio.matchmaking.domain.identifier.TopicIdentifier;

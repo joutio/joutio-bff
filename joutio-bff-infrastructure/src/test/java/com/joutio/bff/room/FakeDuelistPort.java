@@ -7,7 +7,7 @@ import com.joutio.bff.room.domain.model.OpponentStatus;
 import com.joutio.bff.room.domain.model.PlayableTopic;
 import com.joutio.bff.room.domain.model.RematchSource;
 import com.joutio.bff.room.application.port.out.DuelistPort;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.identity.domain.model.AccountStatus;
 import com.joutio.matchmaking.domain.identifier.GameIdentifier;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;

@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.topic.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.topic.domain.command.CreateQuestionCommand;
 import com.joutio.bff.topic.domain.model.MediaUrlRules;
 import com.joutio.bff.topic.domain.model.QuestionContentRules;

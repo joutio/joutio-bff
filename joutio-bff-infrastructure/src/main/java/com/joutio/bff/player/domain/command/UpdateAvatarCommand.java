@@ -1,6 +1,6 @@
 package com.joutio.bff.player.domain.command;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.model.AvatarOptions;
 import org.jmolecules.architecture.cqrs.Command;

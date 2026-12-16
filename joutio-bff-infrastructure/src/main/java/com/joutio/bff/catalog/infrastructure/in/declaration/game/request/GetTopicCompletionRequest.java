@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.game.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.game.domain.identifier.PlayerIdentifier;
 import com.joutio.game.domain.identifier.TopicIdentifier;
 import com.joutio.game.domain.query.GameQuery;

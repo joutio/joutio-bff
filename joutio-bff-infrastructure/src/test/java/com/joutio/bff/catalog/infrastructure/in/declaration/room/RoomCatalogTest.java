@@ -6,7 +6,7 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.CancelR
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.DeclineRoomInvitationRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.RemindRoomRequest;
 import com.joutio.bff.session.TestSessions;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.matchmaking.domain.command.RoomCommand;
 import com.joutio.matchmaking.domain.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;

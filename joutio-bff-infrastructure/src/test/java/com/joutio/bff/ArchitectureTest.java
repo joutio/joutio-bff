@@ -49,6 +49,7 @@ import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import org.jmolecules.archunit.JMoleculesDddRules;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.AggregateRoot;
+import org.jmolecules.ddd.types.Entity;
 import org.jmolecules.ddd.types.Identifier;
 import org.jmolecules.ddd.types.ValueObject;
 import org.jmolecules.event.types.DomainEvent;
@@ -185,6 +186,22 @@ class ArchitectureTest {
     static final ArchRule aggregatePackage = classes().that().resideInAPackage("com.joutio.bff.*.application.aggregate..")
             .and().areTopLevelClasses()
             .should().beAssignableTo(AggregateRoot.class);
+
+    @ArchTest
+    static final ArchRule entities = classes().that().resideInAPackage("com.joutio.bff.*.application.entity..")
+            .and().areTopLevelClasses()
+            .should().beAssignableTo(Entity.class)
+            .andShould().haveSimpleNameEndingWith("Entity")
+            .because("une entité interne d'agrégat vit dans application/entity (la racine est en application/aggregate), "
+                    + "implémente Entity<Agrégat, Identifiant> et porte le suffixe Entity");
+
+    @ArchTest
+    static final ArchRule internalEntitiesLiveInEntityPackage = classes().that().areAssignableTo(Entity.class)
+            .and().areNotAssignableTo(AggregateRoot.class).and().areNotInterfaces()
+            .and().resideInAPackage("com.joutio.bff..")
+            .should().resideInAPackage("com.joutio.bff.*.application.entity..")
+            .because("une entité interne vit à côté des racines, dans application/entity, jamais dans domain/ "
+                    + "(qui ne connaît pas l'application) ni dans l'infrastructure");
 
     @ArchTest
     static final ArchRule identifiers = classes().that().resideInAPackage("com.joutio.bff.*.domain.identifier..")
@@ -428,14 +445,15 @@ class ArchitectureTest {
     }
 
     private static ArchCondition<JavaClass> beValueObjectEnumOrRules() {
-        return new ArchCondition<>("be a ValueObject record, an enum or XxxRules constants") {
+        return new ArchCondition<>("be a ValueObject record, a ValueObject sealed interface, an enum or XxxRules constants") {
             @Override
             public void check(JavaClass type, ConditionEvents events) {
-                boolean valueObject = type.isRecord() && type.isAssignableTo(ValueObject.class);
+                boolean valueObjectRecord = type.isRecord() && type.isAssignableTo(ValueObject.class);
+                boolean valueObjectInterface = type.isInterface() && type.isAssignableTo(ValueObject.class);
                 boolean rules = type.getSimpleName().endsWith("Rules") && !type.isRecord();
-                if (!valueObject && !type.isEnum() && !rules) {
+                if (!valueObjectRecord && !valueObjectInterface && !type.isEnum() && !rules) {
                     events.add(SimpleConditionEvent.violated(type, type.getName()
-                            + " is neither a ValueObject record, an enum nor XxxRules constants"));
+                            + " is neither a ValueObject record or interface, an enum nor XxxRules constants"));
                 }
             }
         };

@@ -1,7 +1,7 @@
 package com.joutio.bff.session.infrastructure.in.security;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
-import com.joutio.bff.session.application.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.account.domain.model.SessionPlayer;
+import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.core.MethodParameter;
 import org.springframework.web.bind.support.WebDataBinderFactory;

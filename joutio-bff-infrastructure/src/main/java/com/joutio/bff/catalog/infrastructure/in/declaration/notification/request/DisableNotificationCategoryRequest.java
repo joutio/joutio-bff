@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.notification.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.notification.domain.command.NotificationPreferenceCommand.DisableNotificationCategoryCommand;
 import com.joutio.notification.domain.identifier.PlayerIdentifier;
 import com.joutio.notification.domain.model.NotificationCategory;

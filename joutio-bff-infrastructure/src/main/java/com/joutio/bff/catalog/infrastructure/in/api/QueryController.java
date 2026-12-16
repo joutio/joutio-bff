@@ -4,7 +4,7 @@ import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
 import com.joutio.bff.catalog.domain.model.QueryValue;
 import com.joutio.bff.catalog.application.port.in.ReadQueryUseCase;
 import com.joutio.bff.catalog.application.port.in.RunReadUseCase;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;

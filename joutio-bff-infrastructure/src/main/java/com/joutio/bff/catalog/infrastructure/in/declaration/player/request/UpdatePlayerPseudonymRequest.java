@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.player.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.player.domain.command.PlayerProfileCommand.UpdatePlayerPseudonymCommand;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.model.Pseudonym;

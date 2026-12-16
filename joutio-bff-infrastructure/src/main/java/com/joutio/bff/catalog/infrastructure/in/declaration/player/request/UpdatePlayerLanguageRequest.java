@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.player.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.player.domain.command.PlayerSettingsCommand.UpdatePlayerLanguageCommand;
 import com.joutio.player.domain.identifier.PlayerIdentifier;

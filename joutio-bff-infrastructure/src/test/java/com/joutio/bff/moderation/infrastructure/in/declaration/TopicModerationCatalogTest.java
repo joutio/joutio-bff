@@ -4,7 +4,7 @@ import com.joutio.bff.moderation.infrastructure.in.declaration.request.ResolveQu
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.SuspendQuestionRequest;
 import com.joutio.bff.report.application.port.in.ReadQuestionReportUseCase;
 import com.joutio.bff.session.TestSessions;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.topic.FakeAuthorPort;
 import com.joutio.bff.topic.application.service.RequesterService;
 import com.joutio.theme.domain.command.QuestionCommand;

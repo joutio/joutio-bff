@@ -1,6 +1,6 @@
 package com.joutio.bff.topic.application.port.in;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.theme.domain.model.Requester;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 

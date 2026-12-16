@@ -1,7 +1,7 @@
 package com.joutio.bff.report.infrastructure.in.declaration.request;
 
 import com.joutio.bff.report.domain.command.ReportPlayerCommand;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.model.OptionalTextRules;
 import com.joutio.game.domain.identifier.GameIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;

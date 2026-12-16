@@ -2,9 +2,9 @@ package com.joutio.bff.catalog.infrastructure.in.websocket;
 
 import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
 import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
-import com.joutio.bff.session.domain.model.SessionCredentials;
-import com.joutio.bff.session.domain.model.SessionPlayer;
-import com.joutio.bff.session.application.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.account.domain.model.SessionCredentials;
+import com.joutio.bff.account.domain.model.SessionPlayer;
+import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.microservice.core.domain.exception.BaseProblem;
@@ -166,7 +166,9 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
                     return message;
                 }
                 Principal user = frame.getUser();
-                if (user != null && toastRecipient.get().equals(player(user).userId().value())) {
+                SessionPlayer sessionPlayer = user == null ? null : player(user);
+                if (sessionPlayer != null && sessionPlayer.allowed()
+                        && toastRecipient.get().equals(sessionPlayer.userId().value())) {
                     return message;
                 }
                 refusal = BffError.QUERY_FORBIDDEN.problem().with("query", destination);
@@ -196,9 +198,11 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
                 return message;
             }
             Principal user = frame.getUser();
+            SessionPlayer sessionPlayer = user == null ? null : player(user);
             if (target.isEmpty()) {
                 refusal = BffError.UNKNOWN_QUERY.problem().with("query", destination);
-            } else if (user == null || !target.get().source().canSubscribe(player(user), target.get().key())) {
+            } else if (sessionPlayer == null || !sessionPlayer.allowed()
+                    || !target.get().source().canSubscribe(sessionPlayer, target.get().key())) {
                 refusal = BffError.QUERY_FORBIDDEN.problem()
                         .with("query", destination)
                         .with("key", (target.get().key()));

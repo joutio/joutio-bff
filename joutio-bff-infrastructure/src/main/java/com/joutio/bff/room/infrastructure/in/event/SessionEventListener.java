@@ -3,11 +3,13 @@ package com.joutio.bff.room.infrastructure.in.event;
 import com.joutio.bff.room.application.port.in.CancelMatchmakingUseCase;
 import com.joutio.bff.room.application.port.in.EnterRoomUseCase;
 import com.joutio.bff.room.application.port.in.LeaveRoomUseCase;
-import com.joutio.bff.room.domain.model.RoomChannelRules;
+import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
 import com.joutio.bff.session.domain.event.ChannelSubscribed;
 import com.joutio.bff.session.domain.event.ChannelUnsubscribed;
 import com.joutio.bff.session.domain.event.SessionClosed;
-import com.joutio.bff.session.domain.model.PresenceChannel;
+import com.joutio.bff.session.domain.model.MatchmakingChannel;
+import com.joutio.bff.session.domain.model.RoomChannel;
+import com.joutio.bff.session.domain.model.SessionChannel;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
 import com.joutio.matchmaking.domain.model.MatchmakingCancelReason;
 import com.joutio.matchmaking.domain.model.RoomLeaveReason;
@@ -16,9 +18,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Les événements des sessions traduits en présence dans une salle ou une recherche : premier abonnement au canal d'une
- * salle, entrée ; dernier désabonnement, sortie {@code LEFT} ou annulation {@code PLAYER_LEFT} ; session fermée,
- * sortie {@code OFFLINE} et annulation pour chaque canal qu'elle laisse.
+ * Les faits de session traduits en présence dans une salle ou une recherche, avec le port de lecture du contexte
+ * session : un abonnement au canal d'une salle demande l'entrée (commande idempotente côté matchmaking) ; un
+ * désabonnement ou une session fermée ne sort le joueur que si aucune de ses sessions ne tient plus le canal.
  */
 @Component
 @PrimaryAdapter
@@ -27,44 +29,52 @@ public class SessionEventListener {
     private final EnterRoomUseCase enterRoom;
     private final LeaveRoomUseCase leaveRoom;
     private final CancelMatchmakingUseCase cancelMatchmaking;
+    private final CheckChannelSubscriptionUseCase subscriptions;
 
     public SessionEventListener(EnterRoomUseCase enterRoom,
                                 LeaveRoomUseCase leaveRoom,
-                                CancelMatchmakingUseCase cancelMatchmaking) {
+                                CancelMatchmakingUseCase cancelMatchmaking,
+                                CheckChannelSubscriptionUseCase subscriptions) {
         this.enterRoom = enterRoom;
         this.leaveRoom = leaveRoom;
         this.cancelMatchmaking = cancelMatchmaking;
+        this.subscriptions = subscriptions;
     }
 
     @EventListener
-    public void onChannelSubscribed(ChannelSubscribed event) {
-        if (event.firstForPlayer()) {
-            PlayerIdentifier playerId = playerOf(event.playerId());
-            RoomChannelRules.roomOf(event.channel()).ifPresent(roomId -> enterRoom.enter(roomId, playerId));
+    public void on(ChannelSubscribed event) {
+        if (event.channel() instanceof RoomChannel room) {
+            enterRoom.enter(room.roomId(), matchmakingPlayerOf(event.playerId()));
         }
     }
 
     @EventListener
-    public void onChannelUnsubscribed(ChannelUnsubscribed event) {
-        if (event.lastForPlayer()) {
-            leave(event.channel(), playerOf(event.playerId()), RoomLeaveReason.LEFT);
+    public void on(ChannelUnsubscribed event) {
+        if (!subscriptions.isSubscribed(event.playerId(), event.channel())) {
+            leave(event.channel(), matchmakingPlayerOf(event.playerId()), RoomLeaveReason.LEFT);
         }
     }
 
     @EventListener
-    public void onSessionClosed(SessionClosed event) {
-        PlayerIdentifier playerId = playerOf(event.playerId());
-        event.leftChannels().forEach(channel -> leave(channel, playerId, RoomLeaveReason.OFFLINE));
+    public void on(SessionClosed event) {
+        for (SessionChannel channel : event.closedChannels()) {
+            if (!subscriptions.isSubscribed(event.playerId(), channel)) {
+                leave(channel, matchmakingPlayerOf(event.playerId()), RoomLeaveReason.OFFLINE);
+            }
+        }
     }
 
-    private void leave(PresenceChannel channel, PlayerIdentifier playerId, RoomLeaveReason reason) {
-        RoomChannelRules.roomOf(channel).ifPresent(roomId -> leaveRoom.leave(roomId, playerId, reason));
-        RoomChannelRules.ticketOf(channel).ifPresent(ticketId ->
-                cancelMatchmaking.cancel(ticketId, playerId, MatchmakingCancelReason.PLAYER_LEFT));
+    private void leave(SessionChannel channel, PlayerIdentifier playerId, RoomLeaveReason reason) {
+        switch (channel) {
+            case RoomChannel room -> leaveRoom.leave(room.roomId(), playerId, reason);
+            case MatchmakingChannel ticket ->
+                    cancelMatchmaking.cancel(ticket.ticketId(), playerId, MatchmakingCancelReason.PLAYER_LEFT);
+        }
     }
 
     /** Le joueur tel que matchmaking le nomme. */
-    private static PlayerIdentifier playerOf(com.joutio.player.domain.identifier.PlayerIdentifier playerId) {
+    private static PlayerIdentifier matchmakingPlayerOf(
+            com.joutio.player.domain.identifier.PlayerIdentifier playerId) {
         return new PlayerIdentifier(playerId.value());
     }
 }

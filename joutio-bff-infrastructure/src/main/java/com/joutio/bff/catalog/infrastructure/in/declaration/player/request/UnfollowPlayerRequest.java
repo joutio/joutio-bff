@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.player.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.player.domain.command.PlayerFollowCommand.UnfollowPlayerCommand;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import jakarta.validation.constraints.NotBlank;

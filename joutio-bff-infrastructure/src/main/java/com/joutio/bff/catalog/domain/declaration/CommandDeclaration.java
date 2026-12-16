@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.domain.declaration;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;

@@ -2,7 +2,7 @@ package com.joutio.bff.catalog.application.port.in;
 
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
 import com.joutio.bff.catalog.domain.query.CommandResult;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 import org.jspecify.annotations.Nullable;
 

@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.topic.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.player.domain.command.PlayerTopicFollowCommand.FollowTopicCommand;
 import com.joutio.theme.domain.identifier.TopicIdentifier;
 import jakarta.validation.constraints.NotBlank;

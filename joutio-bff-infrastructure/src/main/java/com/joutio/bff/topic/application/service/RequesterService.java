@@ -1,6 +1,6 @@
 package com.joutio.bff.topic.application.service;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.topic.application.aggregate.Author;
 import com.joutio.bff.topic.application.port.in.PrepareRequesterUseCase;
 import com.joutio.bff.topic.application.port.in.ReadMemberPremiumUseCase;

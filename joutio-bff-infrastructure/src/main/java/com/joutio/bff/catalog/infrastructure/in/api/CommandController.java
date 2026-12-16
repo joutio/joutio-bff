@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
 import com.joutio.bff.catalog.application.port.in.SendCommandUseCase;
 import com.joutio.bff.catalog.domain.query.CommandResult;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.PathVariable;

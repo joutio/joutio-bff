@@ -1,6 +1,6 @@
 package com.joutio.bff.session.infrastructure.in.security;
 
-import com.joutio.bff.session.domain.model.SessionCredentials;
+import com.joutio.bff.account.domain.model.SessionCredentials;
 import com.joutio.bff.shared.infrastructure.config.AdminRole;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.microservice.security.SecurityHelper;

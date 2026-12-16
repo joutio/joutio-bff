@@ -7,7 +7,7 @@ import com.joutio.bff.player.domain.command.UpdateAvatarCommand;
 import com.joutio.bff.player.domain.model.TitleKey;
 import com.joutio.bff.player.infrastructure.out.avatar.AvatarStyleAdapter;
 import com.joutio.bff.session.TestSessions;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.player.domain.command.PlayerProfileCommand.UpdatePlayerAvatarCommand;
 import com.joutio.player.domain.command.PlayerProfileCommand.UpdatePlayerEquippedTitleCommand;

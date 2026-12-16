@@ -1,7 +1,7 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.notification.request;
 
 import com.joutio.bff.catalog.domain.model.NotificationSearchRules;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.notification.domain.identifier.PlayerIdentifier;
 import com.joutio.notification.domain.query.NotificationQuery;
 import jakarta.validation.constraints.Max;

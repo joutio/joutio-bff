@@ -1,6 +1,6 @@
 package com.joutio.bff.moderation.infrastructure.in.declaration.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.theme.domain.command.TopicCommand;
 import com.joutio.theme.domain.identifier.PlayerIdentifier;
 import com.joutio.theme.domain.identifier.TopicIdentifier;

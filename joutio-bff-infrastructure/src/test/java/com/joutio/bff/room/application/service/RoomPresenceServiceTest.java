@@ -4,7 +4,7 @@ import com.joutio.bff.room.FakeDuelistPort;
 import com.joutio.bff.room.application.port.out.RoomRefusalPort;
 import com.joutio.bff.room.domain.model.RoomRefusal;
 import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
-import com.joutio.bff.session.domain.model.PresenceChannel;
+import com.joutio.bff.session.domain.model.RoomChannel;
 import com.joutio.matchmaking.domain.command.RoomCommand;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
@@ -56,7 +56,7 @@ class RoomPresenceServiceTest {
 
     private static final RoomIdentifier ROOM = new RoomIdentifier("room-1");
     private static final PlayerIdentifier PLAYER = new PlayerIdentifier("user-1");
-    private static final PresenceChannel ROOM_SCREEN = new PresenceChannel("/topic/rooms/room-1/presence");
+    private static final RoomChannel ROOM_SCREEN = new RoomChannel(ROOM);
 
     private final QueryGateway queryGateway = mock(QueryGateway.class);
     private final CommandGateway commandGateway = mock(CommandGateway.class);

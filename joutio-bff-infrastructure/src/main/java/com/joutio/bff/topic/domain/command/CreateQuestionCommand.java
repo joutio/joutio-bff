@@ -1,6 +1,6 @@
 package com.joutio.bff.topic.domain.command;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.theme.domain.identifier.TopicIdentifier;
 import com.joutio.theme.domain.model.MediaUrl;
 import com.joutio.theme.domain.model.QuestionChoice;

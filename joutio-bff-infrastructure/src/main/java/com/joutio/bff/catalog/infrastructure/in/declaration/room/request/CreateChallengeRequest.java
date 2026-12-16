@@ -1,7 +1,7 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.room.request;
 
 import com.joutio.bff.room.domain.command.CreateChallengeCommand;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.model.OptionalTextRules;
 import com.joutio.matchmaking.domain.identifier.GameIdentifier;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;

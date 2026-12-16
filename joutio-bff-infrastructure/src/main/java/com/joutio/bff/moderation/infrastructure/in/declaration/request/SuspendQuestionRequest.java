@@ -1,7 +1,7 @@
 package com.joutio.bff.moderation.infrastructure.in.declaration.request;
 
 import com.joutio.bff.catalog.domain.model.ModerationNoteRules;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.theme.domain.command.QuestionCommand;
 import com.joutio.theme.domain.identifier.PlayerIdentifier;
 import com.joutio.theme.domain.identifier.QuestionIdentifier;

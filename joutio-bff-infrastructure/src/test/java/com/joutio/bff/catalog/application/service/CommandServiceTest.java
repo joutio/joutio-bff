@@ -5,7 +5,7 @@ import com.joutio.bff.catalog.application.port.out.CatalogBusPort;
 import com.joutio.bff.catalog.domain.query.CommandResult;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.session.TestSessions;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
 import org.junit.jupiter.api.Test;
 

@@ -1,7 +1,7 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.topic.request;
 
 import com.joutio.bff.leaderboard.domain.model.ReadTopicRankQuery;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.leaderboard.domain.identifier.PlayerIdentifier;
 import com.joutio.leaderboard.domain.identifier.TopicIdentifier;
 import jakarta.validation.constraints.NotBlank;

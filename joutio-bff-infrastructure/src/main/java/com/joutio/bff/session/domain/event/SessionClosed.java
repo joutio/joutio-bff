@@ -1,19 +1,24 @@
 package com.joutio.bff.session.domain.event;
 
-import com.joutio.bff.session.domain.model.PresenceChannel;
+import com.joutio.bff.session.domain.identifier.SessionIdentifier;
+import com.joutio.bff.session.domain.model.SessionChannel;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.jmolecules.event.types.DomainEvent;
 
-import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 /**
- * Une session du joueur s'est fermée (après la grâce de déconnexion, ou pod mort).
- *
- * @param leftChannels les canaux de la session qu'aucune autre session du joueur n'a ouverts
+ * Une session STOMP s'est fermée : les canaux qu'elle tenait sont libérés. Ce que cette fermeture change pour la
+ * présence du joueur ou d'une salle est une conséquence calculée par l'application.
  */
-public record SessionClosed(PlayerIdentifier playerId, List<PresenceChannel> leftChannels) implements DomainEvent {
+public record SessionClosed(PlayerIdentifier playerId,
+                            SessionIdentifier sessionId,
+                            Set<SessionChannel> closedChannels) implements DomainEvent {
 
     public SessionClosed {
-        leftChannels = List.copyOf(leftChannels);
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(sessionId, "sessionId");
+        closedChannels = Set.copyOf(Objects.requireNonNull(closedChannels, "closedChannels"));
     }
 }

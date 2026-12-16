@@ -7,7 +7,7 @@ import com.joutio.bff.notice.application.port.in.DecideContentNoticeUseCase;
 import com.joutio.bff.notice.application.port.in.SearchContentNoticesUseCase;
 import com.joutio.bff.notice.domain.query.ContentNoticeEntry;
 import com.joutio.bff.notice.domain.query.ContentNoticeSummary;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import jakarta.validation.Valid;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.http.ResponseEntity;

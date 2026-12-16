@@ -9,7 +9,7 @@ import com.joutio.bff.room.domain.model.PlayableTopic;
 import com.joutio.bff.room.domain.model.RematchSource;
 import com.joutio.bff.room.domain.model.RoomRules;
 import com.joutio.bff.room.application.port.out.DuelistPort;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.game.domain.model.PlayerType;
 import com.joutio.game.domain.query.Game;
 import com.joutio.game.domain.query.GameParticipant;

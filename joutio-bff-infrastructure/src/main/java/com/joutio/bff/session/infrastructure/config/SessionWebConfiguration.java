@@ -1,6 +1,6 @@
 package com.joutio.bff.session.infrastructure.config;
 
-import com.joutio.bff.session.application.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.bff.session.infrastructure.in.security.SessionPlayerArgumentResolver;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Configuration;

@@ -9,7 +9,7 @@ import com.joutio.bff.moderation.application.service.AdminUserSearchService;
 import com.joutio.bff.moderation.infrastructure.in.declaration.UserModerationCatalog;
 import com.joutio.bff.moderation.infrastructure.out.identity.AdminUserAdapter;
 import com.joutio.bff.session.TestSessions;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.game.domain.query.GameQuery;
 import com.joutio.identity.domain.query.AdminUser;
 import com.joutio.microservice.core.infrastructure.in.api.request.FilterRequest;

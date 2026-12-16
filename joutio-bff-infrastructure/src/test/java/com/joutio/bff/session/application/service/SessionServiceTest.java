@@ -1,239 +1,158 @@
 package com.joutio.bff.session.application.service;
 
-import com.joutio.bff.session.application.aggregate.Session;
-import com.joutio.bff.session.application.port.out.PlayerPresencePort;
+import com.joutio.bff.session.application.aggregate.PlayerSessions;
 import com.joutio.bff.session.application.port.out.SessionEventPort;
 import com.joutio.bff.session.application.port.out.Sessions;
+import com.joutio.bff.session.domain.command.CloseSessionCommand;
+import com.joutio.bff.session.domain.command.OpenSessionCommand;
+import com.joutio.bff.session.domain.command.SubscribeChannelCommand;
+import com.joutio.bff.session.domain.command.UnsubscribeChannelCommand;
 import com.joutio.bff.session.domain.event.ChannelSubscribed;
 import com.joutio.bff.session.domain.event.ChannelUnsubscribed;
 import com.joutio.bff.session.domain.event.SessionClosed;
+import com.joutio.bff.session.domain.event.SessionOpened;
 import com.joutio.bff.session.domain.identifier.SessionIdentifier;
-import com.joutio.bff.session.domain.identifier.SubscriptionIdentifier;
-import com.joutio.bff.session.domain.model.ChannelSubscription;
-import com.joutio.bff.session.domain.model.PresenceChannel;
-import com.joutio.bff.session.domain.model.SessionInstance;
+import com.joutio.bff.session.domain.model.MatchmakingChannel;
+import com.joutio.bff.session.domain.model.RoomChannel;
+import com.joutio.bff.session.domain.model.SessionChannel;
+import com.joutio.matchmaking.domain.identifier.MatchmakingIdentifier;
+import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.jmolecules.event.types.DomainEvent;
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
-/** Le joueur est en ligne tant qu'il a une session ; ses canaux partent en événements, premier et dernier compris. */
+/** Le service publie les faits de l'agrégat, sans calculer de conséquence inter-contextes. */
 class SessionServiceTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-16T10:00:00Z");
     private static final PlayerIdentifier PLAYER = new PlayerIdentifier("u1");
     private static final SessionIdentifier S1 = new SessionIdentifier("s1");
     private static final SessionIdentifier S2 = new SessionIdentifier("s2");
-    private static final SubscriptionIdentifier SUB_1 = new SubscriptionIdentifier("sub-1");
-    private static final SubscriptionIdentifier SUB_2 = new SubscriptionIdentifier("sub-2");
-    private static final PresenceChannel ROOM = new PresenceChannel("/topic/rooms/r1/presence");
-    private static final SessionInstance POD = SessionInstance.of("joutio-bff", "pod-1");
-    private static final SessionInstance DEAD_POD = SessionInstance.of("joutio-bff", "pod-2");
+    private static final SessionChannel ROOM = new RoomChannel(new RoomIdentifier("r1"));
+    private static final SessionChannel TICKET = new MatchmakingChannel(new MatchmakingIdentifier("k1"));
 
     private final InMemorySessions sessions = new InMemorySessions();
-    private final List<DomainEvent> events = new ArrayList<>();
-    private final PlayerPresencePort players = mock(PlayerPresencePort.class);
-    private final SessionService service =
-            new SessionService(sessions, events::add, players, POD, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final List<DomainEvent> facts = new ArrayList<>();
+    private final SessionService service = new SessionService(sessions, facts::add);
 
     @Test
-    void every_session_puts_the_player_online() {
-        service.open(S1, PLAYER);
-        service.open(S2, PLAYER);
+    void opening_a_session_publishes_the_fact() {
+        service.open(new OpenSessionCommand(PLAYER, S1));
 
-        verify(players, times(2)).markOnline(PLAYER, NOW);
+        assertThat(facts).containsExactly(new SessionOpened(PLAYER, S1));
+        assertThat(service.hasSessions(PLAYER)).isTrue();
     }
 
     @Test
-    void only_the_last_session_puts_the_player_offline() {
-        service.open(S1, PLAYER);
-        service.open(S2, PLAYER);
+    void opening_a_second_session_publishes_each_fact() {
+        service.open(new OpenSessionCommand(PLAYER, S1));
+        service.open(new OpenSessionCommand(PLAYER, S2));
 
-        service.close(S1);
-        verify(players, never()).markOffline(any(), any());
-
-        service.close(S2);
-        verify(players).markOffline(PLAYER, NOW);
+        assertThat(facts).containsExactly(
+                new SessionOpened(PLAYER, S1),
+                new SessionOpened(PLAYER, S2));
     }
 
     @Test
-    void the_player_is_subscribed_while_one_of_his_sessions_holds_the_channel() {
-        service.open(S1, PLAYER);
-        service.subscribe(S1, SUB_1, ROOM);
+    void subscribing_a_channel_publishes_the_fact() {
+        service.open(new OpenSessionCommand(PLAYER, S1));
+        facts.clear();
+
+        service.subscribe(new SubscribeChannelCommand(PLAYER, S1, ROOM));
+
+        assertThat(facts).containsExactly(new ChannelSubscribed(PLAYER, S1, ROOM));
         assertThat(service.isSubscribed(PLAYER, ROOM)).isTrue();
+    }
 
-        service.unsubscribe(S1, SUB_1);
+    @Test
+    void subscribing_the_same_channel_twice_in_a_session_publishes_once() {
+        service.open(new OpenSessionCommand(PLAYER, S1));
+        service.subscribe(new SubscribeChannelCommand(PLAYER, S1, ROOM));
+        facts.clear();
+
+        service.subscribe(new SubscribeChannelCommand(PLAYER, S1, ROOM));
+
+        assertThat(facts).isEmpty();
+    }
+
+    @Test
+    void two_sessions_can_subscribe_the_same_channel() {
+        service.open(new OpenSessionCommand(PLAYER, S1));
+        service.open(new OpenSessionCommand(PLAYER, S2));
+        service.subscribe(new SubscribeChannelCommand(PLAYER, S1, ROOM));
+        facts.clear();
+
+        service.subscribe(new SubscribeChannelCommand(PLAYER, S2, ROOM));
+
+        assertThat(facts).containsExactly(new ChannelSubscribed(PLAYER, S2, ROOM));
+        assertThat(service.isSubscribed(PLAYER, ROOM)).isTrue();
+    }
+
+    @Test
+    void unsubscribing_publishes_the_fact_of_that_session() {
+        service.open(new OpenSessionCommand(PLAYER, S1));
+        service.subscribe(new SubscribeChannelCommand(PLAYER, S1, ROOM));
+        facts.clear();
+
+        service.unsubscribe(new UnsubscribeChannelCommand(PLAYER, S1, ROOM));
+
+        assertThat(facts).containsExactly(new ChannelUnsubscribed(PLAYER, S1, ROOM));
         assertThat(service.isSubscribed(PLAYER, ROOM)).isFalse();
     }
 
     @Test
-    void the_first_subscription_of_the_player_to_a_channel_is_first() {
-        service.open(S1, PLAYER);
-        service.open(S2, PLAYER);
+    void closing_a_session_publishes_its_channels() {
+        service.open(new OpenSessionCommand(PLAYER, S1));
+        service.subscribe(new SubscribeChannelCommand(PLAYER, S1, ROOM));
+        service.subscribe(new SubscribeChannelCommand(PLAYER, S1, TICKET));
+        facts.clear();
 
-        service.subscribe(S1, SUB_1, ROOM);
-        service.subscribe(S2, SUB_1, ROOM);
+        service.close(new CloseSessionCommand(PLAYER, S1));
 
-        assertThat(events).containsExactly(
-                new ChannelSubscribed(PLAYER, ROOM, true),
-                new ChannelSubscribed(PLAYER, ROOM, false));
+        assertThat(facts).containsExactly(new SessionClosed(PLAYER, S1, Set.of(ROOM, TICKET)));
+        assertThat(service.hasSessions(PLAYER)).isFalse();
     }
 
     @Test
-    void the_last_unsubscription_of_the_player_from_a_channel_is_last() {
-        service.open(S1, PLAYER);
-        service.open(S2, PLAYER);
-        service.subscribe(S1, SUB_1, ROOM);
-        service.subscribe(S2, SUB_1, ROOM);
-        events.clear();
+    void unknown_session_or_channel_operations_are_silent() {
+        service.subscribe(new SubscribeChannelCommand(PLAYER, S1, ROOM));
+        service.unsubscribe(new UnsubscribeChannelCommand(PLAYER, S1, ROOM));
+        service.close(new CloseSessionCommand(PLAYER, S1));
 
-        service.unsubscribe(S1, SUB_1);
-        service.unsubscribe(S2, SUB_1);
-
-        assertThat(events).containsExactly(
-                new ChannelUnsubscribed(PLAYER, ROOM, false),
-                new ChannelUnsubscribed(PLAYER, ROOM, true));
+        assertThat(facts).isEmpty();
+        assertThat(service.hasSessions(PLAYER)).isFalse();
     }
 
-    @Test
-    void unsubscribing_from_another_destination_publishes_nothing() {
-        service.open(S1, PLAYER);
-
-        service.unsubscribe(S1, SUB_2);
-
-        assertThat(events).isEmpty();
-    }
-
-    @Test
-    void a_closed_session_leaves_only_the_channels_no_other_session_holds() {
-        PresenceChannel ticket = new PresenceChannel("/topic/matchmaking/tickets/k1/presence");
-        service.open(S1, PLAYER);
-        service.open(S2, PLAYER);
-        service.subscribe(S1, SUB_1, ROOM);
-        service.subscribe(S1, SUB_2, ticket);
-        service.subscribe(S2, SUB_1, ROOM);
-        events.clear();
-
-        service.close(S1);
-
-        assertThat(events).containsExactly(new SessionClosed(PLAYER, List.of(ticket)));
-    }
-
-    @Test
-    void the_sessions_of_a_dead_pod_are_closed() {
-        Session stale = Session.restore(S2, PLAYER, DEAD_POD, NOW.minusSeconds(120), List.of(
-                new ChannelSubscription(SUB_1, ROOM)));
-        sessions.save(stale);
-
-        service.closeStale();
-
-        assertThat(sessions.findById(S2)).isEmpty();
-        assertThat(events).containsExactly(new SessionClosed(PLAYER, List.of(ROOM)));
-        verify(players).markOffline(PLAYER, NOW);
-    }
-
-    @Test
-    void a_recently_renewed_session_stays_open() {
-        sessions.save(Session.restore(S2, PLAYER, DEAD_POD, NOW.minusSeconds(60), List.of()));
-
-        service.closeStale();
-
-        assertThat(sessions.findById(S2)).isPresent();
-    }
-
-    @Test
-    void the_pod_closes_only_its_own_sessions() {
-        service.open(S1, PLAYER);
-        sessions.save(Session.open(S2, PLAYER, DEAD_POD, NOW));
-
-        service.closePodSessions();
-
-        assertThat(sessions.findById(S1)).isEmpty();
-        assertThat(sessions.findById(S2)).isPresent();
-        verify(players, never()).markOffline(any(), any());
-    }
-
-    /** Les sessions enregistrées, relues comme par la persistance (copie à chaque lecture). */
     private static final class InMemorySessions implements Sessions {
 
-        private final Map<SessionIdentifier, Session> stored = new LinkedHashMap<>();
+        private final Map<PlayerIdentifier, PlayerSessions> stored = new HashMap<>();
 
         @Override
-        public Optional<Session> findById(SessionIdentifier id) {
-            return Optional.ofNullable(stored.get(id)).map(InMemorySessions::copy);
+        public <T> T update(PlayerIdentifier playerId, Function<PlayerSessions, T> change) {
+            PlayerSessions current = stored.getOrDefault(playerId, PlayerSessions.empty(playerId));
+            T result = change.apply(current);
+            stored.put(playerId, current);
+            return result;
         }
 
         @Override
-        public void save(Session session) {
-            stored.put(session.getId(), copy(session));
+        public boolean isSubscribed(PlayerIdentifier playerId, SessionChannel channel) {
+            PlayerSessions current = stored.get(playerId);
+            return current != null && current.holds(channel);
         }
 
         @Override
-        public void delete(Session session) {
-            stored.remove(session.getId());
-        }
-
-        @Override
-        public List<Session> findStale(Instant before) {
-            return stored.values().stream()
-                    .filter(session -> session.renewedAt().isBefore(before))
-                    .map(InMemorySessions::copy)
-                    .toList();
-        }
-
-        @Override
-        public List<Session> findByPod(SessionInstance pod) {
-            return stored.values().stream()
-                    .filter(session -> session.pod().equals(pod))
-                    .map(InMemorySessions::copy)
-                    .toList();
-        }
-
-        @Override
-        public void renew(SessionInstance pod, Instant at) {
-            for (Session session : findByPod(pod)) {
-                save(Session.restore(session.getId(), session.playerId(), pod, at, session.subscriptions()));
-            }
-        }
-
-        @Override
-        public int countByPlayer(PlayerIdentifier playerId) {
-            return (int) stored.values().stream()
-                    .filter(session -> session.playerId().equals(playerId))
-                    .count();
-        }
-
-        @Override
-        public int countByPlayerAndChannel(PlayerIdentifier playerId, PresenceChannel channel) {
-            return (int) stored.values().stream()
-                    .filter(session -> session.playerId().equals(playerId))
-                    .flatMap(session -> session.subscriptions().stream())
-                    .filter(subscription -> subscription.channel().equals(channel))
-                    .count();
-        }
-
-        private static Session copy(Session session) {
-            return Session.restore(
-                    session.getId(),
-                    session.playerId(),
-                    session.pod(),
-                    session.renewedAt(),
-                    session.subscriptions());
+        public boolean hasSessions(PlayerIdentifier playerId) {
+            PlayerSessions current = stored.get(playerId);
+            return current != null && current.hasSessions();
         }
     }
 }

@@ -2,7 +2,7 @@ package com.joutio.bff.catalog.domain.declaration;
 
 import com.fasterxml.jackson.databind.util.RawValue;
 import com.joutio.bff.catalog.domain.model.QueryValue;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import org.axonframework.messaging.responsetypes.ResponseType;
 

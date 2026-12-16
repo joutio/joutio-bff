@@ -6,7 +6,7 @@ import org.jmolecules.event.types.DomainEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
-/** Les événements des sessions en événements d'application Spring, reçus en synchrone par les autres contextes. */
+/** Les faits de domaine de session en événements Spring, reçus en synchrone par les autres contextes (player, room). */
 @Component
 @SecondaryAdapter
 public class SessionEventAdapter implements SessionEventPort {
@@ -18,7 +18,7 @@ public class SessionEventAdapter implements SessionEventPort {
     }
 
     @Override
-    public void publish(DomainEvent event) {
-        publisher.publishEvent(event);
+    public void publish(DomainEvent fact) {
+        publisher.publishEvent(fact);
     }
 }

@@ -6,7 +6,7 @@ import com.joutio.bff.catalog.domain.model.QueryValue;
 import com.joutio.bff.catalog.application.port.in.ReadQueryUseCase;
 import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
 import com.joutio.bff.catalog.application.port.out.CatalogBusPort;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.exception.BffError;
 import org.jmolecules.ddd.annotation.Service;
 

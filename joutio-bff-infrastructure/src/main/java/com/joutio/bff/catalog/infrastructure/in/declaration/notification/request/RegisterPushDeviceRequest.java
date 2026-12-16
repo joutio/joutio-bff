@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.notification.request;
 
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.notification.domain.command.PushDeviceCommand.RegisterPushDeviceCommand;
 import com.joutio.notification.domain.identifier.InstallationIdentifier;
 import com.joutio.notification.domain.identifier.PlayerIdentifier;

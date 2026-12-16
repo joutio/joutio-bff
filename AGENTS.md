@@ -15,7 +15,7 @@ y est documentée dans le même commit.
 Un seul module Maven, découpé par **contexte propre au BFF** :
 `com.joutio.bff.<contexte>.{domain,application,infrastructure}`. Types et stéréotypes jMolecules, **sans agrégat
 Axon**. Tout est vérifié par `ArchitectureTest` (règles jMolecules DDD, couches, domaine et application sans framework,
-types par package, agrégats au nom de leur concept (ni `*Aggregate` ni `*Snapshot`), événements du domaine (`DomainEvent`), ports, adaptateurs, contextes sans cycle qui ne se rencontrent que par le domaine et les cas d'usage, aucun package `policy/`, erreurs métier levées dans le domaine ou un agrégat, adaptateurs
+types par package, agrégats au nom de leur concept (ni `*Aggregate` ni `*Snapshot`), entités internes dans `application/entity` nommées `*Entity` (`Entity<Agrégat, Identifiant>`), événements du domaine (`DomainEvent`), ports, adaptateurs, contextes sans cycle qui ne se rencontrent que par le domaine et les cas d'usage, aucun package `policy/`, erreurs métier levées dans le domaine ou un agrégat, adaptateurs
 sortants nommés `XxxAdapter`, adaptateurs entrants sans port sortant (`primaryAdaptersUseNoSecondaryPort`), réponses REST typées, entrées
 `XxxRequest` de premier niveau dans `request/`, nommées d'après ce qu'elles produisent et sans logique, déclarations
 sans bus, `SecurityHelper` lu par l'adaptateur entrant de `session` seul).
@@ -25,8 +25,9 @@ sans bus, `SecurityHelper` lu par l'adaptateur entrant de `session` seul).
 - `domain/` (ni Spring ni JPA) :
   - `identifier/XxxIdentifier` : record `Identifier` validé. Les identifiants des autres services (`UserIdentifier`,
     `TopicIdentifier`, `PlayerIdentifier`…) sont réutilisés tels quels ;
-  - `model/` : records `ValueObject` validés (erreur = `BffError.X.problem(…)`), enums, `XxxRules` (constantes et
-    fonctions pures), et `XxxQuery`, l'entrée typée d'une lecture du BFF
+  - `model/` : records `ValueObject` validés (erreur = `BffError.X.problem(…)`), interfaces scellées dont les
+    variantes sont des records `ValueObject` (`SessionChannel` : `RoomChannel`, `MatchmakingChannel`), enums,
+    `XxxRules` (constantes et fonctions pures), et `XxxQuery`, l'entrée typée d'une lecture du BFF
     (`BrowseTopicsQuery`, `ReadTopicLeaderboardQuery`, `SearchAdminUsersQuery`…), dont la fabrique `of(…)` porte
     les valeurs par défaut ;
   - `command/XxxCommand` (`@Command`) : l'entrée typée d'un cas d'usage d'écriture ;
@@ -46,8 +47,12 @@ sans bus, `SecurityHelper` lu par l'adaptateur entrant de `session` seul).
   - `aggregate/<Concept>` : racine `AggregateRoot<Concept, XxxIdentifier>` qui porte **le nom de son concept**, sans
     suffixe `Aggregate` et **sans snapshot** (`aggregatesAreNamedAfterTheirConcept` : aucun type `*Aggregate` ni
     `*Snapshot` dans le BFF). Son état : value objects, identifiants, enums, `Instant`, `boolean`, collections de value
-    objects. Fabriques nommées (`receive`, `upload`, `open`…) et `restore(…)` pour l'état enregistré ou lu ;
+    objects et entités internes d'`application/entity`. Fabriques nommées (`receive`, `upload`, `open`…) et `restore(…)` pour l'état enregistré ou lu ;
     comportement métier dans des méthodes ; accesseurs sans préfixe `get` (sauf `getId()`) ;
+  - `entity/XxxEntity` : entité interne d'un agrégat, `org.jmolecules.ddd.types.Entity<Agrégat, XxxIdentifier>`, classe
+    finale à identité stable (`equals`/`hashCode` sur l'identifiant, jamais un record à champs), jamais une racine
+    (`entities`) ; elle vit dans `application/entity` parce que son type générique lie la racine d'`application/aggregate`
+    et que `domain/` ne dépend pas de l'application ;
   - `service/` (`@Service` jMolecules, sans `@Component`) : implémente les ports entrants, charge l'agrégat par son
     port, appelle son comportement, l'enregistre ; il n'orchestre que ça ;
   - `support/` : fonctions pures sur les agrégats que le domaine ne peut pas connaître (`MediaInventory` :
@@ -109,16 +114,16 @@ sans bus, `SecurityHelper` lu par l'adaptateur entrant de `session` seul).
 |---|---|---|
 | `shared` | `BffError`/`BffProblem`, chaînes de sécurité (`ShareSecurityConfiguration` @Order 1, `PublicApiSecurityConfiguration` @Order 2, `AdminSecurityConfiguration`, `AdminRole`), `BffProblemExceptionHandler` (délai du bus en `503 urn:joutio:bff:upstream:timeout`), horloge, `TopicChannelConfiguration` ; modèle commun aux contextes : `SearchRules` (recherche du SDK), `GameRules` (partie introuvable) | — |
 | `catalog` | **relais et validation d'entrée seulement** : déclarations des requêtes, lectures et commandes (`in/declaration/**` et leurs `request/`), `QueryService`/`ReadService`/`CommandService`, `CatalogBusPort`, contrôleurs `/api/queries` et `/api/commands`, pont STOMP. Aucune règle métier : une préparation appelle le port entrant d'un contexte de fonctionnalité (`catalogForwardsOnly`) | — (aucun état persistant) |
-| `room` | salles et appariement : préparation de `create-challenge`, `create-room`, `create-bot-room` (`RoomPreparationService`), `enter-matchmaking` et annulation (`MatchmakingService`), présence dans une salle ou une recherche depuis les événements de session (`SessionEventListener`, `in/event`, qui ne fait que traduire : entrée au premier abonnement du joueur au canal d'une salle ; sortie `LEFT` ou annulation `PLAYER_LEFT` au dernier désabonnement ; sortie `OFFLINE` et annulation à la fermeture de la session ; canaux lus par `RoomChannelRules`), entrée et sortie (`RoomPresenceService` : instantané du joueur, salle encore inconnue réessayée à délais croissants pendant `joutio.room-presence.not-found-grace` (5 s, `CompletableFuture.delayedExecutor`) tant que le joueur reste sur l'écran (`CheckChannelSubscriptionUseCase` de session), puis refus `RoomRefusal` poussé sur `/user/queue/room-presence` par `RoomRefusalPort`, `RoomRefusalAdapter` ; un refus de matchmaking revient du bus rétabli en problème par `MatchmakingCommandAdapter`), instantané du joueur qui entre lu par `RoomEntrantPort` (`RoomEntrantAdapter` : profil et réglages chez player, Elo et XP du sujet chez progression ; sans profil, `404` de relais), gardes et quotas de duels (`joutio.duel.limits.*`), duelliste composé par `DuelistPort` (`DuelistAdapter`, qui lit lui-même player, progression, theme, identity, matchmaking et game) ; blocage d'un salon partagé vérifié par `CheckPlayerBlockUseCase` de player | `Duelist` (défi, revanche, salon partagé, salle bot, recherche ; seul juge du blocage d'un défi) |
+| `room` | salles et appariement : préparation de `create-challenge`, `create-room`, `create-bot-room` (`RoomPreparationService`), `enter-matchmaking` et annulation (`MatchmakingService`), présence dans une salle ou une recherche depuis les faits de session (`SessionEventListener`, `in/event`, qui traduit `ChannelSubscribed`/`ChannelUnsubscribed`/`SessionClosed` de `session.domain.event` en entrée, sortie `LEFT`/`OFFLINE` ou annulation `PLAYER_LEFT`, sur les canaux typés `RoomChannel`/`MatchmakingChannel` ; la sortie n'est demandée que si `CheckChannelSubscriptionUseCase` de session confirme qu'aucune session du joueur ne tient plus le canal ; l'entrée est une commande idempotente côté matchmaking) ; entrée et sortie (`RoomPresenceService` : instantané du joueur, salle encore inconnue réessayée à délais croissants pendant `joutio.room-presence.not-found-grace` (5 s, `CompletableFuture.delayedExecutor`) tant que le joueur reste sur l'écran (`CheckChannelSubscriptionUseCase` de session avec `RoomChannel`), puis refus `RoomRefusal` poussé sur `/user/queue/room-presence` par `RoomRefusalPort`, `RoomRefusalAdapter` ; un refus de matchmaking revient du bus rétabli en problème par `MatchmakingCommandAdapter`), instantané du joueur qui entre lu par `RoomEntrantPort` (`RoomEntrantAdapter` : profil et réglages chez player, Elo et XP du sujet chez progression ; sans profil, `404` de relais), gardes et quotas de duels (`joutio.duel.limits.*`), duelliste composé par `DuelistPort` (`DuelistAdapter`, qui lit lui-même player, progression, theme, identity, matchmaking et game) ; blocage d'un salon partagé vérifié par `CheckPlayerBlockUseCase` de player | `Duelist` (défi, revanche, salon partagé, salle bot, recherche ; seul juge du blocage d'un défi) |
 | `topic` | sujets et atelier : demandeur (`RequesterService`), créations (`TopicAuthoringService`), plafonds du plan du créateur et gel (`TopicQuotaService`, qui renvoie le `Requester` signé, `joutio.creation.limits.*`), auteur composé par `AuthorPort` ; lectures préparées `topics`, `topic-facets` (`TopicBrowsingService`), `suggestions` (`SuggestionService`), `editor-questions` (`EditorQuestionService`) ; joueurs suggérés et sujets suivis lus par son `PlayerReadPort` (`PlayerReadAdapter`) | `Author` (demandeur, créations, plafonds) |
-| `player` | profil : avatar (style lu par `AvatarStylePort`) et titre porté (`ProfileEditService`, clé validée par `TitleKey`), personnalisation composée par `ProfileCustomizationPort` (récompenses et titres chez progression) ; garde de blocage `CheckPlayerBlockUseCase` (`PlayerBlockService`, relations lues par `PlayerBlockPort`, jugées par le value object `BlockRelations`) pour ce que player ne refuse pas lui-même : `follow-player` (le suivi n'est pas refusé par player en cas de blocage) et l'entrée dans un salon partagé (room) | `ProfileCustomization` (droits d'avatar, titres) |
+| `player` | profil : avatar (style lu par `AvatarStylePort`) et titre porté (`ProfileEditService`, clé validée par `TitleKey`), personnalisation composée par `ProfileCustomizationPort` (récompenses et titres chez progression) ; garde de blocage `CheckPlayerBlockUseCase` (`PlayerBlockService`, relations lues par `PlayerBlockPort`, jugées par le value object `BlockRelations`) pour ce que player ne refuse pas lui-même : `follow-player` (le suivi n'est pas refusé par player en cas de blocage) et l'entrée dans un salon partagé (room) ; présence : `SessionEventListener` (`in/event`) écoute les faits `SessionOpened`/`SessionClosed` de session et `SyncPlayerPresenceUseCase` (`PlayerPresenceService`) interroge `CheckPlayerSessionsUseCase` puis envoie `MarkPlayerOnlineCommand`/`MarkPlayerOfflineCommand` à `joutio-player` via `PlayerPresencePort`/`PlayerPresenceAdapter` | `ProfileCustomization` (droit à l'avatar, titres) |
 | `leaderboard` | classements : portée résolue pour le lecteur (`LeaderboardScopeService`, abonnements et pays lus par `LeaderboardReaderPort`), `topic-leaderboard` et `topic-rank` (`TopicLeaderboardService`) | — |
 | `report` | signalements de question (`QuestionReportService`) et de joueur (`UserReportService`), emplacement d'un signalement de question (`ReportCatalog`) et lecture d'un signalement pour son traitement (`ReadQuestionReportUseCase`, appelé par `TopicModerationCatalog`) ; cibles et partie lues par `ReporterPort` (question et sujet chez theme, compte et profil chez identity et player, partie chez game) | `Reporter` (cible permise, partie terminée et jouée par le signalant) |
 | `moderation` | adaptateurs de la console : `TopicModerationCatalog`, `UserModerationCatalog`, `MediaAdminController`, `ContentNoticeAdminController` ; ils appellent les ports entrants des contextes concernés. Files et catalogues de la console en requêtes du BFF (`SearchQuestionsQuery`, `SearchQuestionReportsQuery`, `SearchUserReportsQuery`, qui composent la recherche relayée), catalogue des comptes (`SearchAdminUsersUseCase` : une sélection d'ids vide répond une page vide sans lire identity, `AdminUserPort`), durée d'une suspension (`SuspensionTerm`) | — |
-| `media` | dépôt d'images (normalisation, déclaration de droits, quotas) et administration du bucket ; dépôt `MediaAssets`, inventaire du bucket par `MediaInventory` (`application/support`) | `MediaAsset` |
+| `media` | dépôt d'images (normalisation, déclaration de droits, quotas) et administration du bucket ; dépôt `MediaAssets`, inventaire du bucket par `MediaInventory` (`application/support`) ; purge des médias à la suppression d'un compte (`AccountDeletionMediaHandler`, groupe `account-deletion-bff`) | `MediaAsset` |
 | `notice` | notifications de contenu illicite (formulaire public, limite par IP, champ piège) et décision motivée ; dépôt `ContentNotices` ; la file de la console sert `ContentNoticeEntry` | `ContentNotice` |
-| `session` | le joueur connecté et ses sessions. `SessionPlayer` (domaine, value object) : identifiant, rôle `ADMIN` du jeton, état du compte (`SessionStanding`, suspension), Premium effectif ; résolu par `ResolveSessionPlayerUseCase` (`SessionPlayerService`) depuis le jeton (`SessionTokens`, seul lecteur de `SecurityHelper`) et le compte suivi (`ActiveAccountAdapter` : un abonnement `GetUserQuery` par joueur actif), le même en HTTP (`SessionPlayerArgumentResolver` : paramètre `SessionPlayer` ou `Optional<SessionPlayer>` d'un contrôleur), en STOMP (principal de la session, sans rôle) et dans le catalogue. `CurrentUserExistsFilter` (`in/security`). Une `Session` = une connexion STOMP d'un joueur et les canaux de présence (`PresenceChannel`, destination finissant par `/presence`) qu'elle a ouverts. `SessionStompListener` (`in/websocket`) : `CONNECT` ouvre (`OpenSessionUseCase`), `SUBSCRIBE` à un canal de présence abonne (`SubscribeChannelUseCase`), `UNSUBSCRIBE` désabonne (`UnsubscribeChannelUseCase`), `DISCONNECT` ferme après la grâce (`CloseSessionUseCase`), renouvellement par pod et fermeture des sessions des pods morts toutes les 30 s, fermeture des sessions du pod au démarrage et à l'arrêt (`RenewSessionsUseCase`), gauge `joutio_bff_stomp_sessions`. `CheckChannelSubscriptionUseCase` : un joueur a-t-il encore une session abonnée à un canal (lu par room avant de réessayer une entrée). `SessionService` : `markOnline` à chaque ouverture, `markOffline` à la fermeture de la dernière session (`PlayerPresencePort`) ; événements `ChannelSubscribed` (`firstForPlayer`), `ChannelUnsubscribed` (`lastForPlayer`), `SessionClosed` (`leftChannels`) publiés par `SessionEventPort` (événements d'application Spring, `SessionEventAdapter`) et reçus par room ; premier et dernier comptés par le dépôt `Sessions` (`countByPlayerAndChannel`, `countByPlayer`), sans verrou | `Session` (`open`, `restore`, `subscribe`, `unsubscribe`) |
-| `account` | suppression du compte (code par e-mail) et purge des médias à la suppression (`AccountDeletionHandler`, `in/messaging`) | — |
+| `session` | les connexions STOMP et leurs canaux, rien d'autre : agrégat `PlayerSessions` par joueur et entité interne `SessionEntity` (identité `SessionIdentifier`, canaux tenus), `SessionChannel` scellé (`RoomChannel(RoomIdentifier)`, `MatchmakingChannel(MatchmakingIdentifier)`), commandes `OpenSessionCommand`/`SubscribeChannelCommand`/`UnsubscribeChannelCommand`/`CloseSessionCommand`, faits `SessionOpened`/`SessionClosed`/`ChannelSubscribed`/`ChannelUnsubscribed` ; `SessionService` met à jour l'agrégat via le port atomique `Sessions.update(playerId, change)` (adaptateur JPA `PlayerSessionsRepositoryAdapter` : transaction, verrou optimiste par joueur, rejeu borné) et publie les faits (`SessionEventAdapter`, événements Spring), sans calculer de conséquence pour les autres contextes ; `SessionStompListener` traduit les trames STOMP (codec des destinations vers `SessionChannel` et comptage des identifiants d'abonnement STOMP par session dans l'adaptateur ; CONNECT et abonnements refusés pour un compte non autorisé) et ferme après la grâce ; `SessionMaintenanceScheduler` + `SessionMaintenanceService` + `MaintainSessionsUseCase` + `SessionOwnershipPort`/`SessionOwnershipAdapter` (tables techniques `session_owner`/`pod_lease`) pour le bail, les sessions abandonnées et l'incarnation précédente ; `CheckChannelSubscriptionUseCase`, `CheckPlayerSessionsUseCase` lus par room/player ; le joueur connecté (`SessionPlayer`, `SessionCredentials`, `SessionStanding`, `ResolveSessionPlayerUseCase`, `ActiveAccountPort`) appartient à `account` | `PlayerSessions` (`SessionEntity`) |
+| `account` | le compte et le joueur connecté : `SessionPlayer` (value object du domaine : identifiant, rôle `ADMIN` du jeton, état du compte `SessionStanding`, suspension, Premium effectif), `SessionCredentials`, `ResolveSessionPlayerUseCase` (`SessionPlayerService`) construit depuis les `SessionCredentials` fournies par l'adaptateur de sécurité de `session` (`SessionTokens`, seul lecteur de `SecurityHelper`) et le compte suivi (`ActiveAccountAdapter` : un abonnement `GetUserQuery` par joueur actif, port `ActiveAccountPort`) ; `CurrentUserExistsFilter`/`SessionPlayerArgumentResolver` restent les adaptateurs entrants de sécurité ; suppression du compte (code par e-mail) ; le handler de purge des médias à la suppression (`AccountDeletionMediaHandler`, groupe `account-deletion-bff`) vit dans `media` | — |
 | `share` | pages `go.joutio.com` et fichiers `.well-known` | — |
 | `telemetry` | événements produit et erreurs client (allowlist, débit), compteurs Micrometer | — |
 
@@ -172,7 +177,7 @@ sans bus, `SecurityHelper` lu par l'adaptateur entrant de `session` seul).
 
 | Groupe | Portée |
 |---|---|
-| `account-deletion-bff` | global : purge des médias à la suppression d'un compte |
+| `account-deletion-bff` | global : purge des médias à la suppression d'un compte (`AccountDeletionMediaHandler`, dans `media`) |
 
 Seule consommation d'événements du BFF ([architecture](../../docs/architecture.md)). Le toast
 `/topic/notifications/{userId}` est relayé par `NotificationToasts` depuis la requête vivante `WatchNotificationsQuery`
@@ -183,12 +188,15 @@ du service notification.
 Tables :
 - `media_asset` : déclaration de droits, sha256, quota ;
 - `content_notice` ;
-- `player_session` : sessions STOMP des joueurs (joueur, pod, dernier renouvellement) ;
-- `session_channel` : canaux de présence ouverts par une session (abonnement, canal).
+- `player_sessions` : racine des sessions d'un joueur (`player_id`, `version` optimiste, `updated_at`) ;
+- `player_session` : une ligne par connexion STOMP (`session_id`, `player_id`) ;
+- `session_channel` : canaux typés tenus par une session (`session_id`, `channel_type`, `resource_id`) ;
+- `session_owner` : propriété technique d'une session (`session_id`, `player_id`, `pod`) ;
+- `pod_lease` : bail de vivacité d'une instance du BFF (`pod`, `last_seen_at`).
 
-Schéma dans `V1__init_bff.sql`, `V2__presence_session.sql`, `V3__drop_push.sql` (retrait des tables du push), puis
-`V4__player_session.sql` (`presence_session` renommée) et `V5__session_channel.sql` (une ligne par connexion, canaux dans
-`session_channel`).
+Schéma dans `V1__init_bff.sql`, `V2__presence_session.sql`, `V3__drop_push.sql`, `V4__player_session.sql`,
+`V5__session_channel.sql`, puis `V6__player_sessions.sql` (racine `player_sessions`, sessions et canaux typés, propriété
+technique et bail de pod ; l'ancien schéma de session est remplacé).
 
 ## Configuration
 
@@ -199,6 +207,8 @@ Schéma dans `V1__init_bff.sql`, `V2__presence_session.sql`, `V3__drop_push.sql`
 | `joutio.share.*` | liens universels (image par défaut, App Store, Android) |
 | `joutio.room-presence.not-found-grace` | réessai de l'entrée dans une salle pas encore projetée (5 s) |
 | `joutio.room-presence.disconnect-grace` | grâce de déconnexion d'une session (10 s) : ensuite fermeture, hors ligne, sortie `OFFLINE` des salles, annulation des recherches |
+| `joutio.session.renew-interval` | cadence de renouvellement du bail d'une instance (30 s) |
+| `joutio.session.lease-expiry` | un bail non renouvelé depuis ce délai désigne un pod mort (90 s) : ses sessions sont fermées |
 
 ## Commandes
 
@@ -253,5 +263,5 @@ mvn -pl joutio-bff-infrastructure test     # avant tout commit (ArchitectureTest
 - Une nouvelle erreur du BFF est une entrée de `BffError`, jamais une classe d'exception, levée par un value object
   ou un agrégat ; une nouvelle exception technique s'ajoute à `TECHNICAL_RAISERS` avec sa justification.
 - Aucun cache de lecture : une préparation interroge le service propriétaire (en parallèle, `thenCombine`). Seul
-  `ActiveAccountAdapter` tient le compte des joueurs actifs.
+  `ActiveAccountAdapter` (contexte `account`) tient le compte des joueurs actifs.
 - Écarts connus avec les règles : `make backlog REPO=joutio-bff TYPE=dette`.

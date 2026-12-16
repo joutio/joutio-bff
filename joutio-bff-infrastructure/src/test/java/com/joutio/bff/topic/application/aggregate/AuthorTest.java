@@ -2,7 +2,7 @@ package com.joutio.bff.topic.application.aggregate;
 
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.session.TestSessions;
-import com.joutio.bff.session.domain.model.SessionPlayer;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.topic.domain.command.CreateTopicCommand;
 import com.joutio.bff.topic.domain.model.CreationLimits;
 import com.joutio.bff.topic.domain.model.TopicPlan;
