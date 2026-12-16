@@ -1,3 +1,13 @@
+## [0.11.0](https://github.com/joutio/joutio-bff/compare/v0.10.0...v0.11.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **bff:** presence_session table renamed player_session.
+
+### Code Refactoring
+
+* **bff:** session context owns the connected player ([52e80ff](https://github.com/joutio/joutio-bff/commit/52e80ffacc57992d46e5e8083586ce52398ff189))
+
 ## [0.10.0](https://github.com/joutio/joutio-bff/compare/v0.9.0...v0.10.0) (2026-12-16)
 
 ### ⚠ BREAKING CHANGES
