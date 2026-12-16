@@ -3,7 +3,7 @@ package com.joutio.bff.report;
 import com.joutio.bff.report.domain.model.PlayedGame;
 import com.joutio.bff.report.domain.model.ReportedPlayer;
 import com.joutio.bff.report.domain.model.ReportedQuestion;
-import com.joutio.bff.report.domain.port.out.ReporterPort;
+import com.joutio.bff.report.application.port.out.ReporterPort;
 import com.joutio.game.domain.identifier.GameIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.theme.domain.identifier.QuestionIdentifier;

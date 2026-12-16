@@ -1,11 +1,11 @@
 package com.joutio.bff.topic.application.service;
 
-import com.joutio.bff.player.infrastructure.out.player.PlayerProfileAdapter;
 import com.joutio.bff.topic.domain.model.BrowseTopicsQuery;
 import com.joutio.bff.topic.domain.model.CountTopicFacetsQuery;
 import com.joutio.bff.topic.domain.model.TopicFilter;
 import com.joutio.bff.topic.domain.model.TopicSort;
 import com.joutio.bff.topic.domain.query.TopicFacets;
+import com.joutio.bff.topic.infrastructure.out.player.PlayerReadAdapter;
 import com.joutio.bff.topic.infrastructure.out.theme.TopicReadAdapter;
 import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
@@ -36,7 +36,7 @@ class TopicBrowsingServiceTest {
     private final QueryGateway queryGateway = mock(QueryGateway.class);
     private final TopicBrowsingService service = new TopicBrowsingService(
             new TopicReadAdapter(queryGateway),
-            new PlayerProfileAdapter(queryGateway));
+            new PlayerReadAdapter(queryGateway));
 
     @Test
     void a_followed_catalogue_without_any_follow_is_empty_without_reading_theme() {

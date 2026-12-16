@@ -1,9 +1,7 @@
 package com.joutio.bff.media.domain.query;
 
-import com.joutio.bff.media.domain.model.MediaAssetSnapshot;
 import com.joutio.bff.media.domain.model.MediaBucketScan;
 import com.joutio.bff.media.domain.model.MediaObject;
-import com.joutio.bff.media.domain.model.MediaRules;
 import org.jmolecules.architecture.cqrs.QueryModel;
 
 import java.util.Comparator;
@@ -25,17 +23,19 @@ public record AdminMediaStats(
         long danglingAssetCount,
         boolean truncated) {
 
-    public static AdminMediaStats of(MediaBucketScan scan, List<MediaAssetSnapshot> assets) {
-        List<MediaObject> orphanObjects = MediaRules.orphanObjects(scan.objects(), assets);
-        List<MediaAssetSnapshot> danglingAssets = MediaRules.danglingAssets(scan.objects(), assets);
+    /** Les statistiques du bucket scanné, avec celles du catalogue et les orphelins déjà rapprochés. */
+    public static AdminMediaStats of(MediaBucketScan scan,
+                                     AssetStats assets,
+                                     List<MediaObject> orphanObjects,
+                                     long danglingAssetCount) {
         long orphanObjectBytes = orphanObjects.stream()
                 .mapToLong(MediaObject::sizeBytes)
                 .sum();
         return new AdminMediaStats(BucketStats.of(scan.objects()),
-                AssetStats.of(assets),
+                assets,
                 orphanObjects.size(),
                 orphanObjectBytes,
-                danglingAssets.size(),
+                danglingAssetCount,
                 scan.truncated());
     }
 
@@ -56,16 +56,5 @@ public record AdminMediaStats(
 
     /** Le catalogue {@code media_asset} : lignes, octets et joueurs distincts. */
     public record AssetStats(long count, long bytes, long owners) {
-
-        static AssetStats of(List<MediaAssetSnapshot> assets) {
-            long bytes = assets.stream()
-                    .mapToLong(MediaAssetSnapshot::sizeBytes)
-                    .sum();
-            long owners = assets.stream()
-                    .map(MediaAssetSnapshot::uploadedBy)
-                    .distinct()
-                    .count();
-            return new AssetStats(assets.size(), bytes, owners);
-        }
     }
 }

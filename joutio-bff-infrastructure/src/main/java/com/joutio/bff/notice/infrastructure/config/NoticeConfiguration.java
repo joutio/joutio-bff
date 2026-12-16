@@ -1,7 +1,7 @@
 package com.joutio.bff.notice.infrastructure.config;
 
 import com.joutio.bff.notice.application.service.ContentNoticeService;
-import com.joutio.bff.notice.domain.port.out.ContentNoticeRepositoryPort;
+import com.joutio.bff.notice.application.port.out.ContentNotices;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -12,7 +12,7 @@ import java.time.Clock;
 public class NoticeConfiguration {
 
     @Bean
-    public ContentNoticeService contentNoticeService(ContentNoticeRepositoryPort repository) {
-        return new ContentNoticeService(repository, Clock.systemUTC());
+    public ContentNoticeService contentNoticeService(ContentNotices notices) {
+        return new ContentNoticeService(notices, Clock.systemUTC());
     }
 }

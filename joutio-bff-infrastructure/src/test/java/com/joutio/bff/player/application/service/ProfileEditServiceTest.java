@@ -1,7 +1,7 @@
 package com.joutio.bff.player.application.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.joutio.bff.player.FakePlayerProfileSnapshotPort;
+import com.joutio.bff.player.FakeProfileCustomizationPort;
 import com.joutio.bff.player.domain.command.EquipTitleCommand;
 import com.joutio.bff.player.domain.command.UpdateAvatarCommand;
 import com.joutio.bff.player.domain.model.TitleKey;
@@ -23,12 +23,12 @@ import static com.joutio.bff.shared.domain.exception.ProblemConditions.problem;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Le style est lu dans les options, l'état du profil chez ses propriétaires, puis l'agrégat décide. */
+/** Le style est lu dans les options, la personnalisation chez progression, puis l'agrégat décide. */
 class ProfileEditServiceTest {
 
     private static final SessionPlayer PLAYER = TestSessions.player("u1");
 
-    private final FakePlayerProfileSnapshotPort profiles = new FakePlayerProfileSnapshotPort();
+    private final FakeProfileCustomizationPort profiles = new FakeProfileCustomizationPort();
     private final ProfileEditService edits =
             new ProfileEditService(profiles, new AvatarStyleAdapter(new ObjectMapper()));
 

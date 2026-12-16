@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.account;
 
-import com.joutio.bff.account.domain.port.in.ConfirmAccountDeletionUseCase;
+import com.joutio.bff.account.application.port.in.ConfirmAccountDeletionUseCase;
 import com.joutio.bff.catalog.domain.declaration.Access;
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;

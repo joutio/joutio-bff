@@ -4,7 +4,7 @@ import com.joutio.bff.report.domain.model.PlayedGame;
 import com.joutio.bff.report.domain.model.PlayedRound;
 import com.joutio.bff.report.domain.model.ReportedPlayer;
 import com.joutio.bff.report.domain.model.ReportedQuestion;
-import com.joutio.bff.report.domain.port.out.ReporterPort;
+import com.joutio.bff.report.application.port.out.ReporterPort;
 import com.joutio.game.domain.identifier.GameIdentifier;
 import com.joutio.game.domain.query.Game;
 import com.joutio.game.domain.query.GameParticipant;

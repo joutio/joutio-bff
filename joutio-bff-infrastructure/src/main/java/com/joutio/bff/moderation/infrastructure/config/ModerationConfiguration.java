@@ -1,7 +1,7 @@
 package com.joutio.bff.moderation.infrastructure.config;
 
 import com.joutio.bff.moderation.application.service.AdminUserSearchService;
-import com.joutio.bff.moderation.domain.port.out.AdminUserPort;
+import com.joutio.bff.moderation.application.port.out.AdminUserPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

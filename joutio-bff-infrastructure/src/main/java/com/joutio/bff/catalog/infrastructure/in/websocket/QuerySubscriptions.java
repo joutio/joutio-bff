@@ -5,7 +5,7 @@ import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
 import com.joutio.bff.catalog.domain.model.QueryTarget;
 import com.joutio.bff.catalog.domain.model.QueryValue;
-import com.joutio.bff.catalog.domain.port.in.ResolveQueryUseCase;
+import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;

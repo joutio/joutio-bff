@@ -15,8 +15,8 @@ y est documentée dans le même commit.
 Un seul module Maven, découpé par **contexte propre au BFF** :
 `com.joutio.bff.<contexte>.{domain,application,infrastructure}`. Types et stéréotypes jMolecules, **sans agrégat
 Axon**. Tout est vérifié par `ArchitectureTest` (règles jMolecules DDD, couches, domaine et application sans framework,
-types par package, ports, adaptateurs, contextes sans cycle, aucun package `policy/`, erreurs métier levées dans le domaine ou un agrégat, adaptateurs
-sortants nommés `XxxAdapter`, réponses REST typées, entrées
+types par package, agrégats au nom de leur concept (ni `*Aggregate` ni `*Snapshot`), événements du domaine (`DomainEvent`), ports, adaptateurs, contextes sans cycle qui ne se rencontrent que par le domaine et les cas d'usage, aucun package `policy/`, erreurs métier levées dans le domaine ou un agrégat, adaptateurs
+sortants nommés `XxxAdapter`, adaptateurs entrants sans port sortant (`primaryAdaptersUseNoSecondaryPort`), réponses REST typées, entrées
 `XxxRequest` de premier niveau dans `request/`, nommées d'après ce qu'elles produisent et sans logique, déclarations
 sans bus, `SecurityHelper` lu par l'adaptateur entrant de `session` seul).
 
@@ -26,36 +26,47 @@ sans bus, `SecurityHelper` lu par l'adaptateur entrant de `session` seul).
   - `identifier/XxxIdentifier` : record `Identifier` validé. Les identifiants des autres services (`UserIdentifier`,
     `TopicIdentifier`, `PlayerIdentifier`…) sont réutilisés tels quels ;
   - `model/` : records `ValueObject` validés (erreur = `BffError.X.problem(…)`), enums, `XxxRules` (constantes et
-    fonctions pures), `XxxSnapshot`, l'état complet d'un agrégat, et `XxxQuery`, l'entrée typée d'une lecture du BFF
+    fonctions pures), et `XxxQuery`, l'entrée typée d'une lecture du BFF
     (`BrowseTopicsQuery`, `ReadTopicLeaderboardQuery`, `SearchAdminUsersQuery`…), dont la fabrique `of(…)` porte
     les valeurs par défaut ;
   - `command/XxxCommand` (`@Command`) : l'entrée typée d'un cas d'usage d'écriture ;
-  - `query/` (`@QueryModel`) : ce que le BFF sert lui-même, construit depuis un snapshot (`of(XxxSnapshot)`) ;
-  - `port/in/XxxUseCase` (`@PrimaryPort`) : **une interface par cas d'usage** ;
-  - `port/out/XxxPort` (`@SecondaryPort`) : stockage, autre service, horloge technique…
-- Les ports (in et out) ne manipulent **que des éléments du domaine** : snapshots, value objects, identifiants,
-  commandes, query models. Jamais un agrégat, jamais un type imbriqué dans un port.
+  - `query/` (`@QueryModel`) : ce que le BFF sert lui-même ; sa fabrique `of(…)` prend des types du domaine
+    (value objects, identifiants), jamais l'agrégat, qui vit dans l'application : le service lui passe les parties de
+    l'agrégat (`ContentNoticeEntry.of(…)`), ou une fonction pure d'`application/support` compose une lecture sur
+    plusieurs agrégats (`MediaInventory`) ;
 - `application/` (**sans framework** : ni Spring, ni Jackson, ni Axon, ni Jakarta, ni Micrometer ; JDK, jMolecules,
   slf4j, jspecify, `*-domain` des services et types du SDK seulement, `applicationIsFrameworkFree`) :
-  - `aggregate/XxxAggregate` : racine `AggregateRoot<XxxAggregate, XxxIdentifier>`, porte le comportement. Fabriques
-    nommées (`receive`, `upload`…), `from(XxxSnapshot)` et `snapshot()` ;
-  - `service/` (`@Service` jMolecules, sans `@Component`) : implémente les ports entrants, charge le snapshot,
-    reconstruit l'agrégat, appelle son comportement, enregistre `snapshot()` ; il n'orchestre que ça ;
+  - `port/in/XxxUseCase` (`@PrimaryPort`) : **une interface par cas d'usage** ;
+  - `port/out/XxxPort` (`@SecondaryPort`) : stockage, autre service, horloge technique… Les ports vivent dans
+    l'application (le BFF ouvre la voie ; les services suivront) : ils manipulent les éléments du domaine (value objects,
+    identifiants, commandes, query models) et l'agrégat d'`application/aggregate`, de la même couche, directement ;
+    jamais un type imbriqué dans un port. Le dépôt d'un agrégat enregistré porte le nom pluriel du concept et étend
+    `org.jmolecules.ddd.types.Repository<Agrégat, Identifiant>` (`Sessions`, `ContentNotices`, `MediaAssets`). Chaque
+    contexte possède ses ports sortants : jamais celui d'un autre contexte ;
+  - `aggregate/<Concept>` : racine `AggregateRoot<Concept, XxxIdentifier>` qui porte **le nom de son concept**, sans
+    suffixe `Aggregate` et **sans snapshot** (`aggregatesAreNamedAfterTheirConcept` : aucun type `*Aggregate` ni
+    `*Snapshot` dans le BFF). Son état : value objects, identifiants, enums, `Instant`, `boolean`, collections de value
+    objects. Fabriques nommées (`receive`, `upload`, `open`…) et `restore(…)` pour l'état enregistré ou lu ;
+    comportement métier dans des méthodes ; accesseurs sans préfixe `get` (sauf `getId()`) ;
+  - `service/` (`@Service` jMolecules, sans `@Component`) : implémente les ports entrants, charge l'agrégat par son
+    port, appelle son comportement, l'enregistre ; il n'orchestre que ça ;
+  - `support/` : fonctions pures sur les agrégats que le domaine ne peut pas connaître (`MediaInventory` :
+    orphelins, usage par joueur, lectures de la console) ;
   - aucune règle hors d'un agrégat ou d'un value object : pas de package `policy/` (`noPolicyPackage`). Une
     `BffError` (ou un `*Problem` d'un service) ne se lève que dans `domain/` ou `application/aggregate/`
     (`businessErrorsInDomain`) ; hors d'eux, seules les classes de `ArchitectureTest.TECHNICAL_RAISERS`, chacune avec
     sa justification : `404` de relais (ressource absente chez son propriétaire), mécanique du catalogue (inconnu,
     `403`), lecture de l'entrée (corps, paramètres, fichier), dépendance indisponible (S3, références média, délai du
-    bus), refus d'identity relayé, limite de débit des notifications de contenu.
-- Agrégat de préparation (`room`, `topic`, `player`, `report`) : son snapshot n'a pas de table, il est **composé de lectures**
-  chez les propriétaires par un port sortant (`DuelistPort`, `AuthorPort`, `PlayerProfileSnapshotPort`, qui renvoient
-  un `CompletableFuture`, lectures en parallèle) ; l'agrégat, synchrone, reconstruit par `from(snapshot)`, décide, lève
-  les `BffError` et renvoie la commande du service (ou le `Requester` de theme). Il n'est pas enregistré. Ce que vise la
-  commande (adversaire, sujet, partie d'origine, plan du sujet, cible d'un signalement) arrive en value objects du port
-  (`OpponentStatus`, `PlayableTopic`, `RematchSource`, `TopicPlan`, `TopicQuestions`, `ReportedQuestion`,
-  `ReportedPlayer`, `PlayedGame`). Le snapshot du signalant (`ReporterSnapshot`) n'a que son identité : rien n'est lu
-  sur lui, `ReporterPort` ne lit que ce que vise le signalement. Un `404` de relais (ressource absente) reste dans le
-  service, qui déballe l'`Optional` du port.
+    bus), refus d'identity ou de matchmaking relayé, limite de débit des notifications de contenu.
+- Agrégat de préparation (`Duelist`, `Author`, `ProfileCustomization`, `Reporter`) : sans table, il est **composé de
+  lectures** chez les propriétaires par l'adaptateur de son port sortant, qui le rend construit par `restore(…)`
+  (`DuelistPort`, `AuthorPort`, `ProfileCustomizationPort`, qui renvoient un `CompletableFuture`, lectures en
+  parallèle) ; l'agrégat, synchrone, décide, lève les `BffError` et renvoie la commande du service (ou le `Requester`
+  de theme). Il n'est pas enregistré. Ce que vise la commande (adversaire, sujet, partie d'origine, plan du sujet, cible
+  d'un signalement) arrive en value objects du port (`OpponentStatus`, `PlayableTopic`, `RematchSource`, `TopicPlan`,
+  `TopicQuestions`, `ReportedQuestion`, `ReportedPlayer`, `PlayedGame`). Le signalant (`Reporter.of(id)`) n'a que
+  son identité : rien n'est lu sur lui, `ReporterPort` ne lit que ce que vise le signalement. Un `404` de relais
+  (ressource absente) reste dans le service, qui déballe l'`Optional` du port.
 - `infrastructure/` :
   - `config/<Ctx>Configuration` (une par contexte) : câble les services de l'application par `@Bean`
     (horloge `Clock.systemUTC()`, `@Value` compris) ; les `XxxProperties` (`@ConfigurationProperties`) y vivent et
@@ -84,9 +95,13 @@ sans bus, `SecurityHelper` lu par l'adaptateur entrant de `session` seul).
   - `out/` (`@SecondaryAdapter`, nommés `XxxAdapter`, `secondaryAdaptersAreNamedAdapter`) : seuls ces adaptateurs connaissent `QueryGateway`, `CommandGateway` et
     `QueryBus`, S3, ImageIO ou Jackson (`AvatarStyleAdapter`). Une transaction (`@Transactional`) se déclare dans
     l'adaptateur de persistance. Persistance : `out/persistence/{entity/XxxJpaEntity, mapper/XxxJpaEntityMapper
-    (snapshot ↔ entité), repository/XxxJpaRepository, adapter/XxxRepositoryAdapter}`.
-- Entre contextes : on n'utilise d'un autre contexte **que son domaine** (ports entrants, modèle, identifiants,
-  commandes, query models). Pas de cycle. Le noyau `shared` est libre d'accès.
+    (seule classe qui connaît agrégat et entité : `toEntity` remplit tous les champs, `toAggregate` passe par
+    `restore`), repository/XxxJpaRepository, adapter/XxxRepositoryAdapter}`.
+- Entre contextes : on n'utilise d'un autre contexte **que son domaine et ses cas d'usage** (`application/port/in` ;
+  modèle, identifiants, commandes, query models), jamais ses ports sortants ni ses adaptateurs
+  (`contextsMeetThroughTheirDomainOrUseCases`) : un contexte qui lit chez un service possède son propre port et son
+  adaptateur (`RoomEntrantPort`, `PlayerReadPort` de topic, `LeaderboardReaderPort`). Pas de cycle. Le noyau
+  `shared` est libre d'accès.
 
 ### Contextes
 
@@ -94,15 +109,15 @@ sans bus, `SecurityHelper` lu par l'adaptateur entrant de `session` seul).
 |---|---|---|
 | `shared` | `BffError`/`BffProblem`, chaînes de sécurité (`ShareSecurityConfiguration` @Order 1, `PublicApiSecurityConfiguration` @Order 2, `AdminSecurityConfiguration`, `AdminRole`), `BffProblemExceptionHandler` (délai du bus en `503 urn:joutio:bff:upstream:timeout`), horloge, `TopicChannelConfiguration` ; modèle commun aux contextes : `SearchRules` (recherche du SDK), `GameRules` (partie introuvable) | — |
 | `catalog` | **relais et validation d'entrée seulement** : déclarations des requêtes, lectures et commandes (`in/declaration/**` et leurs `request/`), `QueryService`/`ReadService`/`CommandService`, `CatalogBusPort`, contrôleurs `/api/queries` et `/api/commands`, pont STOMP. Aucune règle métier : une préparation appelle le port entrant d'un contexte de fonctionnalité (`catalogForwardsOnly`) | — (aucun état persistant) |
-| `room` | salles et appariement : préparation de `create-challenge`, `create-room`, `create-bot-room` (`RoomPreparationService`), `enter-matchmaking` et annulation (`MatchmakingService`), entrée et sortie d'une salle (`RoomPresenceAdapter`, appelé par session), canal du ticket de recherche (`MatchmakingChannelListener`), gardes et quotas de duels (`joutio.duel.limits.*`), état composé par `DuelistPort` | `DuelistAggregate` (défi, revanche, salon partagé, salle bot, recherche) |
-| `topic` | sujets et atelier : demandeur (`RequesterService`), créations (`TopicAuthoringService`), plafonds du plan du créateur et gel (`TopicQuotaService`, qui renvoie le `Requester` signé, `joutio.creation.limits.*`), état composé par `AuthorPort` ; lectures préparées `topics`, `topic-facets` (`TopicBrowsingService`), `suggestions` (`SuggestionService`), `editor-questions` (`EditorQuestionService`) | `AuthorAggregate` (demandeur, créations, plafonds) |
-| `player` | profil : avatar (style lu par `AvatarStylePort`) et titre porté (`ProfileEditService`, clé validée par `TitleKey`), garde de blocage (`UserBlockService`), état composé par `PlayerProfileSnapshotPort` ; ports `PlayerProfilePort` et `ProgressionPort` (lectures de player et progression) | `PlayerProfileAggregate` (droits d'avatar, titres, blocage) |
-| `leaderboard` | classements : portée résolue pour le lecteur (`LeaderboardScopeService`), `topic-leaderboard` et `topic-rank` (`TopicLeaderboardService`) | — |
-| `report` | signalements de question (`QuestionReportService`) et de joueur (`UserReportService`), emplacement d'un signalement de question (`ReportCatalog`) et lecture d'un signalement pour son traitement (`ReadQuestionReportUseCase`, appelé par `TopicModerationCatalog`) ; cibles et partie lues par `ReporterPort` (question et sujet chez theme, compte et profil chez identity et player, partie chez game) | `ReporterAggregate` (cible permise, partie terminée et jouée par le signalant) |
+| `room` | salles et appariement : préparation de `create-challenge`, `create-room`, `create-bot-room` (`RoomPreparationService`), `enter-matchmaking` et annulation (`MatchmakingService`), présence dans une salle ou une recherche depuis les événements de session (`SessionEventListener`, `in/event`, qui ne fait que traduire : entrée au premier abonnement du joueur au canal d'une salle ; sortie `LEFT` ou annulation `PLAYER_LEFT` au dernier désabonnement ; sortie `OFFLINE` et annulation à la fermeture de la session ; canaux lus par `RoomChannelRules`), entrée et sortie (`RoomPresenceService` : instantané du joueur, salle encore inconnue réessayée à délais croissants pendant `joutio.room-presence.not-found-grace` (5 s, `CompletableFuture.delayedExecutor`) tant que le joueur reste sur l'écran (`CheckChannelSubscriptionUseCase` de session), puis refus `RoomRefusal` poussé sur `/user/queue/room-presence` par `RoomRefusalPort`, `RoomRefusalAdapter` ; un refus de matchmaking revient du bus rétabli en problème par `MatchmakingCommandAdapter`), instantané du joueur qui entre lu par `RoomEntrantPort` (`RoomEntrantAdapter` : profil et réglages chez player, Elo et XP du sujet chez progression ; sans profil, `404` de relais), gardes et quotas de duels (`joutio.duel.limits.*`), duelliste composé par `DuelistPort` (`DuelistAdapter`, qui lit lui-même player, progression, theme, identity, matchmaking et game) ; blocage d'un salon partagé vérifié par `CheckPlayerBlockUseCase` de player | `Duelist` (défi, revanche, salon partagé, salle bot, recherche ; seul juge du blocage d'un défi) |
+| `topic` | sujets et atelier : demandeur (`RequesterService`), créations (`TopicAuthoringService`), plafonds du plan du créateur et gel (`TopicQuotaService`, qui renvoie le `Requester` signé, `joutio.creation.limits.*`), auteur composé par `AuthorPort` ; lectures préparées `topics`, `topic-facets` (`TopicBrowsingService`), `suggestions` (`SuggestionService`), `editor-questions` (`EditorQuestionService`) ; joueurs suggérés et sujets suivis lus par son `PlayerReadPort` (`PlayerReadAdapter`) | `Author` (demandeur, créations, plafonds) |
+| `player` | profil : avatar (style lu par `AvatarStylePort`) et titre porté (`ProfileEditService`, clé validée par `TitleKey`), personnalisation composée par `ProfileCustomizationPort` (récompenses et titres chez progression) ; garde de blocage `CheckPlayerBlockUseCase` (`PlayerBlockService`, relations lues par `PlayerBlockPort`, jugées par le value object `BlockRelations`) pour ce que player ne refuse pas lui-même : `follow-player` (le suivi n'est pas refusé par player en cas de blocage) et l'entrée dans un salon partagé (room) | `ProfileCustomization` (droits d'avatar, titres) |
+| `leaderboard` | classements : portée résolue pour le lecteur (`LeaderboardScopeService`, abonnements et pays lus par `LeaderboardReaderPort`), `topic-leaderboard` et `topic-rank` (`TopicLeaderboardService`) | — |
+| `report` | signalements de question (`QuestionReportService`) et de joueur (`UserReportService`), emplacement d'un signalement de question (`ReportCatalog`) et lecture d'un signalement pour son traitement (`ReadQuestionReportUseCase`, appelé par `TopicModerationCatalog`) ; cibles et partie lues par `ReporterPort` (question et sujet chez theme, compte et profil chez identity et player, partie chez game) | `Reporter` (cible permise, partie terminée et jouée par le signalant) |
 | `moderation` | adaptateurs de la console : `TopicModerationCatalog`, `UserModerationCatalog`, `MediaAdminController`, `ContentNoticeAdminController` ; ils appellent les ports entrants des contextes concernés. Files et catalogues de la console en requêtes du BFF (`SearchQuestionsQuery`, `SearchQuestionReportsQuery`, `SearchUserReportsQuery`, qui composent la recherche relayée), catalogue des comptes (`SearchAdminUsersUseCase` : une sélection d'ids vide répond une page vide sans lire identity, `AdminUserPort`), durée d'une suspension (`SuspensionTerm`) | — |
-| `media` | dépôt d'images (normalisation, déclaration de droits, quotas) et administration du bucket | `MediaAssetAggregate` |
-| `notice` | notifications de contenu illicite (formulaire public, limite par IP, champ piège) et décision motivée | `ContentNoticeAggregate` |
-| `session` | le joueur connecté et ses sessions. `SessionPlayer` (domaine, value object) : identifiant, rôle `ADMIN` du jeton, état du compte (`SessionStanding`, suspension), Premium effectif ; résolu par `ResolveSessionPlayerUseCase` (`SessionPlayerService`) depuis le jeton (`SessionTokens`, seul lecteur de `SecurityHelper`) et le compte suivi (`ActiveAccountAdapter` : un abonnement `GetUserQuery` par joueur actif), le même en HTTP (`SessionPlayerArgumentResolver` : paramètre `SessionPlayer` ou `Optional<SessionPlayer>` d'un contrôleur), en STOMP (principal de la session, sans rôle) et dans le catalogue. `CurrentUserExistsFilter` (`in/security`). Sessions STOMP comptées dans `player_session` : `SessionListener` (connexion, grâce de déconnexion, renouvellement par pod, balayage des pods morts), `RoomChannelListener` (canal de présence d'une salle) ; signaux vers player (`PlayerPresencePort`) et vers room (`RoomPresencePort`, implémenté par room) | `PlayerSessionsAggregate` (première et dernière session de chaque portée : connexion, salle ; mis à jour sous `pg_advisory_xact_lock` du joueur) |
+| `media` | dépôt d'images (normalisation, déclaration de droits, quotas) et administration du bucket ; dépôt `MediaAssets`, inventaire du bucket par `MediaInventory` (`application/support`) | `MediaAsset` |
+| `notice` | notifications de contenu illicite (formulaire public, limite par IP, champ piège) et décision motivée ; dépôt `ContentNotices` ; la file de la console sert `ContentNoticeEntry` | `ContentNotice` |
+| `session` | le joueur connecté et ses sessions. `SessionPlayer` (domaine, value object) : identifiant, rôle `ADMIN` du jeton, état du compte (`SessionStanding`, suspension), Premium effectif ; résolu par `ResolveSessionPlayerUseCase` (`SessionPlayerService`) depuis le jeton (`SessionTokens`, seul lecteur de `SecurityHelper`) et le compte suivi (`ActiveAccountAdapter` : un abonnement `GetUserQuery` par joueur actif), le même en HTTP (`SessionPlayerArgumentResolver` : paramètre `SessionPlayer` ou `Optional<SessionPlayer>` d'un contrôleur), en STOMP (principal de la session, sans rôle) et dans le catalogue. `CurrentUserExistsFilter` (`in/security`). Une `Session` = une connexion STOMP d'un joueur et les canaux de présence (`PresenceChannel`, destination finissant par `/presence`) qu'elle a ouverts. `SessionStompListener` (`in/websocket`) : `CONNECT` ouvre (`OpenSessionUseCase`), `SUBSCRIBE` à un canal de présence abonne (`SubscribeChannelUseCase`), `UNSUBSCRIBE` désabonne (`UnsubscribeChannelUseCase`), `DISCONNECT` ferme après la grâce (`CloseSessionUseCase`), renouvellement par pod et fermeture des sessions des pods morts toutes les 30 s, fermeture des sessions du pod au démarrage et à l'arrêt (`RenewSessionsUseCase`), gauge `joutio_bff_stomp_sessions`. `CheckChannelSubscriptionUseCase` : un joueur a-t-il encore une session abonnée à un canal (lu par room avant de réessayer une entrée). `SessionService` : `markOnline` à chaque ouverture, `markOffline` à la fermeture de la dernière session (`PlayerPresencePort`) ; événements `ChannelSubscribed` (`firstForPlayer`), `ChannelUnsubscribed` (`lastForPlayer`), `SessionClosed` (`leftChannels`) publiés par `SessionEventPort` (événements d'application Spring, `SessionEventAdapter`) et reçus par room ; premier et dernier comptés par le dépôt `Sessions` (`countByPlayerAndChannel`, `countByPlayer`), sans verrou | `Session` (`open`, `restore`, `subscribe`, `unsubscribe`) |
 | `account` | suppression du compte (code par e-mail) et purge des médias à la suppression (`AccountDeletionHandler`, `in/messaging`) | — |
 | `share` | pages `go.joutio.com` et fichiers `.well-known` | — |
 | `telemetry` | événements produit et erreurs client (allowlist, débit), compteurs Micrometer | — |
@@ -168,10 +183,12 @@ du service notification.
 Tables :
 - `media_asset` : déclaration de droits, sha256, quota ;
 - `content_notice` ;
-- `player_session` : sessions STOMP des joueurs (joueur, salle éventuelle, pod, dernier renouvellement).
+- `player_session` : sessions STOMP des joueurs (joueur, pod, dernier renouvellement) ;
+- `session_channel` : canaux de présence ouverts par une session (abonnement, canal).
 
 Schéma dans `V1__init_bff.sql`, `V2__presence_session.sql`, `V3__drop_push.sql` (retrait des tables du push), puis
-`V4__player_session.sql` (`presence_session` renommée).
+`V4__player_session.sql` (`presence_session` renommée) et `V5__session_channel.sql` (une ligne par connexion, canaux dans
+`session_channel`).
 
 ## Configuration
 
@@ -180,7 +197,8 @@ Schéma dans `V1__init_bff.sql`, `V2__presence_session.sql`, `V3__drop_push.sql`
 | `joutio.duel.limits.*`, `joutio.creation.limits.*` | quotas gratuit / Premium ([parties](../../docs/api/parties.md#salles), [sujets](../../docs/api/sujets.md#atelier-écriture)) |
 | `joutio.media.*` | bucket, quotas par joueur, `require-rights-declaration` |
 | `joutio.share.*` | liens universels (image par défaut, App Store, Android) |
-| `joutio.room-presence.disconnect-grace` | grâce de déconnexion d'un salon (10 s) |
+| `joutio.room-presence.not-found-grace` | réessai de l'entrée dans une salle pas encore projetée (5 s) |
+| `joutio.room-presence.disconnect-grace` | grâce de déconnexion d'une session (10 s) : ensuite fermeture, hors ligne, sortie `OFFLINE` des salles, annulation des recherches |
 
 ## Commandes
 

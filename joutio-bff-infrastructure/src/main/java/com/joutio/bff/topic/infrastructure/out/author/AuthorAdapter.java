@@ -1,12 +1,12 @@
 package com.joutio.bff.topic.infrastructure.out.author;
 
 import com.joutio.bff.session.domain.model.SessionPlayer;
-import com.joutio.bff.topic.domain.model.AuthorSnapshot;
+import com.joutio.bff.topic.application.aggregate.Author;
 import com.joutio.bff.topic.domain.model.CreationLimits;
 import com.joutio.bff.topic.domain.model.TopicPlan;
 import com.joutio.bff.topic.domain.model.TopicQuestions;
-import com.joutio.bff.topic.domain.port.out.AuthorPort;
-import com.joutio.bff.topic.domain.port.out.TopicReadPort;
+import com.joutio.bff.topic.application.port.out.AuthorPort;
+import com.joutio.bff.topic.application.port.out.TopicReadPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.query.UserEntitlements;
 import com.joutio.identity.domain.query.UserQuery;
@@ -42,8 +42,8 @@ public class AuthorAdapter implements AuthorPort {
     }
 
     @Override
-    public CompletableFuture<AuthorSnapshot> author(SessionPlayer player) {
-        AuthorSnapshot author = new AuthorSnapshot(player.userId(), player.premium(), player.admin(), limits);
+    public CompletableFuture<Author> author(SessionPlayer player) {
+        Author author = Author.restore(player.userId(), player.premium(), player.admin(), limits);
         return CompletableFuture.completedFuture(author);
     }
 

@@ -1,8 +1,8 @@
 package com.joutio.bff.media.domain.query;
 
-import com.joutio.bff.media.domain.model.MediaAssetSnapshot;
 import com.joutio.bff.media.domain.model.MediaObject;
 import com.joutio.bff.media.domain.model.MediaPublicBase;
+import com.joutio.identity.domain.identifier.UserIdentifier;
 import org.jmolecules.architecture.cqrs.QueryModel;
 import org.jspecify.annotations.Nullable;
 
@@ -25,12 +25,13 @@ public record AdminMediaObject(
         List<String> uploaders,
         @Nullable Long referenceCount) {
 
+    /** {@code assetUploaders} : l'auteur de chaque ligne {@code media_asset} de l'objet. */
     public static AdminMediaObject of(MediaObject object,
                                       MediaPublicBase publicBase,
-                                      List<MediaAssetSnapshot> assets,
+                                      List<UserIdentifier> assetUploaders,
                                       @Nullable Long referenceCount) {
-        List<String> uploaders = assets.stream()
-                .map(asset -> asset.uploadedBy().value())
+        List<String> uploaders = assetUploaders.stream()
+                .map(UserIdentifier::value)
                 .distinct()
                 .toList();
         return new AdminMediaObject(object.key().value(),
@@ -38,7 +39,7 @@ public record AdminMediaObject(
                 publicBase.urlOf(object.key()).value(),
                 object.sizeBytes(),
                 object.lastModified(),
-                assets.size(),
+                assetUploaders.size(),
                 uploaders,
                 referenceCount);
     }

@@ -1,12 +1,12 @@
 package com.joutio.bff.room;
 
+import com.joutio.bff.room.application.aggregate.Duelist;
 import com.joutio.bff.room.domain.model.DuelLimits;
-import com.joutio.bff.room.domain.model.DuelistSnapshot;
 import com.joutio.bff.room.domain.model.OpenRoom;
 import com.joutio.bff.room.domain.model.OpponentStatus;
 import com.joutio.bff.room.domain.model.PlayableTopic;
 import com.joutio.bff.room.domain.model.RematchSource;
-import com.joutio.bff.room.domain.port.out.DuelistPort;
+import com.joutio.bff.room.application.port.out.DuelistPort;
 import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.identity.domain.model.AccountStatus;
 import com.joutio.matchmaking.domain.identifier.GameIdentifier;
@@ -33,8 +33,8 @@ public final class FakeDuelistPort implements DuelistPort {
     public Optional<RematchSource> rematch = Optional.empty();
 
     @Override
-    public CompletableFuture<DuelistSnapshot> duelist(SessionPlayer player) {
-        return CompletableFuture.completedFuture(new DuelistSnapshot(
+    public CompletableFuture<Duelist> duelist(SessionPlayer player) {
+        return CompletableFuture.completedFuture(Duelist.restore(
                 new PlayerIdentifier(player.userId().value()),
                 player.premium(),
                 LIMITS,

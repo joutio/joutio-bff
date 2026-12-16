@@ -1,9 +1,9 @@
 package com.joutio.bff.topic.application.service;
 
 import com.joutio.bff.topic.domain.model.ListEditorQuestionsQuery;
-import com.joutio.bff.topic.domain.port.in.ListEditorQuestionsUseCase;
-import com.joutio.bff.topic.domain.port.in.PrepareRequesterUseCase;
-import com.joutio.bff.topic.domain.port.out.TopicReadPort;
+import com.joutio.bff.topic.application.port.in.ListEditorQuestionsUseCase;
+import com.joutio.bff.topic.application.port.in.PrepareRequesterUseCase;
+import com.joutio.bff.topic.application.port.out.TopicReadPort;
 import com.joutio.theme.domain.query.EditorQuestion;
 import org.jmolecules.ddd.annotation.Service;
 

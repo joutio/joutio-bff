@@ -1,7 +1,7 @@
 package com.joutio.bff.topic.infrastructure.out.theme;
 
 import com.joutio.bff.shared.domain.model.SearchRules;
-import com.joutio.bff.topic.domain.port.out.TopicReadPort;
+import com.joutio.bff.topic.application.port.out.TopicReadPort;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.microservice.core.infrastructure.in.api.request.FilterRequest;
 import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;

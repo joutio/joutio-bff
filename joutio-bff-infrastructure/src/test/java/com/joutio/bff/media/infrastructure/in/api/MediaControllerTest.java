@@ -2,7 +2,7 @@ package com.joutio.bff.media.infrastructure.in.api;
 
 import com.joutio.bff.session.TestSessions;
 import com.joutio.bff.media.domain.command.UploadMediaCommand;
-import com.joutio.bff.media.domain.port.in.UploadMediaUseCase;
+import com.joutio.bff.media.application.port.in.UploadMediaUseCase;
 import com.joutio.bff.media.domain.query.UploadedMedia;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.shared.infrastructure.in.api.BffProblemExceptionHandler;

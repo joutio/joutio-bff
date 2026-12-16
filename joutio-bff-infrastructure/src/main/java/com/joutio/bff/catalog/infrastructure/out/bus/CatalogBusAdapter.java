@@ -3,7 +3,7 @@ package com.joutio.bff.catalog.infrastructure.out.bus;
 import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
 import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
-import com.joutio.bff.catalog.domain.port.out.CatalogBusPort;
+import com.joutio.bff.catalog.application.port.out.CatalogBusPort;
 import com.joutio.bff.session.domain.model.SessionPlayer;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.axonframework.commandhandling.CommandExecutionException;

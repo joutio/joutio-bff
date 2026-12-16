@@ -1,6 +1,6 @@
 package com.joutio.bff.room.infrastructure.out.matchmaking;
 
-import com.joutio.bff.room.domain.port.out.RoomReadPort;
+import com.joutio.bff.room.application.port.out.RoomReadPort;
 import com.joutio.matchmaking.domain.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
 import com.joutio.matchmaking.domain.query.Matchmaking;

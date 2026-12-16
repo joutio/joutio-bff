@@ -1,6 +1,9 @@
 package com.joutio.bff.media.domain.query;
 
-import com.joutio.bff.media.domain.model.MediaAssetSnapshot;
+import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
+import com.joutio.bff.media.domain.model.ImageDimensions;
+import com.joutio.bff.media.domain.model.MediaFormat;
+import com.joutio.theme.domain.model.MediaUrl;
 import org.jmolecules.architecture.cqrs.QueryModel;
 
 import java.util.UUID;
@@ -18,12 +21,16 @@ public record UploadedMedia(
         int width,
         int height) {
 
-    public static UploadedMedia of(MediaAssetSnapshot asset) {
-        return new UploadedMedia(asset.id().value(),
-                asset.url().value(),
-                asset.format().contentType(),
-                asset.sizeBytes(),
-                asset.dimensions().width(),
-                asset.dimensions().height());
+    public static UploadedMedia of(MediaAssetIdentifier id,
+                                   MediaUrl url,
+                                   MediaFormat format,
+                                   long sizeBytes,
+                                   ImageDimensions dimensions) {
+        return new UploadedMedia(id.value(),
+                url.value(),
+                format.contentType(),
+                sizeBytes,
+                dimensions.width(),
+                dimensions.height());
     }
 }

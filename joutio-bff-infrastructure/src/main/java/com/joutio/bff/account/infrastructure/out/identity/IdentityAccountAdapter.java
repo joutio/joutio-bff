@@ -1,6 +1,6 @@
 package com.joutio.bff.account.infrastructure.out.identity;
 
-import com.joutio.bff.account.domain.port.out.IdentityAccountPort;
+import com.joutio.bff.account.application.port.out.IdentityAccountPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.query.UserAccount;
 import com.joutio.identity.domain.query.UserQuery;

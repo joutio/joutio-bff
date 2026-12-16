@@ -2,7 +2,7 @@ package com.joutio.bff.session.infrastructure.in.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.bff.session.application.service.SessionPlayerService;
-import com.joutio.bff.session.domain.port.out.ActiveAccountPort;
+import com.joutio.bff.session.application.port.out.ActiveAccountPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;

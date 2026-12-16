@@ -1,11 +1,11 @@
 package com.joutio.bff.topic;
 
 import com.joutio.bff.session.domain.model.SessionPlayer;
-import com.joutio.bff.topic.domain.model.AuthorSnapshot;
+import com.joutio.bff.topic.application.aggregate.Author;
 import com.joutio.bff.topic.domain.model.CreationLimits;
 import com.joutio.bff.topic.domain.model.TopicPlan;
 import com.joutio.bff.topic.domain.model.TopicQuestions;
-import com.joutio.bff.topic.domain.port.out.AuthorPort;
+import com.joutio.bff.topic.application.port.out.AuthorPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.theme.domain.identifier.QuestionIdentifier;
 import com.joutio.theme.domain.identifier.TopicIdentifier;
@@ -29,13 +29,13 @@ public final class FakeAuthorPort implements AuthorPort {
     public int questionReads;
 
     @Override
-    public CompletableFuture<AuthorSnapshot> author(SessionPlayer player) {
-        AuthorSnapshot snapshot = new AuthorSnapshot(
+    public CompletableFuture<Author> author(SessionPlayer player) {
+        Author author = Author.restore(
                 player.userId(),
                 player.premium(),
                 player.admin(),
                 LIMITS);
-        return CompletableFuture.completedFuture(snapshot);
+        return CompletableFuture.completedFuture(author);
     }
 
     @Override

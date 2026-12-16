@@ -1,7 +1,7 @@
 package com.joutio.bff.telemetry.infrastructure.config;
 
 import com.joutio.bff.telemetry.application.service.TelemetryService;
-import com.joutio.bff.telemetry.domain.port.out.TelemetryRecorderPort;
+import com.joutio.bff.telemetry.application.port.out.TelemetryRecorderPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

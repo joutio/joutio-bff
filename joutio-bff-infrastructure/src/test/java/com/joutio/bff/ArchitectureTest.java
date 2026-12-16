@@ -17,7 +17,8 @@ import com.joutio.bff.notice.application.service.ContentNoticeService;
 import com.joutio.bff.report.application.service.QuestionReportService;
 import com.joutio.bff.report.application.service.UserReportService;
 import com.joutio.bff.room.application.service.MatchmakingService;
-import com.joutio.bff.room.application.service.RoomPreparationService;
+import com.joutio.bff.room.application.service.RoomPresenceService;
+import com.joutio.bff.room.infrastructure.out.matchmaking.MatchmakingCommandAdapter;
 import com.joutio.bff.shared.infrastructure.in.api.BffProblemExceptionHandler;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.shared.domain.exception.BffProblem;
@@ -50,6 +51,7 @@ import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Identifier;
 import org.jmolecules.ddd.types.ValueObject;
+import org.jmolecules.event.types.DomainEvent;
 
 import java.lang.reflect.RecordComponent;
 import java.util.HashMap;
@@ -66,8 +68,9 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 
 /**
  * Le BFF est découpé par contexte : {@code com.joutio.bff.<contexte>.{domain,application,infrastructure}}, chacun
- * hexagonal et typé jMolecules, sans agrégat Axon. Les contextes forment un graphe sans cycle et ne se parlent que par
- * le domaine de l'autre (ports entrants, modèles, identifiants) ; le noyau {@code shared} ne dépend d'aucun autre.
+ * hexagonal et typé jMolecules, sans agrégat Axon ; ses ports vivent dans {@code application/port}. Les contextes forment
+ * un graphe sans cycle et ne se parlent que par le domaine ou les cas d'usage de l'autre (ports entrants, modèles,
+ * identifiants) : chacun possède ses ports sortants ; le noyau {@code shared} ne dépend d'aucun autre.
  */
 @AnalyzeClasses(packages = "com.joutio.bff", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
@@ -98,7 +101,7 @@ class ArchitectureTest {
                     "accès STOMP à une requête : inconnue ou refusée"),
             Map.entry(BffProblemExceptionHandler.class,
                     "traduction des erreurs techniques : corps trop gros, cible supprimée, délai du bus"),
-            Map.entry(RoomPreparationService.class,
+            Map.entry(RoomPresenceService.class,
                     "404 de relais : profil ou salle absents chez leur propriétaire"),
             Map.entry(MatchmakingService.class,
                     "404 de relais : ticket de recherche purgé"),
@@ -108,6 +111,8 @@ class ArchitectureTest {
                     "404 de relais : compte ou partie absents"),
             Map.entry(AccountDeletionService.class,
                     "404 de relais (compte absent) et refus d'identity relayé (sans e-mail, aucun code à vérifier)"),
+            Map.entry(MatchmakingCommandAdapter.class,
+                    "refus de matchmaking relayé : le problème du service rétabli depuis les détails du bus"),
             Map.entry(IdentityAuthAdapter.class,
                     "refus du code par identity (4xx) relayé"),
             Map.entry(ContentNoticeService.class,
@@ -165,10 +170,16 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule aggregates = classes().that().areAssignableTo(AggregateRoot.class).and().areNotInterfaces()
             .should().resideInAPackage("com.joutio.bff.*.application.aggregate..")
-            .andShould().haveSimpleNameEndingWith("Aggregate")
             .andShould().notBeAnnotatedWith(Aggregate.class)
             .because("un agrégat du BFF est une racine jMolecules de la couche application, jamais un agrégat Axon ; "
-                    + "les ports n'en voient que l'état (XxxSnapshot du domaine)");
+                    + "ses ports, de la même couche (application/port), peuvent le manipuler");
+
+    @ArchTest
+    static final ArchRule aggregatesAreNamedAfterTheirConcept = noClasses().that().resideInAPackage("com.joutio.bff..")
+            .should().haveSimpleNameEndingWith("Aggregate")
+            .orShould().haveSimpleNameEndingWith("Snapshot")
+            .because("un agrégat porte le nom de son concept (ContentNotice, Duelist, Session), sans suffixe ; il est "
+                    + "enregistré et relu tel quel (restore), sans snapshot intermédiaire");
 
     @ArchTest
     static final ArchRule aggregatePackage = classes().that().resideInAPackage("com.joutio.bff.*.application.aggregate..")
@@ -199,6 +210,13 @@ class ArchitectureTest {
             .andShould().beRecords();
 
     @ArchTest
+    static final ArchRule domainEvents = classes().that().resideInAPackage("com.joutio.bff.*.domain.event..")
+            .and().areTopLevelClasses()
+            .should().beRecords()
+            .andShould().beAssignableTo(DomainEvent.class)
+            .allowEmptyShould(true);
+
+    @ArchTest
     static final ArchRule commands = classes().that().resideInAPackage("com.joutio.bff.*.domain.command..")
             .and().areTopLevelClasses()
             .should().beAnnotatedWith(Command.class)
@@ -214,16 +232,16 @@ class ArchitectureTest {
             .because("une réponse REST est un record de in/api/response ou un query model du domaine, jamais une Map");
 
     @ArchTest
-    static final ArchRule portsAreInterfaces = classes().that().resideInAPackage("com.joutio.bff.*.domain.port..")
+    static final ArchRule portsAreInterfaces = classes().that().resideInAPackage("com.joutio.bff.*.application.port..")
             .should().beInterfaces().andShould().beTopLevelClasses()
             .because("un port ne déclare que des méthodes ; ses types vivent dans le modèle du domaine");
 
     @ArchTest
-    static final ArchRule primaryPorts = classes().that().resideInAPackage("com.joutio.bff.*.domain.port.in..")
+    static final ArchRule primaryPorts = classes().that().resideInAPackage("com.joutio.bff.*.application.port.in..")
             .should().beAnnotatedWith(PrimaryPort.class);
 
     @ArchTest
-    static final ArchRule secondaryPorts = classes().that().resideInAPackage("com.joutio.bff.*.domain.port.out..")
+    static final ArchRule secondaryPorts = classes().that().resideInAPackage("com.joutio.bff.*.application.port.out..")
             .should().beAnnotatedWith(SecondaryPort.class);
 
     @ArchTest
@@ -254,6 +272,13 @@ class ArchitectureTest {
             .that().resideInAPackage("com.joutio.bff.*.infrastructure.in..")
             .should().dependOnClassesThat().resideInAPackage("com.joutio.bff.*.application.service..")
             .because("un adaptateur entrant appelle un cas d'usage (port entrant), jamais son implémentation");
+
+    @ArchTest
+    static final ArchRule primaryAdaptersUseNoSecondaryPort = noClasses()
+            .that().resideInAPackage("com.joutio.bff.*.infrastructure.in..")
+            .should().dependOnClassesThat().resideInAPackage("com.joutio.bff.*.application.port.out..")
+            .because("un adaptateur entrant n'appelle que des ports entrants ; un port sortant n'est appelé que par "
+                    + "le service qui implémente le cas d'usage");
 
     @ArchTest
     static final ArchRule requestsLiveInRequestPackages = classes().that().resideInAPackage("com.joutio.bff..")
@@ -326,8 +351,8 @@ class ArchitectureTest {
     static final ArchRule contextsHaveNoCycle = slices().matching("com.joutio.bff.(*)..").should().beFreeOfCycles();
 
     @ArchTest
-    static final ArchRule contextsMeetThroughTheirDomain = classes().that().resideInAPackage("com.joutio.bff.*..")
-            .should(reachOtherContextsThroughTheirDomainOnly());
+    static final ArchRule contextsMeetThroughTheirDomainOrUseCases = classes().that().resideInAPackage("com.joutio.bff.*..")
+            .should(reachOtherContextsThroughTheirDomainOrUseCases());
 
     // Le catalogue relaie et valide l'entrée, sans règle métier : celles-ci vivent dans les contextes de fonctionnalité.
 
@@ -339,7 +364,7 @@ class ArchitectureTest {
                             "com.joutio.bff.catalog.application.aggregate..")
                     .allowEmptyShould(true)
                     .because("le catalogue ne porte ni politique, ni configuration métier, ni agrégat"))
-            .and(classes().that().resideInAPackage("com.joutio.bff.catalog.domain.port.out..")
+            .and(classes().that().resideInAPackage("com.joutio.bff.catalog.application.port.out..")
                     .should().haveSimpleName("CatalogBusPort")
                     .because("le catalogue ne parle aux services que par son bus"))
             .and(classes().that().resideInAPackage("com.joutio.bff.catalog.application.service..")
@@ -528,8 +553,8 @@ class ArchitectureTest {
         };
     }
 
-    private static ArchCondition<JavaClass> reachOtherContextsThroughTheirDomainOnly() {
-        return new ArchCondition<>("reach another context through its domain only") {
+    private static ArchCondition<JavaClass> reachOtherContextsThroughTheirDomainOrUseCases() {
+        return new ArchCondition<>("reach another context through its domain or its use cases only") {
             @Override
             public void check(JavaClass type, ConditionEvents events) {
                 Optional<String> own = context(type);
@@ -537,8 +562,10 @@ class ArchitectureTest {
                     JavaClass target = dependency.getTargetClass();
                     Optional<String> other = context(target);
                     boolean foreign = other.isPresent() && !other.equals(own) && !other.get().equals("shared");
-                    boolean domain = target.getPackageName().contains(".domain");
-                    if (foreign && !domain) {
+                    String targetPackage = target.getPackageName();
+                    boolean domain = targetPackage.contains(".domain");
+                    boolean useCase = targetPackage.contains(".application.port.in");
+                    if (foreign && !domain && !useCase) {
                         events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
                     }
                 }

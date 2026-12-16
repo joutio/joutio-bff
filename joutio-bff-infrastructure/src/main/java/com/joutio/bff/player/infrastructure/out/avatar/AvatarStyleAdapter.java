@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.bff.player.domain.model.AvatarStyle;
-import com.joutio.bff.player.domain.port.out.AvatarStylePort;
+import com.joutio.bff.player.application.port.out.AvatarStylePort;
 import com.joutio.player.domain.model.AvatarOptions;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.stereotype.Component;

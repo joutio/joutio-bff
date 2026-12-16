@@ -2,9 +2,9 @@ package com.joutio.bff.leaderboard.infrastructure.config;
 
 import com.joutio.bff.leaderboard.application.service.LeaderboardScopeService;
 import com.joutio.bff.leaderboard.application.service.TopicLeaderboardService;
-import com.joutio.bff.leaderboard.domain.port.in.ResolveLeaderboardScopeUseCase;
-import com.joutio.bff.leaderboard.domain.port.out.LeaderboardReadPort;
-import com.joutio.bff.player.domain.port.out.PlayerProfilePort;
+import com.joutio.bff.leaderboard.application.port.in.ResolveLeaderboardScopeUseCase;
+import com.joutio.bff.leaderboard.application.port.out.LeaderboardReadPort;
+import com.joutio.bff.leaderboard.application.port.out.LeaderboardReaderPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,8 +13,8 @@ import org.springframework.context.annotation.Configuration;
 public class LeaderboardConfiguration {
 
     @Bean
-    public LeaderboardScopeService leaderboardScopeService(PlayerProfilePort players) {
-        return new LeaderboardScopeService(players);
+    public LeaderboardScopeService leaderboardScopeService(LeaderboardReaderPort readers) {
+        return new LeaderboardScopeService(readers);
     }
 
     @Bean

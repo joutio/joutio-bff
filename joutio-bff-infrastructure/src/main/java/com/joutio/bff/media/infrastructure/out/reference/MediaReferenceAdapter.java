@@ -1,7 +1,7 @@
 package com.joutio.bff.media.infrastructure.out.reference;
 
 import com.joutio.bff.media.domain.model.MediaReferences;
-import com.joutio.bff.media.domain.port.out.MediaReferencePort;
+import com.joutio.bff.media.application.port.out.MediaReferencePort;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.theme.domain.model.MediaUrl;

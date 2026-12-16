@@ -1,23 +1,23 @@
 package com.joutio.bff.notice.infrastructure.out.persistence.mapper;
 
+import com.joutio.bff.notice.application.aggregate.ContentNotice;
 import com.joutio.bff.notice.domain.identifier.ContentNoticeIdentifier;
 import com.joutio.bff.notice.domain.model.ContentNoticeClaim;
 import com.joutio.bff.notice.domain.model.ContentNoticeDecision;
-import com.joutio.bff.notice.domain.model.ContentNoticeSnapshot;
 import com.joutio.bff.notice.domain.model.NoticedContent;
 import com.joutio.bff.notice.domain.model.Notifier;
 import com.joutio.bff.notice.infrastructure.out.persistence.entity.ContentNoticeJpaEntity;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 
-/** Seule classe qui connaît à la fois l'état du domaine et son entité ; {@code toEntity} remplit tous les champs. */
+/** Seule classe qui connaît à la fois la notification et son entité ; {@code toEntity} remplit tous les champs. */
 public final class ContentNoticeJpaEntityMapper {
 
     private ContentNoticeJpaEntityMapper() {
     }
 
-    public static ContentNoticeJpaEntity toEntity(ContentNoticeSnapshot notice) {
+    public static ContentNoticeJpaEntity toEntity(ContentNotice notice) {
         ContentNoticeJpaEntity entity = new ContentNoticeJpaEntity();
-        entity.setId(notice.id().value());
+        entity.setId(notice.getId().value());
         entity.setStatus(notice.status());
         entity.setNotifierName(notice.notifier().name());
         entity.setNotifierEmail(notice.notifier().email());
@@ -42,7 +42,7 @@ public final class ContentNoticeJpaEntityMapper {
         return entity;
     }
 
-    public static ContentNoticeSnapshot toSnapshot(ContentNoticeJpaEntity entity) {
+    public static ContentNotice toAggregate(ContentNoticeJpaEntity entity) {
         UserIdentifier reporter = null;
         if (entity.getReporterUserId() != null) {
             reporter = new UserIdentifier(entity.getReporterUserId());
@@ -54,7 +54,7 @@ public final class ContentNoticeJpaEntityMapper {
                     new UserIdentifier(entity.getDecidedBy()),
                     entity.getDecidedAt());
         }
-        return new ContentNoticeSnapshot(new ContentNoticeIdentifier(entity.getId()),
+        return ContentNotice.restore(new ContentNoticeIdentifier(entity.getId()),
                 new Notifier(entity.getNotifierName(), entity.getNotifierEmail(), entity.getNotifierQuality()),
                 new NoticedContent(entity.getContentUrl(), entity.getCategory()),
                 new ContentNoticeClaim(entity.getDescription(), entity.getRightsEvidence()),

@@ -1,13 +1,11 @@
 package com.joutio.bff.media.domain.model;
 
-import com.joutio.identity.domain.identifier.UserIdentifier;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -65,37 +63,27 @@ public final class MediaRules {
                 .toList();
     }
 
-    /** Objets déposés ({@code uploads/}) qu'aucune ligne ne référence. */
-    public static List<MediaObject> orphanObjects(List<MediaObject> objects, Collection<MediaAssetSnapshot> assets) {
-        Set<MediaObjectKey> assetKeys = assets.stream()
-                .map(MediaAssetSnapshot::objectKey)
-                .collect(Collectors.toSet());
+    /** Objets déposés ({@code uploads/}) dont la clé n'est dans aucune ligne ({@code assetKeys}). */
+    public static List<MediaObject> orphanObjects(List<MediaObject> objects, Set<MediaObjectKey> assetKeys) {
         return objects.stream()
                 .filter(object -> object.key().origin().filter(MediaOrigin.UPLOAD::equals).isPresent())
                 .filter(object -> !assetKeys.contains(object.key()))
                 .toList();
     }
 
-    /** Lignes dont l'objet n'existe plus dans le bucket. */
-    public static List<MediaAssetSnapshot> danglingAssets(List<MediaObject> objects,
-                                                           Collection<MediaAssetSnapshot> assets) {
-        Set<MediaObjectKey> bucketKeys = objects.stream()
+    /** Les clés des objets du bucket. */
+    public static Set<MediaObjectKey> keysOf(List<MediaObject> objects) {
+        return objects.stream()
                 .map(MediaObject::key)
                 .collect(Collectors.toSet());
-        return assets.stream()
-                .filter(asset -> !bucketKeys.contains(asset.objectKey()))
-                .toList();
     }
 
     /** Usage par joueur, trié par octets décroissants puis par joueur. */
-    public static List<UploaderUsage> usageByUploader(Collection<MediaAssetSnapshot> assets) {
-        Map<UserIdentifier, List<MediaAssetSnapshot>> assetsByUploader = assets.stream()
-                .collect(Collectors.groupingBy(MediaAssetSnapshot::uploadedBy));
+    public static List<UploaderUsage> sortedByBytes(Collection<UploaderUsage> usages) {
         Comparator<UploaderUsage> byBytesDescending = Comparator.comparingLong(UploaderUsage::totalBytes).reversed();
         Comparator<UploaderUsage> thenByUploader = byBytesDescending
                 .thenComparing(usage -> usage.uploadedBy().value());
-        return assetsByUploader.entrySet().stream()
-                .map(entry -> UploaderUsage.of(entry.getKey(), entry.getValue()))
+        return usages.stream()
                 .sorted(thenByUploader)
                 .toList();
     }

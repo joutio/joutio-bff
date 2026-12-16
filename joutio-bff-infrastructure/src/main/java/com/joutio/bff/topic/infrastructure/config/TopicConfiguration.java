@@ -1,6 +1,5 @@
 package com.joutio.bff.topic.infrastructure.config;
 
-import com.joutio.bff.player.domain.port.out.PlayerProfilePort;
 import com.joutio.bff.topic.application.service.EditorQuestionService;
 import com.joutio.bff.topic.application.service.RequesterService;
 import com.joutio.bff.topic.application.service.SuggestionService;
@@ -8,9 +7,10 @@ import com.joutio.bff.topic.application.service.TopicAuthoringService;
 import com.joutio.bff.topic.application.service.TopicBrowsingService;
 import com.joutio.bff.topic.application.service.TopicQuotaService;
 import com.joutio.bff.topic.domain.model.CreationLimits;
-import com.joutio.bff.topic.domain.port.in.PrepareRequesterUseCase;
-import com.joutio.bff.topic.domain.port.out.AuthorPort;
-import com.joutio.bff.topic.domain.port.out.TopicReadPort;
+import com.joutio.bff.topic.application.port.in.PrepareRequesterUseCase;
+import com.joutio.bff.topic.application.port.out.AuthorPort;
+import com.joutio.bff.topic.application.port.out.PlayerReadPort;
+import com.joutio.bff.topic.application.port.out.TopicReadPort;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -51,12 +51,12 @@ public class TopicConfiguration {
     }
 
     @Bean
-    public SuggestionService suggestionService(TopicReadPort topics, PlayerProfilePort players) {
+    public SuggestionService suggestionService(TopicReadPort topics, PlayerReadPort players) {
         return new SuggestionService(topics, players);
     }
 
     @Bean
-    public TopicBrowsingService topicBrowsingService(TopicReadPort topics, PlayerProfilePort players) {
+    public TopicBrowsingService topicBrowsingService(TopicReadPort topics, PlayerReadPort players) {
         return new TopicBrowsingService(topics, players);
     }
 }

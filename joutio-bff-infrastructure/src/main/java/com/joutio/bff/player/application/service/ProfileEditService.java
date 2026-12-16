@@ -1,13 +1,13 @@
 package com.joutio.bff.player.application.service;
 
-import com.joutio.bff.player.application.aggregate.PlayerProfileAggregate;
+import com.joutio.bff.player.application.aggregate.ProfileCustomization;
 import com.joutio.bff.player.domain.command.EquipTitleCommand;
 import com.joutio.bff.player.domain.command.UpdateAvatarCommand;
 import com.joutio.bff.player.domain.model.AvatarStyle;
-import com.joutio.bff.player.domain.port.in.EquipTitleUseCase;
-import com.joutio.bff.player.domain.port.in.UpdateAvatarUseCase;
-import com.joutio.bff.player.domain.port.out.AvatarStylePort;
-import com.joutio.bff.player.domain.port.out.PlayerProfileSnapshotPort;
+import com.joutio.bff.player.application.port.in.EquipTitleUseCase;
+import com.joutio.bff.player.application.port.in.UpdateAvatarUseCase;
+import com.joutio.bff.player.application.port.out.AvatarStylePort;
+import com.joutio.bff.player.application.port.out.ProfileCustomizationPort;
 import com.joutio.player.domain.command.PlayerProfileCommand.UpdatePlayerAvatarCommand;
 import com.joutio.player.domain.command.PlayerProfileCommand.UpdatePlayerEquippedTitleCommand;
 import com.joutio.player.domain.model.AvatarOptions;
@@ -19,17 +19,17 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Prépare les commandes du profil que player ne peut pas juger seul ({@code update-avatar},
- * {@code update-equipped-title}) : l'état du profil est lu chez ses propriétaires, {@link PlayerProfileAggregate}
- * décide et rédige la commande.
+ * {@code update-equipped-title}) : la personnalisation est lue chez progression, {@link ProfileCustomization} décide et
+ * rédige la commande.
  */
 @Service
 public class ProfileEditService implements UpdateAvatarUseCase, EquipTitleUseCase {
 
-    private final PlayerProfileSnapshotPort profiles;
+    private final ProfileCustomizationPort customizations;
     private final AvatarStylePort avatarStyles;
 
-    public ProfileEditService(PlayerProfileSnapshotPort profiles, AvatarStylePort avatarStyles) {
-        this.profiles = profiles;
+    public ProfileEditService(ProfileCustomizationPort customizations, AvatarStylePort avatarStyles) {
+        this.customizations = customizations;
         this.avatarStyles = avatarStyles;
     }
 
@@ -37,8 +37,8 @@ public class ProfileEditService implements UpdateAvatarUseCase, EquipTitleUseCas
     public CompletableFuture<UpdatePlayerAvatarCommand> update(UpdateAvatarCommand command) {
         AvatarOptions options = command.avatarOptions();
         Optional<AvatarStyle> style = Optional.ofNullable(options).flatMap(avatarStyles::styleOf);
-        return profiles.snapshot(command.playerId()).thenApply(snapshot ->
-                PlayerProfileAggregate.from(snapshot).changeAvatar(
+        return customizations.customization(command.playerId()).thenApply(customization ->
+                customization.changeAvatar(
                         options,
                         style,
                         command.player().premium(),
@@ -47,7 +47,7 @@ public class ProfileEditService implements UpdateAvatarUseCase, EquipTitleUseCas
 
     @Override
     public CompletableFuture<UpdatePlayerEquippedTitleCommand> equip(EquipTitleCommand command) {
-        return profiles.snapshot(command.playerId()).thenApply(snapshot ->
-                PlayerProfileAggregate.from(snapshot).equipTitle(command.title(), Instant.now()));
+        return customizations.customization(command.playerId()).thenApply(customization ->
+                customization.equipTitle(command.title(), Instant.now()));
     }
 }

@@ -4,7 +4,7 @@ import com.joutio.bff.media.domain.model.ImageDimensions;
 import com.joutio.bff.media.domain.model.MediaFile;
 import com.joutio.bff.media.domain.model.MediaFormat;
 import com.joutio.bff.media.domain.model.MediaImage;
-import com.joutio.bff.media.domain.port.out.MediaImageNormalizerPort;
+import com.joutio.bff.media.application.port.out.MediaImageNormalizerPort;
 import com.joutio.bff.media.infrastructure.config.MediaProperties;
 import com.joutio.bff.shared.domain.exception.BffError;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;

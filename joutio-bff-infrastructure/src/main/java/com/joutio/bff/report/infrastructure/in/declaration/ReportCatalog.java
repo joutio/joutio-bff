@@ -2,9 +2,9 @@ package com.joutio.bff.report.infrastructure.in.declaration;
 
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
-import com.joutio.bff.report.domain.port.in.LocateQuestionReportUseCase;
-import com.joutio.bff.report.domain.port.in.ReportPlayerUseCase;
-import com.joutio.bff.report.domain.port.in.ReportQuestionUseCase;
+import com.joutio.bff.report.application.port.in.LocateQuestionReportUseCase;
+import com.joutio.bff.report.application.port.in.ReportPlayerUseCase;
+import com.joutio.bff.report.application.port.in.ReportQuestionUseCase;
 import com.joutio.bff.report.domain.query.ReportLocation;
 import com.joutio.bff.report.infrastructure.in.declaration.request.LocateQuestionReportRequest;
 import com.joutio.bff.report.infrastructure.in.declaration.request.ReportPlayerRequest;

@@ -6,7 +6,7 @@ import com.joutio.bff.media.domain.model.MediaObjectCursor;
 import com.joutio.bff.media.domain.model.MediaObjectKey;
 import com.joutio.bff.media.domain.model.MediaObjectPage;
 import com.joutio.bff.media.domain.model.MediaOrigin;
-import com.joutio.bff.media.domain.port.out.MediaStoragePort;
+import com.joutio.bff.media.application.port.out.MediaStoragePort;
 import com.joutio.bff.media.infrastructure.config.MediaProperties;
 import com.joutio.bff.shared.domain.exception.BffError;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;

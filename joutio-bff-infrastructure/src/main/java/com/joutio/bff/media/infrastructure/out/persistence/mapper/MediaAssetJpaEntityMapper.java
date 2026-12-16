@@ -1,8 +1,8 @@
 package com.joutio.bff.media.infrastructure.out.persistence.mapper;
 
+import com.joutio.bff.media.application.aggregate.MediaAsset;
 import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
 import com.joutio.bff.media.domain.model.ImageDimensions;
-import com.joutio.bff.media.domain.model.MediaAssetSnapshot;
 import com.joutio.bff.media.domain.model.MediaDigest;
 import com.joutio.bff.media.domain.model.MediaFormat;
 import com.joutio.bff.media.domain.model.MediaObjectKey;
@@ -11,15 +11,15 @@ import com.joutio.bff.media.infrastructure.out.persistence.entity.MediaAssetJpaE
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.theme.domain.model.MediaUrl;
 
-/** Seule classe qui connaît à la fois l'image du domaine et son entité ; {@code toEntity} remplit tous les champs. */
+/** Seule classe qui connaît à la fois l'image déposée et son entité ; {@code toEntity} remplit tous les champs. */
 public final class MediaAssetJpaEntityMapper {
 
     private MediaAssetJpaEntityMapper() {
     }
 
-    public static MediaAssetJpaEntity toEntity(MediaAssetSnapshot asset) {
+    public static MediaAssetJpaEntity toEntity(MediaAsset asset) {
         MediaAssetJpaEntity entity = new MediaAssetJpaEntity();
-        entity.setId(asset.id().value());
+        entity.setId(asset.getId().value());
         entity.setObjectKey(asset.objectKey().value());
         entity.setUrl(asset.url().value());
         entity.setContentType(asset.format().contentType());
@@ -38,14 +38,14 @@ public final class MediaAssetJpaEntityMapper {
         return entity;
     }
 
-    public static MediaAssetSnapshot toSnapshot(MediaAssetJpaEntity entity) {
+    public static MediaAsset toAggregate(MediaAssetJpaEntity entity) {
         MediaRightsDeclaration declaration = null;
         if (entity.getRightsDeclaredAt() != null) {
             declaration = new MediaRightsDeclaration(entity.getRightsDeclaredAt(),
                     entity.getTermsVersion(),
                     entity.getSourceNote());
         }
-        return new MediaAssetSnapshot(new MediaAssetIdentifier(entity.getId()),
+        return MediaAsset.restore(new MediaAssetIdentifier(entity.getId()),
                 new UserIdentifier(entity.getUploadedBy()),
                 new MediaObjectKey(entity.getObjectKey()),
                 new MediaUrl(entity.getUrl()),

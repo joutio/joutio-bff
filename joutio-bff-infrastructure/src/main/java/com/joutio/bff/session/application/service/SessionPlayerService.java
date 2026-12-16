@@ -2,8 +2,8 @@ package com.joutio.bff.session.application.service;
 
 import com.joutio.bff.session.domain.model.SessionCredentials;
 import com.joutio.bff.session.domain.model.SessionPlayer;
-import com.joutio.bff.session.domain.port.in.ResolveSessionPlayerUseCase;
-import com.joutio.bff.session.domain.port.out.ActiveAccountPort;
+import com.joutio.bff.session.application.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.session.application.port.out.ActiveAccountPort;
 import com.joutio.identity.domain.query.UserAccount;
 import org.jmolecules.ddd.annotation.Service;
 import org.slf4j.Logger;

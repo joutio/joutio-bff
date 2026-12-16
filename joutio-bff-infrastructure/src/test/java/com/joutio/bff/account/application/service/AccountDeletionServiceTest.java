@@ -2,8 +2,8 @@ package com.joutio.bff.account.application.service;
 
 import com.joutio.bff.account.domain.command.ConfirmAccountDeletionCommand;
 import com.joutio.bff.account.domain.model.AccountDeletionCode;
-import com.joutio.bff.account.domain.port.out.IdentityAccountPort;
-import com.joutio.bff.account.domain.port.out.IdentityAuthPort;
+import com.joutio.bff.account.application.port.out.IdentityAccountPort;
+import com.joutio.bff.account.application.port.out.IdentityAuthPort;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;

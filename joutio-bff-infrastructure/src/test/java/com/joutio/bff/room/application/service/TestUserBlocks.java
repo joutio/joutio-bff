@@ -1,6 +1,6 @@
 package com.joutio.bff.room.application.service;
 
-import com.joutio.bff.player.domain.port.in.CheckPlayerBlockUseCase;
+import com.joutio.bff.player.application.port.in.CheckPlayerBlockUseCase;
 
 import java.util.concurrent.CompletableFuture;
 

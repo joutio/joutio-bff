@@ -1,10 +1,10 @@
 package com.joutio.bff.catalog.infrastructure.in.websocket;
 
 import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
-import com.joutio.bff.catalog.domain.port.in.ResolveQueryUseCase;
+import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
 import com.joutio.bff.session.domain.model.SessionCredentials;
 import com.joutio.bff.session.domain.model.SessionPlayer;
-import com.joutio.bff.session.domain.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.session.application.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.microservice.core.domain.exception.BaseProblem;

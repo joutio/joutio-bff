@@ -1,14 +1,14 @@
 package com.joutio.bff.topic.application.service;
 
-import com.joutio.bff.player.domain.port.out.PlayerProfilePort;
 import com.joutio.bff.shared.domain.model.SearchRules;
 import com.joutio.bff.topic.domain.model.BrowseTopicsQuery;
 import com.joutio.bff.topic.domain.model.CountTopicFacetsQuery;
 import com.joutio.bff.topic.domain.model.TopicFilter;
 import com.joutio.bff.topic.domain.model.TopicSort;
-import com.joutio.bff.topic.domain.port.in.BrowseTopicsUseCase;
-import com.joutio.bff.topic.domain.port.in.CountTopicFacetsUseCase;
-import com.joutio.bff.topic.domain.port.out.TopicReadPort;
+import com.joutio.bff.topic.application.port.in.BrowseTopicsUseCase;
+import com.joutio.bff.topic.application.port.in.CountTopicFacetsUseCase;
+import com.joutio.bff.topic.application.port.out.PlayerReadPort;
+import com.joutio.bff.topic.application.port.out.TopicReadPort;
 import com.joutio.bff.topic.domain.query.TopicFacets;
 import com.joutio.microservice.core.infrastructure.in.api.request.FilterRequest;
 import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
@@ -36,9 +36,9 @@ import java.util.concurrent.CompletableFuture;
 public class TopicBrowsingService implements BrowseTopicsUseCase, CountTopicFacetsUseCase {
 
     private final TopicReadPort topics;
-    private final PlayerProfilePort players;
+    private final PlayerReadPort players;
 
-    public TopicBrowsingService(TopicReadPort topics, PlayerProfilePort players) {
+    public TopicBrowsingService(TopicReadPort topics, PlayerReadPort players) {
         this.topics = topics;
         this.players = players;
     }

@@ -7,9 +7,9 @@ import com.joutio.bff.telemetry.domain.command.RecordProductEventCommand;
 import com.joutio.bff.telemetry.domain.model.ProductEventTags;
 import com.joutio.bff.telemetry.domain.model.TelemetryOutcome;
 import com.joutio.bff.telemetry.domain.model.TelemetryRules;
-import com.joutio.bff.telemetry.domain.port.in.RecordClientErrorUseCase;
-import com.joutio.bff.telemetry.domain.port.in.RecordProductEventUseCase;
-import com.joutio.bff.telemetry.domain.port.out.TelemetryRecorderPort;
+import com.joutio.bff.telemetry.application.port.in.RecordClientErrorUseCase;
+import com.joutio.bff.telemetry.application.port.in.RecordProductEventUseCase;
+import com.joutio.bff.telemetry.application.port.out.TelemetryRecorderPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import org.jmolecules.ddd.annotation.Service;
 

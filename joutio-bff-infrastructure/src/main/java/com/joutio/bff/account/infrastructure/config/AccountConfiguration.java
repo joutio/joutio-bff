@@ -1,8 +1,8 @@
 package com.joutio.bff.account.infrastructure.config;
 
 import com.joutio.bff.account.application.service.AccountDeletionService;
-import com.joutio.bff.account.domain.port.out.IdentityAccountPort;
-import com.joutio.bff.account.domain.port.out.IdentityAuthPort;
+import com.joutio.bff.account.application.port.out.IdentityAccountPort;
+import com.joutio.bff.account.application.port.out.IdentityAuthPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

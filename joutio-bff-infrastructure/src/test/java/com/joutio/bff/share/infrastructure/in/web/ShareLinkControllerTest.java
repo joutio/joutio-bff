@@ -1,7 +1,7 @@
 package com.joutio.bff.share.infrastructure.in.web;
 
 import com.joutio.bff.share.domain.model.SharePageKind;
-import com.joutio.bff.share.domain.port.in.ReadSharePageUseCase;
+import com.joutio.bff.share.application.port.in.ReadSharePageUseCase;
 import com.joutio.bff.share.domain.query.SharePage;
 import com.joutio.bff.share.infrastructure.config.ShareProperties;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;

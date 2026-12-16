@@ -2,8 +2,8 @@ package com.joutio.bff.report.infrastructure.config;
 
 import com.joutio.bff.report.application.service.QuestionReportService;
 import com.joutio.bff.report.application.service.UserReportService;
-import com.joutio.bff.report.domain.port.out.ReporterPort;
-import com.joutio.bff.report.domain.port.out.ThemeReadPort;
+import com.joutio.bff.report.application.port.out.ReporterPort;
+import com.joutio.bff.report.application.port.out.ThemeReadPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

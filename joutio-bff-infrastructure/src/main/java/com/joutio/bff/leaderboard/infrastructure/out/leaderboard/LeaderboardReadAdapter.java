@@ -1,6 +1,6 @@
 package com.joutio.bff.leaderboard.infrastructure.out.leaderboard;
 
-import com.joutio.bff.leaderboard.domain.port.out.LeaderboardReadPort;
+import com.joutio.bff.leaderboard.application.port.out.LeaderboardReadPort;
 import com.joutio.leaderboard.domain.identifier.PlayerIdentifier;
 import com.joutio.leaderboard.domain.identifier.TopicIdentifier;
 import com.joutio.leaderboard.domain.model.LeaderboardPeriod;

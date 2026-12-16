@@ -6,7 +6,7 @@ import com.joutio.bff.catalog.application.service.ReadService;
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
 import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
-import com.joutio.bff.catalog.domain.port.out.CatalogBusPort;
+import com.joutio.bff.catalog.application.port.out.CatalogBusPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

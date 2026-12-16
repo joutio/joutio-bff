@@ -1,8 +1,8 @@
 package com.joutio.bff.media.domain;
 
+import com.joutio.bff.media.application.aggregate.MediaAsset;
 import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
 import com.joutio.bff.media.domain.model.ImageDimensions;
-import com.joutio.bff.media.domain.model.MediaAssetSnapshot;
 import com.joutio.bff.media.domain.model.MediaDigest;
 import com.joutio.bff.media.domain.model.MediaFormat;
 import com.joutio.bff.media.domain.model.MediaObject;
@@ -47,8 +47,8 @@ public final class MediaFixtures {
         return properties(DataSize.ofMegabytes(5), 1600, 200, DataSize.ofMegabytes(100), true);
     }
 
-    public static MediaAssetSnapshot asset(String objectKey) {
-        return new MediaAssetSnapshot(MediaAssetIdentifier.random(),
+    public static MediaAsset asset(String objectKey) {
+        return MediaAsset.restore(MediaAssetIdentifier.random(),
                 UPLOADER,
                 new MediaObjectKey(objectKey),
                 new MediaUrl(PUBLIC_BASE + objectKey),

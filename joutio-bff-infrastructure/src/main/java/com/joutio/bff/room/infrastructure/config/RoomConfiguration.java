@@ -1,21 +1,28 @@
 package com.joutio.bff.room.infrastructure.config;
 
-import com.joutio.bff.player.domain.port.in.CheckPlayerBlockUseCase;
-import com.joutio.bff.player.domain.port.out.PlayerProfilePort;
-import com.joutio.bff.player.domain.port.out.ProgressionPort;
+import com.joutio.bff.player.application.port.in.CheckPlayerBlockUseCase;
+import com.joutio.bff.room.application.port.out.DuelistPort;
+import com.joutio.bff.room.application.port.out.MatchmakingCommandPort;
+import com.joutio.bff.room.application.port.out.RoomEntrantPort;
+import com.joutio.bff.room.application.port.out.RoomReadPort;
+import com.joutio.bff.room.application.port.out.RoomRefusalPort;
 import com.joutio.bff.room.application.service.MatchmakingService;
 import com.joutio.bff.room.application.service.RoomPreparationService;
+import com.joutio.bff.room.application.service.RoomPresenceService;
 import com.joutio.bff.room.domain.model.DuelLimits;
-import com.joutio.bff.room.domain.port.out.DuelistPort;
-import com.joutio.bff.room.domain.port.out.MatchmakingCommandPort;
-import com.joutio.bff.room.domain.port.out.RoomReadPort;
+import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
+import java.time.Duration;
+
 /**
- * Câblage du contexte room : limites de duels ({@code joutio.duel.limits.*}, lues par l'état du duelliste) et services
- * d'application, sans annotation Spring, déclarés en beans.
+ * Câblage du contexte room : limites de duels ({@code joutio.duel.limits.*}, lues par l'état du duelliste), grâce
+ * d'une salle encore inconnue ({@code joutio.room-presence.not-found-grace}, 5 s) et services d'application, sans
+ * annotation Spring, déclarés en beans.
  */
 @Configuration
 @EnableConfigurationProperties(DuelLimitsProperties.class)
@@ -38,19 +45,29 @@ public class RoomConfiguration {
     }
 
     @Bean
-    public RoomPreparationService roomPreparationService(
+    public RoomPreparationService roomPreparationService(DuelistPort duelists) {
+        return new RoomPreparationService(duelists);
+    }
+
+    @Bean
+    public RoomPresenceService roomPresenceService(
             DuelistPort duelists,
-            PlayerProfilePort players,
-            ProgressionPort progressions,
+            RoomEntrantPort entrants,
             RoomReadPort roomReads,
             MatchmakingCommandPort matchmaking,
-            CheckPlayerBlockUseCase blocks) {
-        return new RoomPreparationService(
+            CheckPlayerBlockUseCase blocks,
+            CheckChannelSubscriptionUseCase subscriptions,
+            RoomRefusalPort refusals,
+            @Value("${joutio.room-presence.not-found-grace:5s}") Duration notFoundGrace) {
+        return new RoomPresenceService(
                 duelists,
-                players,
-                progressions,
+                entrants,
                 roomReads,
                 matchmaking,
-                blocks);
+                blocks,
+                subscriptions,
+                refusals,
+                notFoundGrace,
+                Clock.systemUTC());
     }
 }

@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.bff.session.domain.model.SessionCredentials;
 import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.session.domain.model.SessionStanding;
-import com.joutio.bff.session.domain.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.session.application.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.bff.session.infrastructure.in.security.response.AccountSuspendedProblem;
 import com.joutio.bff.session.infrastructure.in.security.response.UnknownUserProblem;
 import com.joutio.microservice.MicroserviceProperties;

@@ -2,8 +2,8 @@ package com.joutio.bff.telemetry.infrastructure.in.api;
 
 import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.telemetry.domain.model.TelemetryOutcome;
-import com.joutio.bff.telemetry.domain.port.in.RecordClientErrorUseCase;
-import com.joutio.bff.telemetry.domain.port.in.RecordProductEventUseCase;
+import com.joutio.bff.telemetry.application.port.in.RecordClientErrorUseCase;
+import com.joutio.bff.telemetry.application.port.in.RecordProductEventUseCase;
 import com.joutio.bff.telemetry.infrastructure.in.api.request.RecordClientErrorRequest;
 import com.joutio.bff.telemetry.infrastructure.in.api.request.RecordProductEventRequest;
 import jakarta.validation.Valid;

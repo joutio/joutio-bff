@@ -2,13 +2,13 @@ package com.joutio.bff.media.application.service;
 
 import com.joutio.bff.media.domain.command.PurgeUploaderMediaCommand;
 import com.joutio.bff.media.domain.command.UploadMediaCommand;
-import com.joutio.bff.media.domain.model.MediaAssetSnapshot;
+import com.joutio.bff.media.application.aggregate.MediaAsset;
 import com.joutio.bff.media.domain.model.MediaFile;
 import com.joutio.bff.media.domain.model.MediaObjectKey;
 import com.joutio.bff.media.domain.model.MediaRightsDeclaration;
 import com.joutio.bff.media.domain.model.MediaSettings;
-import com.joutio.bff.media.domain.port.out.MediaAssetRepositoryPort;
-import com.joutio.bff.media.domain.port.out.MediaStoragePort;
+import com.joutio.bff.media.application.port.out.MediaAssets;
+import com.joutio.bff.media.application.port.out.MediaStoragePort;
 import com.joutio.bff.media.domain.query.UploadedMedia;
 import com.joutio.bff.media.infrastructure.config.MediaProperties;
 import com.joutio.bff.media.infrastructure.out.image.ImageIoMediaImageNormalizerAdapter;
@@ -49,7 +49,7 @@ class MediaUploadServiceTest {
     private static final MediaRightsDeclaration DECLARATION = new MediaRightsDeclaration(AT, "2026-11-15", null);
 
     private final MediaStoragePort storage = mock(MediaStoragePort.class);
-    private final MediaAssetRepositoryPort repository = mock(MediaAssetRepositoryPort.class);
+    private final MediaAssets repository = mock(MediaAssets.class);
     private final MediaUploadService service = service(true);
 
     @BeforeEach
@@ -69,7 +69,7 @@ class MediaUploadServiceTest {
         assertThat(media.contentType()).isEqualTo("image/jpeg");
         assertThat(media.width()).isEqualTo(100);
         assertThat(media.height()).isEqualTo(50);
-        ArgumentCaptor<MediaAssetSnapshot> saved = ArgumentCaptor.forClass(MediaAssetSnapshot.class);
+        ArgumentCaptor<MediaAsset> saved = ArgumentCaptor.forClass(MediaAsset.class);
         verify(repository).save(saved.capture());
         assertThat(saved.getValue().uploadedBy()).isEqualTo(UPLOADER);
         assertThat(saved.getValue().rightsDeclaration()).isEqualTo(DECLARATION);
@@ -78,12 +78,12 @@ class MediaUploadServiceTest {
 
     @Test
     void returns_the_existing_image_for_the_same_content_of_the_same_player() throws IOException {
-        MediaAssetSnapshot existing = asset("uploads/abc.jpg");
+        MediaAsset existing = asset("uploads/abc.jpg");
         when(repository.findByDigestAndUploader(any(), any())).thenReturn(Optional.of(existing));
 
         UploadedMedia media = service.upload(upload(image(20, 20), DECLARATION));
 
-        assertThat(media.id()).isEqualTo(existing.id().value());
+        assertThat(media.id()).isEqualTo(existing.getId().value());
         verifyNoInteractions(storage);
         verify(repository, never()).save(any());
     }

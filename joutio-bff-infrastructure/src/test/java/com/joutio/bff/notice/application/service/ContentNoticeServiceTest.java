@@ -1,13 +1,13 @@
 package com.joutio.bff.notice.application.service;
 
+import com.joutio.bff.notice.application.aggregate.ContentNotice;
 import com.joutio.bff.notice.domain.command.DecideContentNoticeCommand;
 import com.joutio.bff.notice.domain.identifier.ContentNoticeIdentifier;
 import com.joutio.bff.notice.domain.model.ContentNoticeOutcome;
 import com.joutio.bff.notice.domain.model.ContentNoticeRules;
-import com.joutio.bff.notice.domain.model.ContentNoticeSnapshot;
 import com.joutio.bff.notice.domain.model.ContentNoticeStatus;
-import com.joutio.bff.notice.domain.port.out.ContentNoticeRepositoryPort;
-import com.joutio.bff.notice.domain.query.ContentNotice;
+import com.joutio.bff.notice.application.port.out.ContentNotices;
+import com.joutio.bff.notice.domain.query.ContentNoticeEntry;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import org.jspecify.annotations.Nullable;
@@ -28,21 +28,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ContentNoticeServiceTest {
 
-    private final List<ContentNoticeSnapshot> saved = new ArrayList<>();
-    private final ContentNoticeRepositoryPort repository = new ContentNoticeRepositoryPort() {
+    private final List<ContentNotice> saved = new ArrayList<>();
+    private final ContentNotices notices = new ContentNotices() {
         @Override
-        public void save(ContentNoticeSnapshot notice) {
-            saved.removeIf(existing -> existing.id().equals(notice.id()));
+        public void save(ContentNotice notice) {
+            saved.removeIf(existing -> existing.getId().equals(notice.getId()));
             saved.add(notice);
         }
 
         @Override
-        public Optional<ContentNoticeSnapshot> findById(ContentNoticeIdentifier id) {
-            return saved.stream().filter(notice -> notice.id().equals(id)).findFirst();
+        public Optional<ContentNotice> findById(ContentNoticeIdentifier id) {
+            return saved.stream().filter(notice -> notice.getId().equals(id)).findFirst();
         }
 
         @Override
-        public List<ContentNoticeSnapshot> findByStatus(@Nullable ContentNoticeStatus status, int page, int size) {
+        public List<ContentNotice> findByStatus(@Nullable ContentNoticeStatus status, int page, int size) {
             return saved.stream().filter(notice -> status == null || notice.status() == status).toList();
         }
 
@@ -52,14 +52,14 @@ class ContentNoticeServiceTest {
         }
     };
     private final ContentNoticeService service =
-            new ContentNoticeService(repository, Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), ZoneOffset.UTC));
+            new ContentNoticeService(notices, Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), ZoneOffset.UTC));
 
     @Test
     void submit_records_the_notice_as_received() {
         ContentNoticeIdentifier id = service.submit(submission(true, false, "1.2.3.4"));
 
         assertThat(saved).singleElement().satisfies(notice -> {
-            assertThat(notice.id()).isEqualTo(id);
+            assertThat(notice.getId()).isEqualTo(id);
             assertThat(notice.status()).isEqualTo(ContentNoticeStatus.RECEIVED);
         });
         assertThat(service.summary().received()).isEqualTo(1);
@@ -90,7 +90,7 @@ class ContentNoticeServiceTest {
     void decide_records_the_motivated_decision() {
         ContentNoticeIdentifier id = service.submit(submission(true, false, "1.2.3.4"));
 
-        ContentNotice decided = service.decide(new DecideContentNoticeCommand(id,
+        ContentNoticeEntry decided = service.decide(new DecideContentNoticeCommand(id,
                 ContentNoticeOutcome.TOPIC_CLOSED,
                 "Image reproduite sans droit",
                 new UserIdentifier("admin")));

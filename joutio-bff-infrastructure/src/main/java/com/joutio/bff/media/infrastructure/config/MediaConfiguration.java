@@ -2,10 +2,10 @@ package com.joutio.bff.media.infrastructure.config;
 
 import com.joutio.bff.media.application.service.MediaAdminService;
 import com.joutio.bff.media.application.service.MediaUploadService;
-import com.joutio.bff.media.domain.port.out.MediaAssetRepositoryPort;
-import com.joutio.bff.media.domain.port.out.MediaImageNormalizerPort;
-import com.joutio.bff.media.domain.port.out.MediaReferencePort;
-import com.joutio.bff.media.domain.port.out.MediaStoragePort;
+import com.joutio.bff.media.application.port.out.MediaAssets;
+import com.joutio.bff.media.application.port.out.MediaImageNormalizerPort;
+import com.joutio.bff.media.application.port.out.MediaReferencePort;
+import com.joutio.bff.media.application.port.out.MediaStoragePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -60,24 +60,24 @@ public class MediaConfiguration {
     public MediaUploadService mediaUploadService(MediaProperties properties,
                                                  MediaImageNormalizerPort normalizer,
                                                  MediaStoragePort storage,
-                                                 MediaAssetRepositoryPort repository) {
+                                                 MediaAssets assets) {
         return new MediaUploadService(
                 properties.settings(),
                 normalizer,
                 storage,
-                repository,
+                assets,
                 Clock.systemUTC());
     }
 
     @Bean
     public MediaAdminService mediaAdminService(MediaProperties properties,
                                                MediaStoragePort storage,
-                                               MediaAssetRepositoryPort repository,
+                                               MediaAssets assets,
                                                MediaReferencePort references) {
         return new MediaAdminService(
                 properties.settings(),
                 storage,
-                repository,
+                assets,
                 references);
     }
 

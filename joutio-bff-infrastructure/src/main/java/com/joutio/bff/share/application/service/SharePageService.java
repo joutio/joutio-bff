@@ -2,8 +2,8 @@ package com.joutio.bff.share.application.service;
 
 import com.joutio.bff.share.domain.model.ShareDefaultImage;
 import com.joutio.bff.share.domain.model.SharePageKind;
-import com.joutio.bff.share.domain.port.in.ReadSharePageUseCase;
-import com.joutio.bff.share.domain.port.out.ShareContentPort;
+import com.joutio.bff.share.application.port.in.ReadSharePageUseCase;
+import com.joutio.bff.share.application.port.out.ShareContentPort;
 import com.joutio.bff.share.domain.query.SharePage;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;

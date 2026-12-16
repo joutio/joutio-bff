@@ -1,6 +1,6 @@
 package com.joutio.bff.leaderboard.application.service;
 
-import com.joutio.bff.player.infrastructure.out.player.PlayerProfileAdapter;
+import com.joutio.bff.leaderboard.infrastructure.out.player.LeaderboardReaderAdapter;
 import com.joutio.leaderboard.domain.model.CountryCode;
 import com.joutio.leaderboard.domain.model.LeaderboardScope;
 import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 class LeaderboardScopeServiceTest {
 
     private final QueryGateway queryGateway = mock(QueryGateway.class);
-    private final LeaderboardScopeService service = new LeaderboardScopeService(new PlayerProfileAdapter(queryGateway));
+    private final LeaderboardScopeService service = new LeaderboardScopeService(new LeaderboardReaderAdapter(queryGateway));
 
     @Test
     void world_hasNoFilter() {

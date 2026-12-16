@@ -3,16 +3,16 @@ package com.joutio.bff.media.application.service;
 import com.joutio.bff.media.domain.command.DeleteMediaAssetCommand;
 import com.joutio.bff.media.domain.command.DeleteMediaObjectCommand;
 import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
-import com.joutio.bff.media.domain.model.MediaAssetSnapshot;
+import com.joutio.bff.media.application.aggregate.MediaAsset;
 import com.joutio.bff.media.domain.model.MediaObject;
 import com.joutio.bff.media.domain.model.MediaObjectCursor;
 import com.joutio.bff.media.domain.model.MediaObjectKey;
 import com.joutio.bff.media.domain.model.MediaObjectPage;
 import com.joutio.bff.media.domain.model.MediaOrigin;
 import com.joutio.bff.media.domain.model.MediaReferences;
-import com.joutio.bff.media.domain.port.out.MediaAssetRepositoryPort;
-import com.joutio.bff.media.domain.port.out.MediaReferencePort;
-import com.joutio.bff.media.domain.port.out.MediaStoragePort;
+import com.joutio.bff.media.application.port.out.MediaAssets;
+import com.joutio.bff.media.application.port.out.MediaReferencePort;
+import com.joutio.bff.media.application.port.out.MediaStoragePort;
 import com.joutio.bff.media.domain.query.AdminMediaDeleteResult;
 import com.joutio.bff.media.domain.query.AdminMediaObjects;
 import com.joutio.bff.media.domain.query.AdminMediaOrphans;
@@ -47,7 +47,7 @@ import static org.mockito.Mockito.when;
 class MediaAdminServiceTest {
 
     private final MediaStoragePort storage = mock(MediaStoragePort.class);
-    private final MediaAssetRepositoryPort repository = mock(MediaAssetRepositoryPort.class);
+    private final MediaAssets repository = mock(MediaAssets.class);
     private final MediaReferencePort references = mock(MediaReferencePort.class);
     private final MediaAdminService service = new MediaAdminService(properties().settings(), storage, repository, references);
 
@@ -173,13 +173,13 @@ class MediaAdminServiceTest {
 
     @Test
     void delete_asset_removes_the_row() {
-        MediaAssetSnapshot asset = asset("uploads/gone.jpg");
-        when(repository.findById(asset.id())).thenReturn(Optional.of(asset));
+        MediaAsset asset = asset("uploads/gone.jpg");
+        when(repository.findById(asset.getId())).thenReturn(Optional.of(asset));
 
-        AdminMediaDeleteResult result = service.delete(new DeleteMediaAssetCommand(asset.id()));
+        AdminMediaDeleteResult result = service.delete(new DeleteMediaAssetCommand(asset.getId()));
 
         assertThat(result).isEqualTo(new AdminMediaDeleteResult(0, 1));
-        verify(repository).delete(asset.id());
+        verify(repository).delete(asset);
     }
 
     @Test
@@ -229,7 +229,7 @@ class MediaAdminServiceTest {
     void orphans_lists_both_directions() {
         when(storage.list(null, null, 1000))
                 .thenReturn(new MediaObjectPage(List.of(object("uploads/orphan.jpg", 50)), null));
-        MediaAssetSnapshot dangling = asset("uploads/gone.jpg");
+        MediaAsset dangling = asset("uploads/gone.jpg");
         when(repository.findAll()).thenReturn(List.of(dangling));
 
         AdminMediaOrphans orphans = service.orphans();
@@ -240,7 +240,7 @@ class MediaAdminServiceTest {
             assertThat(object.referenceCount()).isNull();
         });
         assertThat(orphans.assets()).singleElement().satisfies(asset -> {
-            assertThat(asset.id()).isEqualTo(dangling.id().value());
+            assertThat(asset.id()).isEqualTo(dangling.getId().value());
             assertThat(asset.uploadedBy()).isEqualTo(UPLOADER.value());
         });
     }
@@ -250,7 +250,7 @@ class MediaAdminServiceTest {
         MediaObject referenced = object("uploads/referenced.jpg", 50);
         MediaObject free = object("uploads/free.jpg", 50);
         when(storage.list(null, null, 1000)).thenReturn(new MediaObjectPage(List.of(referenced, free), null));
-        MediaAssetSnapshot dangling = asset("uploads/gone.jpg");
+        MediaAsset dangling = asset("uploads/gone.jpg");
         when(repository.findAll()).thenReturn(List.of(dangling));
         when(references.countReferences(List.of(url("uploads/referenced.jpg"), url("uploads/free.jpg"))))
                 .thenReturn(CompletableFuture.completedFuture(new MediaReferences(Map.of(
@@ -262,7 +262,7 @@ class MediaAdminServiceTest {
         assertThat(result).isEqualTo(new AdminMediaPurge(1, 1, 1));
         verify(storage).delete(free.key());
         verify(storage, never()).delete(referenced.key());
-        verify(repository).delete(dangling.id());
+        verify(repository).delete(dangling);
     }
 
     @Test
@@ -280,7 +280,7 @@ class MediaAdminServiceTest {
 
     @Test
     void usage_groups_by_player_sorted_by_bytes_with_pagination() {
-        MediaAssetSnapshot small = withUploader(asset("uploads/a.jpg"), "user-2");
+        MediaAsset small = withUploader(asset("uploads/a.jpg"), "user-2");
         when(repository.findAll()).thenReturn(List.of(small, asset("uploads/b.jpg"), asset("uploads/c.jpg")));
 
         AdminMediaUsagePage usage = service.usage(0, 1);
@@ -300,8 +300,8 @@ class MediaAdminServiceTest {
         return new MediaUrl(PUBLIC_BASE + objectKey);
     }
 
-    private static MediaAssetSnapshot withUploader(MediaAssetSnapshot asset, String uploader) {
-        return new MediaAssetSnapshot(asset.id(),
+    private static MediaAsset withUploader(MediaAsset asset, String uploader) {
+        return MediaAsset.restore(asset.getId(),
                 new UserIdentifier(uploader),
                 asset.objectKey(),
                 asset.url(),

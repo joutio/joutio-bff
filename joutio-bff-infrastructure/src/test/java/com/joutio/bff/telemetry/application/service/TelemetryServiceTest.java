@@ -7,7 +7,7 @@ import com.joutio.bff.telemetry.domain.model.ProductEventName;
 import com.joutio.bff.telemetry.domain.model.ProductEventProperties;
 import com.joutio.bff.telemetry.domain.model.ProductEventTags;
 import com.joutio.bff.telemetry.domain.model.TelemetryOutcome;
-import com.joutio.bff.telemetry.domain.port.out.TelemetryRecorderPort;
+import com.joutio.bff.telemetry.application.port.out.TelemetryRecorderPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import org.junit.jupiter.api.Test;
 

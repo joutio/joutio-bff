@@ -2,7 +2,7 @@ package com.joutio.bff.telemetry.infrastructure.out.metrics;
 
 import com.joutio.bff.telemetry.domain.model.ClientErrorReport;
 import com.joutio.bff.telemetry.domain.model.ProductEventTags;
-import com.joutio.bff.telemetry.domain.port.out.TelemetryRecorderPort;
+import com.joutio.bff.telemetry.application.port.out.TelemetryRecorderPort;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;

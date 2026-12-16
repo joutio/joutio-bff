@@ -1,6 +1,6 @@
 package com.joutio.bff.moderation.infrastructure.out.identity;
 
-import com.joutio.bff.moderation.domain.port.out.AdminUserPort;
+import com.joutio.bff.moderation.application.port.out.AdminUserPort;
 import com.joutio.identity.domain.query.AdminUser;
 import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;

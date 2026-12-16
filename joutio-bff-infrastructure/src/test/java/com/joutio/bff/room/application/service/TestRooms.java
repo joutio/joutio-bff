@@ -1,8 +1,9 @@
 package com.joutio.bff.room.application.service;
 
-import com.joutio.bff.player.infrastructure.out.player.PlayerProfileAdapter;
-import com.joutio.bff.player.infrastructure.out.progression.ProgressionAdapter;
-import com.joutio.bff.room.domain.port.out.DuelistPort;
+import com.joutio.bff.room.application.port.out.DuelistPort;
+import com.joutio.bff.room.application.port.out.RoomRefusalPort;
+import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
+import com.joutio.bff.room.infrastructure.out.entrant.RoomEntrantAdapter;
 import com.joutio.bff.room.infrastructure.out.matchmaking.MatchmakingCommandAdapter;
 import com.joutio.bff.room.infrastructure.out.matchmaking.RoomReadAdapter;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
@@ -17,11 +18,13 @@ import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.queryhandling.QueryGateway;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Salles et service des salles des tests. */
+/** Salles et service de présence des tests. */
 public final class TestRooms {
 
     private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
@@ -57,16 +60,24 @@ public final class TestRooms {
                 1);
     }
 
-    /** Le service des salles : le duelliste par le faux port, le reste à travers les adaptateurs réels, sans blocage. */
-    public static RoomPreparationService service(QueryGateway queryGateway,
-                                                 CommandGateway commandGateway,
-                                                 DuelistPort duelists) {
-        return new RoomPreparationService(
+    /**
+     * Le service de présence : le duelliste par le faux port, le reste à travers les adaptateurs réels, sans blocage.
+     */
+    public static RoomPresenceService presence(QueryGateway queryGateway,
+                                               CommandGateway commandGateway,
+                                               DuelistPort duelists,
+                                               CheckChannelSubscriptionUseCase subscriptions,
+                                               RoomRefusalPort refusals,
+                                               Duration notFoundGrace) {
+        return new RoomPresenceService(
                 duelists,
-                new PlayerProfileAdapter(queryGateway),
-                new ProgressionAdapter(queryGateway),
+                new RoomEntrantAdapter(queryGateway),
                 new RoomReadAdapter(queryGateway),
                 new MatchmakingCommandAdapter(commandGateway),
-                TestUserBlocks.none());
+                TestUserBlocks.none(),
+                subscriptions,
+                refusals,
+                notFoundGrace,
+                Clock.systemUTC());
     }
 }

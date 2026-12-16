@@ -1,18 +1,17 @@
 package com.joutio.bff.notice.application.service;
 
-import com.joutio.bff.notice.application.aggregate.ContentNoticeAggregate;
+import com.joutio.bff.notice.application.aggregate.ContentNotice;
 import com.joutio.bff.notice.domain.command.DecideContentNoticeCommand;
 import com.joutio.bff.notice.domain.command.SubmitContentNoticeCommand;
 import com.joutio.bff.notice.domain.identifier.ContentNoticeIdentifier;
 import com.joutio.bff.notice.domain.model.ClientAddress;
 import com.joutio.bff.notice.domain.model.ContentNoticeRules;
-import com.joutio.bff.notice.domain.model.ContentNoticeSnapshot;
 import com.joutio.bff.notice.domain.model.ContentNoticeStatus;
-import com.joutio.bff.notice.domain.port.in.DecideContentNoticeUseCase;
-import com.joutio.bff.notice.domain.port.in.SearchContentNoticesUseCase;
-import com.joutio.bff.notice.domain.port.in.SubmitContentNoticeUseCase;
-import com.joutio.bff.notice.domain.port.out.ContentNoticeRepositoryPort;
-import com.joutio.bff.notice.domain.query.ContentNotice;
+import com.joutio.bff.notice.application.port.in.DecideContentNoticeUseCase;
+import com.joutio.bff.notice.application.port.in.SearchContentNoticesUseCase;
+import com.joutio.bff.notice.application.port.in.SubmitContentNoticeUseCase;
+import com.joutio.bff.notice.application.port.out.ContentNotices;
+import com.joutio.bff.notice.domain.query.ContentNoticeEntry;
 import com.joutio.bff.notice.domain.query.ContentNoticeSummary;
 import com.joutio.bff.shared.domain.exception.BffError;
 import org.jmolecules.ddd.annotation.Service;
@@ -38,61 +37,69 @@ public class ContentNoticeService
 
     private static final Logger logger = LoggerFactory.getLogger(ContentNoticeService.class);
 
-    private final ContentNoticeRepositoryPort repository;
+    private final ContentNotices notices;
     private final Clock clock;
     private final Map<ClientAddress, Deque<Instant>> recentByAddress = new ConcurrentHashMap<>();
 
-    public ContentNoticeService(ContentNoticeRepositoryPort repository, Clock clock) {
-        this.repository = repository;
+    public ContentNoticeService(ContentNotices notices, Clock clock) {
+        this.notices = notices;
         this.clock = clock;
     }
 
     @Override
     public ContentNoticeIdentifier submit(SubmitContentNoticeCommand command) {
         Instant now = Instant.now(clock);
-        ContentNoticeAggregate notice = ContentNoticeAggregate.receive(command, now);
+        ContentNotice notice = ContentNotice.receive(command, now);
         if (command.trapFilled()) {
             logger.info("Notification de contenu ignorée (champ piège rempli) depuis {}", command.clientAddress().value());
             return notice.getId();
         }
         throttle(command.clientAddress(), now);
-        ContentNoticeSnapshot received = notice.snapshot();
-        repository.save(received);
+        notices.save(notice);
         logger.info("Notification de contenu {} reçue ({}) pour {}",
-                received.id().value(),
-                received.content().category(),
-                received.content().url());
+                notice.getId().value(),
+                notice.content().category(),
+                notice.content().url());
         return notice.getId();
     }
 
     @Override
-    public ContentNotice decide(DecideContentNoticeCommand command) {
-        ContentNoticeSnapshot stored = repository.findById(command.noticeId())
+    public ContentNoticeEntry decide(DecideContentNoticeCommand command) {
+        ContentNotice notice = notices.findById(command.noticeId())
                 .orElseThrow(() -> BffError.CONTENT_NOTICE_NOT_FOUND.problem()
                         .with("noticeId", command.noticeId().value().toString()));
-        ContentNoticeAggregate notice = ContentNoticeAggregate.from(stored);
         notice.decide(command, Instant.now(clock));
-        ContentNoticeSnapshot decided = notice.snapshot();
-        repository.save(decided);
+        notices.save(notice);
         logger.info("Notification de contenu {} : {} par {}",
                 command.noticeId().value(),
                 command.outcome(),
                 command.decidedBy().value());
-        return ContentNotice.of(decided);
+        return entryOf(notice);
     }
 
     @Override
-    public List<ContentNotice> search(@Nullable ContentNoticeStatus status, int page, int size) {
+    public List<ContentNoticeEntry> search(@Nullable ContentNoticeStatus status, int page, int size) {
         int safePage = Math.max(0, page);
         int safeSize = Math.clamp(size, 1, ContentNoticeRules.MAX_PAGE_SIZE);
-        return repository.findByStatus(status, safePage, safeSize).stream()
-                .map(ContentNotice::of)
+        return notices.findByStatus(status, safePage, safeSize).stream()
+                .map(ContentNoticeService::entryOf)
                 .toList();
     }
 
     @Override
     public ContentNoticeSummary summary() {
-        return new ContentNoticeSummary(repository.countByStatus(ContentNoticeStatus.RECEIVED));
+        return new ContentNoticeSummary(notices.countByStatus(ContentNoticeStatus.RECEIVED));
+    }
+
+    private static ContentNoticeEntry entryOf(ContentNotice notice) {
+        return ContentNoticeEntry.of(notice.getId(),
+                notice.status(),
+                notice.notifier(),
+                notice.content(),
+                notice.claim(),
+                notice.reporter(),
+                notice.receivedAt(),
+                notice.decision());
     }
 
     private void throttle(ClientAddress address, Instant now) {

@@ -2,11 +2,11 @@ package com.joutio.bff.catalog.infrastructure.in.websocket;
 
 import com.joutio.bff.session.TestSessions;
 import com.joutio.bff.session.domain.model.SessionCredentials;
-import com.joutio.bff.session.domain.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.session.application.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.catalog.application.service.QueryService;
 import com.joutio.bff.catalog.application.service.TestQueries;
-import com.joutio.bff.catalog.domain.port.in.ResolveQueryUseCase;
+import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
 import org.axonframework.queryhandling.QueryBus;
 import org.axonframework.serialization.json.JacksonSerializer;
 import org.junit.jupiter.api.Test;

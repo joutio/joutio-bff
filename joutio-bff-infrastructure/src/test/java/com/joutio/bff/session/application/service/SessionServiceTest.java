@@ -1,30 +1,29 @@
 package com.joutio.bff.session.application.service;
 
+import com.joutio.bff.session.application.aggregate.Session;
+import com.joutio.bff.session.application.port.out.PlayerPresencePort;
+import com.joutio.bff.session.application.port.out.SessionEventPort;
+import com.joutio.bff.session.application.port.out.Sessions;
+import com.joutio.bff.session.domain.event.ChannelSubscribed;
+import com.joutio.bff.session.domain.event.ChannelUnsubscribed;
+import com.joutio.bff.session.domain.event.SessionClosed;
 import com.joutio.bff.session.domain.identifier.SessionIdentifier;
-import com.joutio.bff.session.domain.model.PlayerSession;
-import com.joutio.bff.session.domain.model.PlayerSessionsChange;
-import com.joutio.bff.session.domain.model.PlayerSessionsSnapshot;
-import com.joutio.bff.session.domain.model.PresenceSignal;
+import com.joutio.bff.session.domain.identifier.SubscriptionIdentifier;
+import com.joutio.bff.session.domain.model.ChannelSubscription;
+import com.joutio.bff.session.domain.model.PresenceChannel;
 import com.joutio.bff.session.domain.model.SessionInstance;
-import com.joutio.bff.session.domain.model.SessionRules;
-import com.joutio.bff.session.domain.port.out.PlayerPresencePort;
-import com.joutio.bff.session.domain.port.out.PlayerSessionsRepositoryPort;
-import com.joutio.bff.session.domain.port.out.RoomPresencePort;
-import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
-import com.joutio.matchmaking.domain.model.RoomLeaveReason;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
+import org.jmolecules.event.types.DomainEvent;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,174 +31,209 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-/** Le service applique l'agrégat dans la mise à jour du stockage et émet ses signaux chez player et matchmaking. */
+/** Le joueur est en ligne tant qu'il a une session ; ses canaux partent en événements, premier et dernier compris. */
 class SessionServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-16T10:00:00Z");
     private static final PlayerIdentifier PLAYER = new PlayerIdentifier("u1");
-    private static final RoomIdentifier ROOM = new RoomIdentifier("room-1");
     private static final SessionIdentifier S1 = new SessionIdentifier("s1");
     private static final SessionIdentifier S2 = new SessionIdentifier("s2");
+    private static final SubscriptionIdentifier SUB_1 = new SubscriptionIdentifier("sub-1");
+    private static final SubscriptionIdentifier SUB_2 = new SubscriptionIdentifier("sub-2");
+    private static final PresenceChannel ROOM = new PresenceChannel("/topic/rooms/r1/presence");
     private static final SessionInstance POD = SessionInstance.of("joutio-bff", "pod-1");
+    private static final SessionInstance DEAD_POD = SessionInstance.of("joutio-bff", "pod-2");
 
-    private final InMemoryStore store = new InMemoryStore();
+    private final InMemorySessions sessions = new InMemorySessions();
+    private final List<DomainEvent> events = new ArrayList<>();
     private final PlayerPresencePort players = mock(PlayerPresencePort.class);
-    private final RoomPresencePort rooms = mock(RoomPresencePort.class);
-    private final SessionService sessions =
-            new SessionService(store, players, rooms, POD, Clock.fixed(NOW, ZoneOffset.UTC));
-
-    SessionServiceTest() {
-        when(rooms.enter(any(), any())).thenReturn(CompletableFuture.completedFuture(null));
-        when(rooms.leave(any(), any(), any())).thenReturn(CompletableFuture.completedFuture(null));
-    }
+    private final SessionService service =
+            new SessionService(sessions, events::add, players, POD, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
-    void the_instance_is_the_application_and_the_host() {
-        assertThat(sessions.instance()).isEqualTo(new SessionInstance("joutio-bff:pod-1"));
-    }
+    void every_session_puts_the_player_online() {
+        service.open(S1, PLAYER);
+        service.open(S2, PLAYER);
 
-    @Test
-    void only_the_first_session_puts_the_player_online() {
-        sessions.open(S1, PLAYER);
-        sessions.open(S2, PLAYER);
-
-        verify(players, times(1)).markOnline(PLAYER, NOW);
+        verify(players, times(2)).markOnline(PLAYER, NOW);
     }
 
     @Test
     void only_the_last_session_puts_the_player_offline() {
-        sessions.open(S1, PLAYER);
-        sessions.open(S2, PLAYER);
+        service.open(S1, PLAYER);
+        service.open(S2, PLAYER);
 
-        sessions.close(S1);
+        service.close(S1);
         verify(players, never()).markOffline(any(), any());
 
-        sessions.close(S2);
-        verify(players, times(1)).markOffline(PLAYER, NOW);
-    }
-
-    @Test
-    void a_room_is_entered_once_and_left_with_its_last_session() {
-        sessions.enterRoom(S1, PLAYER, ROOM).join();
-        sessions.enterRoom(S2, PLAYER, ROOM).join();
-        verify(rooms, times(1)).enter(ROOM, PLAYER);
-
-        sessions.leaveRoom(S1, PLAYER, ROOM);
-        verify(rooms, never()).leave(any(), any(), any());
-
-        sessions.leaveRoom(S2, PLAYER, ROOM);
-        verify(rooms).leave(ROOM, PLAYER, RoomLeaveReason.LEFT);
-    }
-
-    @Test
-    void a_disconnection_leaves_the_rooms_of_the_session_as_offline() {
-        sessions.open(S1, PLAYER);
-        sessions.enterRoom(S1, PLAYER, ROOM).join();
-
-        sessions.close(S1);
-
-        verify(rooms).leave(ROOM, PLAYER, RoomLeaveReason.OFFLINE);
+        service.close(S2);
         verify(players).markOffline(PLAYER, NOW);
     }
 
     @Test
-    void a_refused_entry_no_longer_counts_and_sends_no_leave() {
-        sessions.enterRoom(S1, PLAYER, ROOM).join();
+    void the_player_is_subscribed_while_one_of_his_sessions_holds_the_channel() {
+        service.open(S1, PLAYER);
+        service.subscribe(S1, SUB_1, ROOM);
+        assertThat(service.isSubscribed(PLAYER, ROOM)).isTrue();
 
-        sessions.abandonRoom(S1, PLAYER, ROOM);
-        sessions.close(S1);
-
-        verify(rooms, never()).leave(any(), any(), any());
+        service.unsubscribe(S1, SUB_1);
+        assertThat(service.isSubscribed(PLAYER, ROOM)).isFalse();
     }
 
     @Test
-    void a_leave_refused_by_matchmaking_is_ignored() {
-        when(rooms.leave(any(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("room purged")));
-        sessions.enterRoom(S1, PLAYER, ROOM).join();
+    void the_first_subscription_of_the_player_to_a_channel_is_first() {
+        service.open(S1, PLAYER);
+        service.open(S2, PLAYER);
 
-        sessions.leaveRoom(S1, PLAYER, ROOM);
+        service.subscribe(S1, SUB_1, ROOM);
+        service.subscribe(S2, SUB_1, ROOM);
 
-        assertThat(store.sessionsOf(PLAYER)).isEmpty();
+        assertThat(events).containsExactly(
+                new ChannelSubscribed(PLAYER, ROOM, true),
+                new ChannelSubscribed(PLAYER, ROOM, false));
     }
 
     @Test
-    void the_sweep_closes_the_sessions_of_a_dead_pod() {
-        PlayerIdentifier other = new PlayerIdentifier("u9");
-        Instant stale = NOW.minus(SessionRules.SESSION_TTL).minusSeconds(1);
-        PlayerSession dead = new PlayerSession(new SessionIdentifier("s9"), null, new SessionInstance("joutio-bff:dead"), stale);
-        store.put(other, dead);
+    void the_last_unsubscription_of_the_player_from_a_channel_is_last() {
+        service.open(S1, PLAYER);
+        service.open(S2, PLAYER);
+        service.subscribe(S1, SUB_1, ROOM);
+        service.subscribe(S2, SUB_1, ROOM);
+        events.clear();
 
-        sessions.sweep();
+        service.unsubscribe(S1, SUB_1);
+        service.unsubscribe(S2, SUB_1);
 
-        verify(players).markOffline(other, NOW);
-        assertThat(store.sessionsOf(other)).isEmpty();
+        assertThat(events).containsExactly(
+                new ChannelUnsubscribed(PLAYER, ROOM, false),
+                new ChannelUnsubscribed(PLAYER, ROOM, true));
     }
 
     @Test
-    void the_instance_closes_its_sessions_at_shutdown() {
-        sessions.open(S1, PLAYER);
+    void unsubscribing_from_another_destination_publishes_nothing() {
+        service.open(S1, PLAYER);
 
-        sessions.closeInstance();
+        service.unsubscribe(S1, SUB_2);
 
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void a_closed_session_leaves_only_the_channels_no_other_session_holds() {
+        PresenceChannel ticket = new PresenceChannel("/topic/matchmaking/tickets/k1/presence");
+        service.open(S1, PLAYER);
+        service.open(S2, PLAYER);
+        service.subscribe(S1, SUB_1, ROOM);
+        service.subscribe(S1, SUB_2, ticket);
+        service.subscribe(S2, SUB_1, ROOM);
+        events.clear();
+
+        service.close(S1);
+
+        assertThat(events).containsExactly(new SessionClosed(PLAYER, List.of(ticket)));
+    }
+
+    @Test
+    void the_sessions_of_a_dead_pod_are_closed() {
+        Session stale = Session.restore(S2, PLAYER, DEAD_POD, NOW.minusSeconds(120), List.of(
+                new ChannelSubscription(SUB_1, ROOM)));
+        sessions.save(stale);
+
+        service.closeStale();
+
+        assertThat(sessions.findById(S2)).isEmpty();
+        assertThat(events).containsExactly(new SessionClosed(PLAYER, List.of(ROOM)));
         verify(players).markOffline(PLAYER, NOW);
     }
 
-    /** Le stockage partagé, en mémoire : la mise à jour d'un joueur est atomique. */
-    static final class InMemoryStore implements PlayerSessionsRepositoryPort {
+    @Test
+    void a_recently_renewed_session_stays_open() {
+        sessions.save(Session.restore(S2, PLAYER, DEAD_POD, NOW.minusSeconds(60), List.of()));
 
-        private final Map<PlayerIdentifier, List<PlayerSession>> rows = new HashMap<>();
+        service.closeStale();
 
-        synchronized void put(PlayerIdentifier playerId, PlayerSession session) {
-            rows.computeIfAbsent(playerId, _ -> new ArrayList<>()).add(session);
-        }
+        assertThat(sessions.findById(S2)).isPresent();
+    }
 
-        synchronized List<PlayerSession> sessionsOf(PlayerIdentifier playerId) {
-            return List.copyOf(rows.getOrDefault(playerId, List.of()));
+    @Test
+    void the_pod_closes_only_its_own_sessions() {
+        service.open(S1, PLAYER);
+        sessions.save(Session.open(S2, PLAYER, DEAD_POD, NOW));
+
+        service.closePodSessions();
+
+        assertThat(sessions.findById(S1)).isEmpty();
+        assertThat(sessions.findById(S2)).isPresent();
+        verify(players, never()).markOffline(any(), any());
+    }
+
+    /** Les sessions enregistrées, relues comme par la persistance (copie à chaque lecture). */
+    private static final class InMemorySessions implements Sessions {
+
+        private final Map<SessionIdentifier, Session> stored = new LinkedHashMap<>();
+
+        @Override
+        public Optional<Session> findById(SessionIdentifier id) {
+            return Optional.ofNullable(stored.get(id)).map(InMemorySessions::copy);
         }
 
         @Override
-        public synchronized List<PresenceSignal> update(
-                PlayerIdentifier playerId,
-                Function<PlayerSessionsSnapshot, PlayerSessionsChange> change) {
-            PlayerSessionsSnapshot current = new PlayerSessionsSnapshot(playerId, sessionsOf(playerId));
-            PlayerSessionsChange applied = change.apply(current);
-            rows.put(playerId, new ArrayList<>(applied.sessions().sessions()));
-            return applied.signals();
+        public void save(Session session) {
+            stored.put(session.getId(), copy(session));
         }
 
         @Override
-        public synchronized List<PlayerIdentifier> playersOf(SessionIdentifier sessionId) {
-            return playersWith(session -> session.sessionId().equals(sessionId));
+        public void delete(Session session) {
+            stored.remove(session.getId());
         }
 
         @Override
-        public synchronized void renew(SessionInstance instance, Instant at) {
-            rows.values().forEach(sessions -> sessions.replaceAll(session -> {
-                if (!session.instance().equals(instance)) {
-                    return session;
-                }
-                return new PlayerSession(session.sessionId(), session.roomId(), instance, at);
-            }));
-        }
-
-        @Override
-        public synchronized List<PlayerIdentifier> staleSince(Instant before) {
-            return playersWith(session -> session.renewedBefore(before));
-        }
-
-        @Override
-        public synchronized List<PlayerIdentifier> leftBy(SessionInstance instance, Instant before) {
-            return playersWith(session -> session.instance().equals(instance) && session.renewedBefore(before));
-        }
-
-        private List<PlayerIdentifier> playersWith(Predicate<PlayerSession> matching) {
-            return rows.entrySet().stream()
-                    .filter(entry -> entry.getValue().stream().anyMatch(matching))
-                    .map(Map.Entry::getKey)
+        public List<Session> findStale(Instant before) {
+            return stored.values().stream()
+                    .filter(session -> session.renewedAt().isBefore(before))
+                    .map(InMemorySessions::copy)
                     .toList();
+        }
+
+        @Override
+        public List<Session> findByPod(SessionInstance pod) {
+            return stored.values().stream()
+                    .filter(session -> session.pod().equals(pod))
+                    .map(InMemorySessions::copy)
+                    .toList();
+        }
+
+        @Override
+        public void renew(SessionInstance pod, Instant at) {
+            for (Session session : findByPod(pod)) {
+                save(Session.restore(session.getId(), session.playerId(), pod, at, session.subscriptions()));
+            }
+        }
+
+        @Override
+        public int countByPlayer(PlayerIdentifier playerId) {
+            return (int) stored.values().stream()
+                    .filter(session -> session.playerId().equals(playerId))
+                    .count();
+        }
+
+        @Override
+        public int countByPlayerAndChannel(PlayerIdentifier playerId, PresenceChannel channel) {
+            return (int) stored.values().stream()
+                    .filter(session -> session.playerId().equals(playerId))
+                    .flatMap(session -> session.subscriptions().stream())
+                    .filter(subscription -> subscription.channel().equals(channel))
+                    .count();
+        }
+
+        private static Session copy(Session session) {
+            return Session.restore(
+                    session.getId(),
+                    session.playerId(),
+                    session.pod(),
+                    session.renewedAt(),
+                    session.subscriptions());
         }
     }
 }

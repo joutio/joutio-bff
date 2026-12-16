@@ -1,7 +1,7 @@
 package com.joutio.bff.share.infrastructure.config;
 
 import com.joutio.bff.share.application.service.SharePageService;
-import com.joutio.bff.share.domain.port.out.ShareContentPort;
+import com.joutio.bff.share.application.port.out.ShareContentPort;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

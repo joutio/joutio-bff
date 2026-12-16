@@ -21,9 +21,9 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.player.request.Updat
 import com.joutio.bff.catalog.infrastructure.in.declaration.player.request.UpdatePlayerInterestsRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.player.request.UpdatePlayerLanguageRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.player.request.UpdatePlayerPseudonymRequest;
-import com.joutio.bff.player.domain.port.in.CheckPlayerBlockUseCase;
-import com.joutio.bff.player.domain.port.in.EquipTitleUseCase;
-import com.joutio.bff.player.domain.port.in.UpdateAvatarUseCase;
+import com.joutio.bff.player.application.port.in.CheckPlayerBlockUseCase;
+import com.joutio.bff.player.application.port.in.EquipTitleUseCase;
+import com.joutio.bff.player.application.port.in.UpdateAvatarUseCase;
 import com.joutio.player.domain.command.PlayerFollowCommand.FollowPlayerCommand;
 import com.joutio.player.domain.command.PlayerSettingsCommand.CompleteOnboardingCommand;
 import com.joutio.player.domain.identifier.PlayerIdentifier;

@@ -1,7 +1,7 @@
 package com.joutio.bff.account.infrastructure.in.messaging;
 
 import com.joutio.bff.media.domain.command.PurgeUploaderMediaCommand;
-import com.joutio.bff.media.domain.port.in.PurgeUploaderMediaUseCase;
+import com.joutio.bff.media.application.port.in.PurgeUploaderMediaUseCase;
 import com.joutio.identity.domain.event.UserEvent.UserAccountDeletedEvent;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;

@@ -1,7 +1,7 @@
 package com.joutio.bff.share.application.service;
 
 import com.joutio.bff.share.domain.model.ShareDefaultImage;
-import com.joutio.bff.share.domain.port.out.ShareContentPort;
+import com.joutio.bff.share.application.port.out.ShareContentPort;
 import com.joutio.bff.share.domain.query.SharePage;
 import com.joutio.matchmaking.domain.exception.RoomProblems;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;

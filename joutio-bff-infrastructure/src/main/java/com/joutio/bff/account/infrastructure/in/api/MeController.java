@@ -1,6 +1,6 @@
 package com.joutio.bff.account.infrastructure.in.api;
 
-import com.joutio.bff.account.domain.port.in.RequestAccountDeletionCodeUseCase;
+import com.joutio.bff.account.application.port.in.RequestAccountDeletionCodeUseCase;
 import com.joutio.bff.session.domain.model.SessionPlayer;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.http.ResponseEntity;

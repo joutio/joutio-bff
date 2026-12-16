@@ -1,8 +1,8 @@
 package com.joutio.bff.catalog.application.service;
 
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
-import com.joutio.bff.catalog.domain.port.in.SendCommandUseCase;
-import com.joutio.bff.catalog.domain.port.out.CatalogBusPort;
+import com.joutio.bff.catalog.application.port.in.SendCommandUseCase;
+import com.joutio.bff.catalog.application.port.out.CatalogBusPort;
 import com.joutio.bff.catalog.domain.query.CommandResult;
 import com.joutio.bff.session.domain.model.SessionPlayer;
 import com.joutio.bff.shared.domain.exception.BffError;

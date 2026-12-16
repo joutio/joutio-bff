@@ -2,7 +2,7 @@ package com.joutio.bff.moderation.infrastructure.in.declaration;
 
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
-import com.joutio.bff.moderation.domain.port.in.SearchAdminUsersUseCase;
+import com.joutio.bff.moderation.application.port.in.SearchAdminUsersUseCase;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.GetAdminUserDetailRequest;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.GetProfileSuggestionsRequest;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.GrantPremiumRequest;

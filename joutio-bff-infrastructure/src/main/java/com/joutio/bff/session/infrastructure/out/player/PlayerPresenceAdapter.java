@@ -1,6 +1,6 @@
 package com.joutio.bff.session.infrastructure.out.player;
 
-import com.joutio.bff.session.domain.port.out.PlayerPresencePort;
+import com.joutio.bff.session.application.port.out.PlayerPresencePort;
 import com.joutio.player.domain.command.PlayerPresenceCommand.MarkPlayerOfflineCommand;
 import com.joutio.player.domain.command.PlayerPresenceCommand.MarkPlayerOnlineCommand;
 import com.joutio.player.domain.identifier.PlayerIdentifier;

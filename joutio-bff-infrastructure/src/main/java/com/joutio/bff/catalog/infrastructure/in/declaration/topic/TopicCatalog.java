@@ -31,11 +31,11 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.Update
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicNameRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicPictogramRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicTitlesRequest;
-import com.joutio.bff.topic.domain.port.in.CheckTopicQuotaUseCase;
-import com.joutio.bff.topic.domain.port.in.CreateQuestionUseCase;
-import com.joutio.bff.topic.domain.port.in.CreateTopicUseCase;
-import com.joutio.bff.topic.domain.port.in.PrepareRequesterUseCase;
-import com.joutio.bff.topic.domain.port.in.ReadMemberPremiumUseCase;
+import com.joutio.bff.topic.application.port.in.CheckTopicQuotaUseCase;
+import com.joutio.bff.topic.application.port.in.CreateQuestionUseCase;
+import com.joutio.bff.topic.application.port.in.CreateTopicUseCase;
+import com.joutio.bff.topic.application.port.in.PrepareRequesterUseCase;
+import com.joutio.bff.topic.application.port.in.ReadMemberPremiumUseCase;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.player.domain.query.PlayerTopicFollow;
 import com.joutio.player.domain.query.RelationQuery;

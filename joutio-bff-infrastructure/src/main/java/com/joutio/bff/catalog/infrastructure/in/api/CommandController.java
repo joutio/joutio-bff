@@ -2,7 +2,7 @@ package com.joutio.bff.catalog.infrastructure.in.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
-import com.joutio.bff.catalog.domain.port.in.SendCommandUseCase;
+import com.joutio.bff.catalog.application.port.in.SendCommandUseCase;
 import com.joutio.bff.catalog.domain.query.CommandResult;
 import com.joutio.bff.session.domain.model.SessionPlayer;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;

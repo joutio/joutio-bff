@@ -13,10 +13,10 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.CreateS
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.DeclineRoomInvitationRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.EnterMatchmakingRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.RemindRoomRequest;
-import com.joutio.bff.room.domain.port.in.CreateBotRoomUseCase;
-import com.joutio.bff.room.domain.port.in.CreateChallengeUseCase;
-import com.joutio.bff.room.domain.port.in.CreateSharedRoomUseCase;
-import com.joutio.bff.room.domain.port.in.EnterMatchmakingUseCase;
+import com.joutio.bff.room.application.port.in.CreateBotRoomUseCase;
+import com.joutio.bff.room.application.port.in.CreateChallengeUseCase;
+import com.joutio.bff.room.application.port.in.CreateSharedRoomUseCase;
+import com.joutio.bff.room.application.port.in.EnterMatchmakingUseCase;
 import com.joutio.matchmaking.domain.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;

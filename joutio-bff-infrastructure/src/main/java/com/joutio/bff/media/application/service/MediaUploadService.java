@@ -1,18 +1,18 @@
 package com.joutio.bff.media.application.service;
 
-import com.joutio.bff.media.application.aggregate.MediaAssetAggregate;
+import com.joutio.bff.media.application.aggregate.MediaAsset;
 import com.joutio.bff.media.domain.command.PurgeUploaderMediaCommand;
 import com.joutio.bff.media.domain.command.UploadMediaCommand;
-import com.joutio.bff.media.domain.model.MediaAssetSnapshot;
 import com.joutio.bff.media.domain.model.MediaImage;
 import com.joutio.bff.media.domain.model.MediaObjectKey;
 import com.joutio.bff.media.domain.model.MediaSettings;
 import com.joutio.bff.media.domain.model.UploaderUsage;
-import com.joutio.bff.media.domain.port.in.PurgeUploaderMediaUseCase;
-import com.joutio.bff.media.domain.port.in.UploadMediaUseCase;
-import com.joutio.bff.media.domain.port.out.MediaAssetRepositoryPort;
-import com.joutio.bff.media.domain.port.out.MediaImageNormalizerPort;
-import com.joutio.bff.media.domain.port.out.MediaStoragePort;
+import com.joutio.bff.media.application.port.in.PurgeUploaderMediaUseCase;
+import com.joutio.bff.media.application.port.in.UploadMediaUseCase;
+import com.joutio.bff.media.application.port.out.MediaAssets;
+import com.joutio.bff.media.application.port.out.MediaImageNormalizerPort;
+import com.joutio.bff.media.application.port.out.MediaStoragePort;
+import com.joutio.bff.media.application.support.MediaInventory;
 import com.joutio.bff.media.domain.query.UploadedMedia;
 import org.jmolecules.ddd.annotation.Service;
 import org.slf4j.Logger;
@@ -36,18 +36,18 @@ public class MediaUploadService implements UploadMediaUseCase, PurgeUploaderMedi
     private final MediaSettings settings;
     private final MediaImageNormalizerPort normalizer;
     private final MediaStoragePort storage;
-    private final MediaAssetRepositoryPort repository;
+    private final MediaAssets assets;
     private final Clock clock;
 
     public MediaUploadService(MediaSettings settings,
                               MediaImageNormalizerPort normalizer,
                               MediaStoragePort storage,
-                              MediaAssetRepositoryPort repository,
+                              MediaAssets assets,
                               Clock clock) {
         this.settings = settings;
         this.normalizer = normalizer;
         this.storage = storage;
-        this.repository = repository;
+        this.assets = assets;
         this.clock = clock;
     }
 
@@ -55,33 +55,33 @@ public class MediaUploadService implements UploadMediaUseCase, PurgeUploaderMedi
     public UploadedMedia upload(UploadMediaCommand command) {
         settings.admit(command.rightsDeclaration(), command.file());
         MediaImage image = normalizer.normalize(command.file());
-        Optional<MediaAssetSnapshot> existing = repository.findByDigestAndUploader(image.digest(), command.uploadedBy());
+        Optional<MediaAsset> existing = assets.findByDigestAndUploader(image.digest(), command.uploadedBy());
         if (existing.isPresent()) {
-            return UploadedMedia.of(existing.get());
+            return MediaInventory.uploaded(existing.get());
         }
-        UploaderUsage usage = UploaderUsage.of(command.uploadedBy(), repository.findByUploader(command.uploadedBy()));
+        List<MediaAsset> uploaded = assets.findByUploader(command.uploadedBy());
+        UploaderUsage usage = MediaInventory.usageOf(command.uploadedBy(), uploaded);
         settings.quota().admit(usage, image.sizeBytes());
 
-        MediaAssetAggregate asset = MediaAssetAggregate.upload(command,
+        MediaAsset asset = MediaAsset.upload(command,
                 image,
                 settings.publicBase(),
                 Instant.now(clock));
         storage.put(asset.objectKey(), image);
-        MediaAssetSnapshot snapshot = asset.snapshot();
-        repository.save(snapshot);
+        assets.save(asset);
         logger.info("Image déposée par {} : {} ({} octets, {}x{})",
                 command.uploadedBy().value(),
-                snapshot.objectKey().value(),
-                snapshot.sizeBytes(),
-                snapshot.dimensions().width(),
-                snapshot.dimensions().height());
-        return UploadedMedia.of(snapshot);
+                asset.objectKey().value(),
+                asset.sizeBytes(),
+                asset.dimensions().width(),
+                asset.dimensions().height());
+        return MediaInventory.uploaded(asset);
     }
 
     /** Un objet partagé avec un autre compte reste dans le bucket ; un échec du stockage laisse un orphelin. */
     @Override
     public void purge(PurgeUploaderMediaCommand command) {
-        List<MediaObjectKey> orphans = repository.deleteByUploader(command.uploadedBy());
+        List<MediaObjectKey> orphans = assets.deleteByUploader(command.uploadedBy());
         for (MediaObjectKey objectKey : orphans) {
             deleteObjectQuietly(objectKey);
         }

@@ -3,9 +3,9 @@ package com.joutio.bff.moderation.infrastructure.in.api;
 import com.joutio.bff.moderation.infrastructure.in.api.request.DecideContentNoticeRequest;
 import com.joutio.bff.notice.domain.identifier.ContentNoticeIdentifier;
 import com.joutio.bff.notice.domain.model.ContentNoticeStatus;
-import com.joutio.bff.notice.domain.port.in.DecideContentNoticeUseCase;
-import com.joutio.bff.notice.domain.port.in.SearchContentNoticesUseCase;
-import com.joutio.bff.notice.domain.query.ContentNotice;
+import com.joutio.bff.notice.application.port.in.DecideContentNoticeUseCase;
+import com.joutio.bff.notice.application.port.in.SearchContentNoticesUseCase;
+import com.joutio.bff.notice.domain.query.ContentNoticeEntry;
 import com.joutio.bff.notice.domain.query.ContentNoticeSummary;
 import com.joutio.bff.session.domain.model.SessionPlayer;
 import jakarta.validation.Valid;
@@ -43,7 +43,7 @@ public class ContentNoticeAdminController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ContentNotice>> list(@RequestParam(required = false) ContentNoticeStatus status,
+    public ResponseEntity<List<ContentNoticeEntry>> list(@RequestParam(required = false) ContentNoticeStatus status,
                                                     @RequestParam(defaultValue = "0") int page,
                                                     @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(searchContentNotices.search(status, page, size));
@@ -55,11 +55,11 @@ public class ContentNoticeAdminController {
     }
 
     @PostMapping("/{id}/decision")
-    public ResponseEntity<ContentNotice> decide(@PathVariable UUID id,
+    public ResponseEntity<ContentNoticeEntry> decide(@PathVariable UUID id,
                                                 @Valid @RequestBody DecideContentNoticeRequest request,
                                                 SessionPlayer admin) {
         ContentNoticeIdentifier noticeId = new ContentNoticeIdentifier(id);
-        ContentNotice decided = decideContentNotice.decide(request.toCommand(noticeId, admin.userId()));
+        ContentNoticeEntry decided = decideContentNotice.decide(request.toCommand(noticeId, admin.userId()));
         return ResponseEntity.ok(decided);
     }
 }

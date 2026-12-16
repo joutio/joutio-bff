@@ -1,8 +1,8 @@
 package com.joutio.bff.moderation.application.service;
 
 import com.joutio.bff.moderation.domain.model.SearchAdminUsersQuery;
-import com.joutio.bff.moderation.domain.port.in.SearchAdminUsersUseCase;
-import com.joutio.bff.moderation.domain.port.out.AdminUserPort;
+import com.joutio.bff.moderation.application.port.in.SearchAdminUsersUseCase;
+import com.joutio.bff.moderation.application.port.out.AdminUserPort;
 import com.joutio.identity.domain.query.AdminUser;
 import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
 import org.jmolecules.ddd.annotation.Service;

@@ -1,10 +1,10 @@
 package com.joutio.bff.topic.application.service;
 
-import com.joutio.bff.player.domain.port.out.PlayerProfilePort;
 import com.joutio.bff.shared.domain.model.SearchRules;
 import com.joutio.bff.topic.domain.model.SuggestTopicsAndPlayersQuery;
-import com.joutio.bff.topic.domain.port.in.SuggestTopicsAndPlayersUseCase;
-import com.joutio.bff.topic.domain.port.out.TopicReadPort;
+import com.joutio.bff.topic.application.port.in.SuggestTopicsAndPlayersUseCase;
+import com.joutio.bff.topic.application.port.out.PlayerReadPort;
+import com.joutio.bff.topic.application.port.out.TopicReadPort;
 import com.joutio.bff.topic.domain.query.Suggestions;
 import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
 import com.joutio.theme.domain.model.SearchText;
@@ -19,9 +19,9 @@ import java.util.concurrent.CompletableFuture;
 public class SuggestionService implements SuggestTopicsAndPlayersUseCase {
 
     private final TopicReadPort topics;
-    private final PlayerProfilePort players;
+    private final PlayerReadPort players;
 
-    public SuggestionService(TopicReadPort topics, PlayerProfilePort players) {
+    public SuggestionService(TopicReadPort topics, PlayerReadPort players) {
         this.topics = topics;
         this.players = players;
     }

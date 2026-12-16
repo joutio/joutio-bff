@@ -1,10 +1,10 @@
 package com.joutio.bff.media.infrastructure.out.persistence.adapter;
 
+import com.joutio.bff.media.application.aggregate.MediaAsset;
 import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
-import com.joutio.bff.media.domain.model.MediaAssetSnapshot;
 import com.joutio.bff.media.domain.model.MediaDigest;
 import com.joutio.bff.media.domain.model.MediaObjectKey;
-import com.joutio.bff.media.domain.port.out.MediaAssetRepositoryPort;
+import com.joutio.bff.media.application.port.out.MediaAssets;
 import com.joutio.bff.media.infrastructure.out.persistence.entity.MediaAssetJpaEntity;
 import com.joutio.bff.media.infrastructure.out.persistence.mapper.MediaAssetJpaEntityMapper;
 import com.joutio.bff.media.infrastructure.out.persistence.repository.MediaAssetJpaRepository;
@@ -20,7 +20,7 @@ import java.util.Optional;
 /** Adaptateur JPA des images déposées. */
 @Repository
 @SecondaryAdapter
-public class MediaAssetRepositoryAdapter implements MediaAssetRepositoryPort {
+public class MediaAssetRepositoryAdapter implements MediaAssets {
 
     private final MediaAssetJpaRepository repository;
 
@@ -29,47 +29,47 @@ public class MediaAssetRepositoryAdapter implements MediaAssetRepositoryPort {
     }
 
     @Override
-    public void save(MediaAssetSnapshot asset) {
+    public void save(MediaAsset asset) {
         repository.save(MediaAssetJpaEntityMapper.toEntity(asset));
     }
 
     @Override
-    public Optional<MediaAssetSnapshot> findById(MediaAssetIdentifier id) {
-        return repository.findById(id.value()).map(MediaAssetJpaEntityMapper::toSnapshot);
+    public Optional<MediaAsset> findById(MediaAssetIdentifier id) {
+        return repository.findById(id.value()).map(MediaAssetJpaEntityMapper::toAggregate);
     }
 
     @Override
-    public Optional<MediaAssetSnapshot> findByDigestAndUploader(MediaDigest digest, UserIdentifier uploadedBy) {
+    public Optional<MediaAsset> findByDigestAndUploader(MediaDigest digest, UserIdentifier uploadedBy) {
         return repository.findBySha256AndUploadedBy(digest.value(), uploadedBy.value())
-                .map(MediaAssetJpaEntityMapper::toSnapshot);
+                .map(MediaAssetJpaEntityMapper::toAggregate);
     }
 
     @Override
-    public List<MediaAssetSnapshot> findByUploader(UserIdentifier uploadedBy) {
-        return toSnapshots(repository.findByUploadedBy(uploadedBy.value()));
+    public List<MediaAsset> findByUploader(UserIdentifier uploadedBy) {
+        return toAggregates(repository.findByUploadedBy(uploadedBy.value()));
     }
 
     @Override
-    public List<MediaAssetSnapshot> findByObjectKey(MediaObjectKey objectKey) {
-        return toSnapshots(repository.findByObjectKey(objectKey.value()));
+    public List<MediaAsset> findByObjectKey(MediaObjectKey objectKey) {
+        return toAggregates(repository.findByObjectKey(objectKey.value()));
     }
 
     @Override
-    public List<MediaAssetSnapshot> findByObjectKeys(Collection<MediaObjectKey> objectKeys) {
+    public List<MediaAsset> findByObjectKeys(Collection<MediaObjectKey> objectKeys) {
         List<String> keys = objectKeys.stream()
                 .map(MediaObjectKey::value)
                 .toList();
-        return toSnapshots(repository.findByObjectKeyIn(keys));
+        return toAggregates(repository.findByObjectKeyIn(keys));
     }
 
     @Override
-    public List<MediaAssetSnapshot> findAll() {
-        return toSnapshots(repository.findAllByOrderByCreatedAtAsc());
+    public List<MediaAsset> findAll() {
+        return toAggregates(repository.findAllByOrderByCreatedAtAsc());
     }
 
     @Override
-    public void delete(MediaAssetIdentifier id) {
-        repository.deleteById(id.value());
+    public void delete(MediaAsset asset) {
+        repository.deleteById(asset.getId().value());
     }
 
     @Override
@@ -93,9 +93,9 @@ public class MediaAssetRepositoryAdapter implements MediaAssetRepositoryPort {
         return repository.deleteByObjectKey(objectKey.value());
     }
 
-    private static List<MediaAssetSnapshot> toSnapshots(List<MediaAssetJpaEntity> entities) {
+    private static List<MediaAsset> toAggregates(List<MediaAssetJpaEntity> entities) {
         return entities.stream()
-                .map(MediaAssetJpaEntityMapper::toSnapshot)
+                .map(MediaAssetJpaEntityMapper::toAggregate)
                 .toList();
     }
 }

@@ -1,6 +1,6 @@
 package com.joutio.bff.report.infrastructure.out.theme;
 
-import com.joutio.bff.report.domain.port.out.ThemeReadPort;
+import com.joutio.bff.report.application.port.out.ThemeReadPort;
 import com.joutio.microservice.core.infrastructure.axon.QueryResponseTypes;
 import com.joutio.theme.domain.identifier.QuestionReportIdentifier;
 import com.joutio.theme.domain.query.QuestionReport;

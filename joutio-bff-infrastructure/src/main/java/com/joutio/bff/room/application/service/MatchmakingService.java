@@ -1,14 +1,13 @@
 package com.joutio.bff.room.application.service;
 
-import com.joutio.bff.room.application.aggregate.DuelistAggregate;
+import com.joutio.bff.room.application.aggregate.Duelist;
 import com.joutio.bff.room.domain.command.EnterMatchmakingCommand;
-import com.joutio.bff.room.domain.model.DuelistSnapshot;
 import com.joutio.bff.room.domain.model.PlayableTopic;
-import com.joutio.bff.room.domain.port.in.CancelMatchmakingUseCase;
-import com.joutio.bff.room.domain.port.in.EnterMatchmakingUseCase;
-import com.joutio.bff.room.domain.port.out.DuelistPort;
-import com.joutio.bff.room.domain.port.out.MatchmakingCommandPort;
-import com.joutio.bff.room.domain.port.out.RoomReadPort;
+import com.joutio.bff.room.application.port.in.CancelMatchmakingUseCase;
+import com.joutio.bff.room.application.port.in.EnterMatchmakingUseCase;
+import com.joutio.bff.room.application.port.out.DuelistPort;
+import com.joutio.bff.room.application.port.out.MatchmakingCommandPort;
+import com.joutio.bff.room.application.port.out.RoomReadPort;
 import com.joutio.matchmaking.domain.command.MatchmakingCommand;
 import com.joutio.matchmaking.domain.exception.MatchmakingProblems;
 import com.joutio.matchmaking.domain.identifier.MatchmakingIdentifier;
@@ -21,7 +20,7 @@ import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Appariement public (« Défier le monde ») : préparation de {@code enter-matchmaking} par {@link DuelistAggregate}
+ * Appariement public (« Défier le monde ») : préparation de {@code enter-matchmaking} par {@link Duelist}
  * (duelliste, sujet et couverture linguistique lus en parallèle), annulation par départ constaté.
  */
 @Service
@@ -39,11 +38,11 @@ public class MatchmakingService implements EnterMatchmakingUseCase, CancelMatchm
 
     @Override
     public CompletableFuture<MatchmakingCommand.StartMatchmakingCommand> enter(EnterMatchmakingCommand command) {
-        CompletableFuture<DuelistSnapshot> duelist = duelists.duelist(command.player());
+        CompletableFuture<Duelist> duelist = duelists.duelist(command.player());
         CompletableFuture<PlayableTopic> topic = duelists.topic(command.topicId());
         CompletableFuture<TopicLanguageCoverage> coverage = duelists.coverage(command.topicId());
         return CompletableFuture.allOf(duelist, topic, coverage).thenApply(_ ->
-                DuelistAggregate.from(duelist.join()).enterMatchmaking(
+                duelist.join().enterMatchmaking(
                         command,
                         topic.join(),
                         coverage.join(),

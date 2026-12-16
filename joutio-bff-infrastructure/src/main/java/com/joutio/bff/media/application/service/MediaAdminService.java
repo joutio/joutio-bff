@@ -2,7 +2,6 @@ package com.joutio.bff.media.application.service;
 
 import com.joutio.bff.media.domain.command.DeleteMediaAssetCommand;
 import com.joutio.bff.media.domain.command.DeleteMediaObjectCommand;
-import com.joutio.bff.media.domain.model.MediaAssetSnapshot;
 import com.joutio.bff.media.domain.model.MediaBucketScan;
 import com.joutio.bff.media.domain.model.MediaObject;
 import com.joutio.bff.media.domain.model.MediaObjectCursor;
@@ -14,16 +13,18 @@ import com.joutio.bff.media.domain.model.MediaReferences;
 import com.joutio.bff.media.domain.model.MediaRules;
 import com.joutio.bff.media.domain.model.MediaSettings;
 import com.joutio.bff.media.domain.model.UploaderUsage;
-import com.joutio.bff.media.domain.port.in.DeleteMediaAssetUseCase;
-import com.joutio.bff.media.domain.port.in.DeleteMediaObjectUseCase;
-import com.joutio.bff.media.domain.port.in.FindMediaOrphansUseCase;
-import com.joutio.bff.media.domain.port.in.ListMediaObjectsUseCase;
-import com.joutio.bff.media.domain.port.in.PurgeMediaOrphansUseCase;
-import com.joutio.bff.media.domain.port.in.ReadMediaStatisticsUseCase;
-import com.joutio.bff.media.domain.port.in.ReadMediaUsageUseCase;
-import com.joutio.bff.media.domain.port.out.MediaAssetRepositoryPort;
-import com.joutio.bff.media.domain.port.out.MediaReferencePort;
-import com.joutio.bff.media.domain.port.out.MediaStoragePort;
+import com.joutio.bff.media.application.port.in.DeleteMediaAssetUseCase;
+import com.joutio.bff.media.application.port.in.DeleteMediaObjectUseCase;
+import com.joutio.bff.media.application.port.in.FindMediaOrphansUseCase;
+import com.joutio.bff.media.application.port.in.ListMediaObjectsUseCase;
+import com.joutio.bff.media.application.port.in.PurgeMediaOrphansUseCase;
+import com.joutio.bff.media.application.port.in.ReadMediaStatisticsUseCase;
+import com.joutio.bff.media.application.port.in.ReadMediaUsageUseCase;
+import com.joutio.bff.media.application.aggregate.MediaAsset;
+import com.joutio.bff.media.application.port.out.MediaAssets;
+import com.joutio.bff.media.application.port.out.MediaReferencePort;
+import com.joutio.bff.media.application.port.out.MediaStoragePort;
+import com.joutio.bff.media.application.support.MediaInventory;
 import com.joutio.bff.media.domain.query.AdminMediaDeleteResult;
 import com.joutio.bff.media.domain.query.AdminMediaObject;
 import com.joutio.bff.media.domain.query.AdminMediaObjects;
@@ -64,16 +65,16 @@ public class MediaAdminService implements ListMediaObjectsUseCase,
 
     private final MediaSettings settings;
     private final MediaStoragePort storage;
-    private final MediaAssetRepositoryPort repository;
+    private final MediaAssets assets;
     private final MediaReferencePort references;
 
     public MediaAdminService(MediaSettings settings,
                              MediaStoragePort storage,
-                             MediaAssetRepositoryPort repository,
+                             MediaAssets assets,
                              MediaReferencePort references) {
         this.settings = settings;
         this.storage = storage;
-        this.repository = repository;
+        this.assets = assets;
         this.references = references;
     }
 
@@ -92,15 +93,15 @@ public class MediaAdminService implements ListMediaObjectsUseCase,
         List<MediaObjectKey> keys = objects.stream()
                 .map(MediaObject::key)
                 .toList();
-        Map<MediaObjectKey, List<MediaAssetSnapshot>> assetsByKey = repository.findByObjectKeys(keys).stream()
-                .collect(Collectors.groupingBy(MediaAssetSnapshot::objectKey));
+        Map<MediaObjectKey, List<MediaAsset>> assetsByKey = assets.findByObjectKeys(keys).stream()
+                .collect(Collectors.groupingBy(MediaAsset::objectKey));
         return references.countReferences(urlsOf(objects, publicBase))
                 .handle((counts, error) -> {
                     if (error != null) {
                         logger.warn("Références média indisponibles pour {} objet(s) listé(s)", objects.size(), error);
                     }
                     List<AdminMediaObject> listed = objects.stream()
-                            .map(object -> AdminMediaObject.of(object,
+                            .map(object -> MediaInventory.object(object,
                                     publicBase,
                                     assetsByKey.getOrDefault(object.key(), List.of()),
                                     referenceCount(counts, publicBase.urlOf(object.key()))))
@@ -111,19 +112,19 @@ public class MediaAdminService implements ListMediaObjectsUseCase,
 
     @Override
     public AdminMediaStats stats() {
-        return AdminMediaStats.of(scanBucket(), repository.findAll());
+        return MediaInventory.stats(scanBucket(), assets.findAll());
     }
 
     @Override
     public AdminMediaOrphans orphans() {
-        return AdminMediaOrphans.of(scanBucket(), repository.findAll(), settings.publicBase());
+        return MediaInventory.orphans(scanBucket(), assets.findAll(), settings.publicBase());
     }
 
     @Override
     public AdminMediaUsagePage usage(int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = MediaRules.pageSize(size, MediaRules.DEFAULT_USAGE_SIZE, MediaRules.MAX_USAGE_SIZE);
-        List<UploaderUsage> usages = MediaRules.usageByUploader(repository.findAll());
+        List<UploaderUsage> usages = MediaInventory.usageByUploader(assets.findAll());
         List<AdminMediaUsage> content = usages.stream()
                 .skip((long) safePage * safeSize)
                 .limit(safeSize)
@@ -135,9 +136,9 @@ public class MediaAdminService implements ListMediaObjectsUseCase,
     @Override
     public CompletableFuture<AdminMediaDeleteResult> delete(DeleteMediaObjectCommand command) {
         MediaObjectKey key = command.objectKey();
-        List<MediaAssetSnapshot> assets = repository.findByObjectKey(key);
+        List<MediaAsset> keyAssets = assets.findByObjectKey(key);
         boolean exists = storage.exists(key);
-        if (assets.isEmpty() && !exists) {
+        if (keyAssets.isEmpty() && !exists) {
             throw BffError.MEDIA_OBJECT_NOT_FOUND.problem().with("objectKey", key.value());
         }
         MediaUrl url = settings.publicBase().urlOf(key);
@@ -157,24 +158,24 @@ public class MediaAdminService implements ListMediaObjectsUseCase,
                         storage.delete(key);
                         deletedObjects = 1;
                     }
-                    repository.deleteByObjectKey(key);
+                    assets.deleteByObjectKey(key);
                     logger.info("Suppression admin média {} : {} objet(s), {} ligne(s) media_asset (force={})",
                             key.value(),
                             deletedObjects,
-                            assets.size(),
+                            keyAssets.size(),
                             command.force());
-                    return new AdminMediaDeleteResult(deletedObjects, assets.size());
+                    return new AdminMediaDeleteResult(deletedObjects, keyAssets.size());
                 });
     }
 
     @Override
     public AdminMediaDeleteResult delete(DeleteMediaAssetCommand command) {
-        MediaAssetSnapshot asset = repository.findById(command.mediaId())
+        MediaAsset asset = assets.findById(command.mediaId())
                 .orElseThrow(() -> BffError.MEDIA_NOT_FOUND.problem()
                         .with("mediaId", command.mediaId().value().toString()));
-        repository.delete(asset.id());
+        assets.delete(asset);
         logger.info("Suppression admin de la ligne média {} (objet {})",
-                asset.id().value(),
+                asset.getId().value(),
                 asset.objectKey().value());
         return new AdminMediaDeleteResult(0, 1);
     }
@@ -182,9 +183,9 @@ public class MediaAdminService implements ListMediaObjectsUseCase,
     @Override
     public CompletableFuture<AdminMediaPurge> purgeOrphans() {
         MediaBucketScan scan = scanBucket();
-        List<MediaAssetSnapshot> assets = repository.findAll();
-        List<MediaObject> orphanObjects = MediaRules.orphanObjects(scan.objects(), assets);
-        List<MediaAssetSnapshot> danglingAssets = MediaRules.danglingAssets(scan.objects(), assets);
+        List<MediaAsset> catalog = assets.findAll();
+        List<MediaObject> orphanObjects = MediaInventory.orphanObjects(scan.objects(), catalog);
+        List<MediaAsset> danglingAssets = MediaInventory.danglingAssets(scan.objects(), catalog);
         MediaPublicBase publicBase = settings.publicBase();
         return references.countReferences(urlsOf(orphanObjects, publicBase))
                 .handle((counts, error) -> {
@@ -203,7 +204,7 @@ public class MediaAdminService implements ListMediaObjectsUseCase,
                             deletedObjects++;
                         }
                     }
-                    danglingAssets.forEach(asset -> repository.delete(asset.id()));
+                    danglingAssets.forEach(assets::delete);
                     logger.info("Purge admin orphelins : {} objet(s), {} ligne(s), {} objet(s) référencé(s) conservé(s)",
                             deletedObjects,
                             danglingAssets.size(),

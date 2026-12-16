@@ -1,6 +1,6 @@
 package com.joutio.bff.share.infrastructure.out.query;
 
-import com.joutio.bff.share.domain.port.out.ShareContentPort;
+import com.joutio.bff.share.application.port.out.ShareContentPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.query.UserQuery;
 import com.joutio.identity.domain.query.UserStatus;

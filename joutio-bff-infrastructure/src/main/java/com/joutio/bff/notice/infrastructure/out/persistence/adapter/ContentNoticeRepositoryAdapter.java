@@ -1,9 +1,9 @@
 package com.joutio.bff.notice.infrastructure.out.persistence.adapter;
 
+import com.joutio.bff.notice.application.aggregate.ContentNotice;
 import com.joutio.bff.notice.domain.identifier.ContentNoticeIdentifier;
-import com.joutio.bff.notice.domain.model.ContentNoticeSnapshot;
 import com.joutio.bff.notice.domain.model.ContentNoticeStatus;
-import com.joutio.bff.notice.domain.port.out.ContentNoticeRepositoryPort;
+import com.joutio.bff.notice.application.port.out.ContentNotices;
 import com.joutio.bff.notice.infrastructure.out.persistence.entity.ContentNoticeJpaEntity;
 import com.joutio.bff.notice.infrastructure.out.persistence.mapper.ContentNoticeJpaEntityMapper;
 import com.joutio.bff.notice.infrastructure.out.persistence.repository.ContentNoticeJpaRepository;
@@ -16,9 +16,10 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Adaptateur JPA des notifications de contenu. */
 @Repository
 @SecondaryAdapter
-public class ContentNoticeRepositoryAdapter implements ContentNoticeRepositoryPort {
+public class ContentNoticeRepositoryAdapter implements ContentNotices {
 
     private final ContentNoticeJpaRepository repository;
 
@@ -27,17 +28,17 @@ public class ContentNoticeRepositoryAdapter implements ContentNoticeRepositoryPo
     }
 
     @Override
-    public void save(ContentNoticeSnapshot notice) {
+    public void save(ContentNotice notice) {
         repository.save(ContentNoticeJpaEntityMapper.toEntity(notice));
     }
 
     @Override
-    public Optional<ContentNoticeSnapshot> findById(ContentNoticeIdentifier id) {
-        return repository.findById(id.value()).map(ContentNoticeJpaEntityMapper::toSnapshot);
+    public Optional<ContentNotice> findById(ContentNoticeIdentifier id) {
+        return repository.findById(id.value()).map(ContentNoticeJpaEntityMapper::toAggregate);
     }
 
     @Override
-    public List<ContentNoticeSnapshot> findByStatus(@Nullable ContentNoticeStatus status, int page, int size) {
+    public List<ContentNotice> findByStatus(@Nullable ContentNoticeStatus status, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         List<ContentNoticeJpaEntity> entities;
         if (status == null) {
@@ -45,7 +46,7 @@ public class ContentNoticeRepositoryAdapter implements ContentNoticeRepositoryPo
         } else {
             entities = repository.findByStatusOrderByReceivedAtDesc(status, pageable);
         }
-        return entities.stream().map(ContentNoticeJpaEntityMapper::toSnapshot).toList();
+        return entities.stream().map(ContentNoticeJpaEntityMapper::toAggregate).toList();
     }
 
     @Override

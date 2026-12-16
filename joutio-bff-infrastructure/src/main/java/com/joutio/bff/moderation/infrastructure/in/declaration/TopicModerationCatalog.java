@@ -11,8 +11,8 @@ import com.joutio.bff.moderation.infrastructure.in.declaration.request.SearchQue
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.SearchQuestionsRequest;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.SuspendQuestionRequest;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.UpdateTopicOfficialRequest;
-import com.joutio.bff.report.domain.port.in.ReadQuestionReportUseCase;
-import com.joutio.bff.topic.domain.port.in.PrepareRequesterUseCase;
+import com.joutio.bff.report.application.port.in.ReadQuestionReportUseCase;
+import com.joutio.bff.topic.application.port.in.PrepareRequesterUseCase;
 import com.joutio.theme.domain.identifier.QuestionReportIdentifier;
 import com.joutio.theme.domain.query.EditorQuestion;
 import com.joutio.theme.domain.query.QuestionReportQuery;
