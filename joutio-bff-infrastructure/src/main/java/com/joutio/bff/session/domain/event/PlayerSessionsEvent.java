@@ -40,6 +40,7 @@ public sealed interface PlayerSessionsEvent extends DomainEvent {
                                   SessionIdentifier sessionId,
                                   SubscriptionIdentifier subscriptionId,
                                   SessionChannel channel,
+                                  Instant subscribedAt,
                                   boolean heldBefore) implements PlayerSessionsEvent {
     }
 
@@ -52,6 +53,7 @@ public sealed interface PlayerSessionsEvent extends DomainEvent {
                                     SessionIdentifier sessionId,
                                     SubscriptionIdentifier subscriptionId,
                                     SessionChannel channel,
+                                    Instant unsubscribedAt,
                                     boolean stillHeld) implements PlayerSessionsEvent {
     }
 

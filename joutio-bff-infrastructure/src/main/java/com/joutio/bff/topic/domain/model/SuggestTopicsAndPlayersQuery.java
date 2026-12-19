@@ -10,10 +10,6 @@ public record SuggestTopicsAndPlayersQuery(String text, int limit) implements Va
 
     private static final int DEFAULT_LIMIT = 8;
 
-    public SuggestTopicsAndPlayersQuery {
-        Objects.requireNonNull(text);
-    }
-
     public static SuggestTopicsAndPlayersQuery of(String text, @Nullable Integer limit) {
         return new SuggestTopicsAndPlayersQuery(text, Objects.requireNonNullElse(limit, DEFAULT_LIMIT));
     }

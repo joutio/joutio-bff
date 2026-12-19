@@ -20,6 +20,7 @@ public final class MediaAssetJpaEntityMapper {
     public static MediaAssetJpaEntity toEntity(MediaAsset asset) {
         MediaAssetJpaEntity entity = new MediaAssetJpaEntity();
         entity.setId(asset.getId().value());
+        entity.setVersion(asset.version().orElse(null));
         entity.setObjectKey(asset.objectKey().value());
         entity.setUrl(asset.url().value());
         entity.setContentType(asset.format().contentType());
@@ -46,6 +47,7 @@ public final class MediaAssetJpaEntityMapper {
                     entity.getSourceNote());
         }
         return MediaAsset.restore(new MediaAssetIdentifier(entity.getId()),
+                entity.getVersion(),
                 new UserIdentifier(entity.getUploadedBy()),
                 new MediaObjectKey(entity.getObjectKey()),
                 new MediaUrl(entity.getUrl()),

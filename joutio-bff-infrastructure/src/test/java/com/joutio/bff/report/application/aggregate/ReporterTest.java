@@ -1,26 +1,31 @@
 package com.joutio.bff.report.application.aggregate;
 
 import com.joutio.bff.report.domain.model.PlayedGame;
+import com.joutio.bff.report.domain.model.ReportTargets;
+import com.joutio.bff.report.domain.model.ReportedPlayer;
 import com.joutio.bff.report.domain.model.ReportedQuestion;
 import com.joutio.bff.shared.domain.exception.BffError;
+import com.joutio.game.domain.exception.GameProblems;
 import com.joutio.game.domain.model.GameStatus;
 import com.joutio.identity.domain.command.UserReportCommand;
+import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
 import com.joutio.identity.domain.model.UserReportContext;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import com.joutio.theme.domain.command.QuestionReportCommand;
+import com.joutio.theme.domain.exception.QuestionProblems;
 import com.joutio.theme.domain.identifier.PlayerIdentifier;
 import com.joutio.theme.domain.identifier.QuestionIdentifier;
 import com.joutio.theme.domain.identifier.TopicIdentifier;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
-import java.util.Optional;
+import java.util.List;
 import java.util.Set;
 
 import static com.joutio.bff.report.TestReports.GAME;
+import static com.joutio.bff.report.TestReports.NOW;
 import static com.joutio.bff.report.TestReports.PLAYED;
 import static com.joutio.bff.report.TestReports.PROFILE;
 import static com.joutio.bff.report.TestReports.QUESTION;
@@ -35,7 +40,6 @@ import static com.joutio.bff.report.TestReports.reportQuestion;
 import static com.joutio.bff.report.TestReports.target;
 import static com.joutio.bff.shared.domain.exception.ProblemConditions.problem;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -44,7 +48,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class ReporterTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
     private static final UserIdentifier STRANGER = new UserIdentifier("stranger");
 
     @Nested
@@ -52,8 +55,7 @@ class ReporterTest {
 
         @Test
         void a_played_question_is_reported_as_it_was_played() {
-            QuestionReportCommand.ReportQuestionCommand command = reporter().reportQuestion(
-                    reportQuestion(), question(), game(), NOW);
+            QuestionReportCommand.ReportQuestionCommand command = reporter(question(), game()).handle(reportQuestion());
 
             assertThat(command.questionId()).isEqualTo(QUESTION);
             assertThat(command.topicId()).isEqualTo(TOPIC);
@@ -66,10 +68,24 @@ class ReporterTest {
         }
 
         @Test
+        void an_unknown_question_is_not_found() {
+            assertThatThrownBy(() -> reporter(new ReportTargets(List.of(), List.of(), List.of(game())))
+                    .handle(reportQuestion()))
+                    .isInstanceOf(QuestionProblems.QuestionNotFoundProblem.class);
+        }
+
+        @Test
+        void a_question_of_an_unknown_game_is_not_found() {
+            assertThatThrownBy(() -> reporter(new ReportTargets(List.of(question()), List.of(), List.of()))
+                    .handle(reportQuestion()))
+                    .isInstanceOf(GameProblems.GameNotFoundProblem.class);
+        }
+
+        @Test
         void a_game_in_progress_is_refused() {
             PlayedGame inProgress = game(GameStatus.IN_PROGRESS, Set.of(REPORTER, TARGET), TOPIC);
 
-            assertThatThrownBy(() -> reporter().reportQuestion(reportQuestion(), question(), inProgress, NOW))
+            assertThatThrownBy(() -> reporter(question(), inProgress).handle(reportQuestion()))
                     .is(problem(BffError.QUESTION_REPORT_NOT_ALLOWED))
                     .hasMessageContaining("pas terminée");
         }
@@ -78,16 +94,17 @@ class ReporterTest {
         void a_game_the_reporter_did_not_play_is_refused() {
             PlayedGame others = game(GameStatus.FINISHED, Set.of(TARGET, STRANGER), TOPIC);
 
-            assertThatThrownBy(() -> reporter().reportQuestion(reportQuestion(), question(), others, NOW))
+            assertThatThrownBy(() -> reporter(question(), others).handle(reportQuestion()))
                     .is(problem(BffError.QUESTION_REPORT_NOT_ALLOWED))
                     .hasMessageContaining("pas participé");
         }
 
         @Test
         void a_question_not_played_in_the_game_is_refused() {
-            ReportedQuestion unplayed = new ReportedQuestion(new QuestionIdentifier("question-2"), TOPIC, null);
+            QuestionIdentifier unplayedId = new QuestionIdentifier("question-2");
+            ReportedQuestion unplayed = new ReportedQuestion(unplayedId, TOPIC, null);
 
-            assertThatThrownBy(() -> reporter().reportQuestion(reportQuestion(), unplayed, game(), NOW))
+            assertThatThrownBy(() -> reporter(unplayed, game()).handle(reportQuestion(unplayedId)))
                     .is(problem(BffError.QUESTION_REPORT_NOT_ALLOWED))
                     .hasMessageContaining("pas été jouée");
         }
@@ -96,7 +113,7 @@ class ReporterTest {
         void a_question_of_another_topic_is_refused() {
             PlayedGame otherTopic = game(GameStatus.FINISHED, Set.of(REPORTER, TARGET), new TopicIdentifier("topic-2"));
 
-            assertThatThrownBy(() -> reporter().reportQuestion(reportQuestion(), question(), otherTopic, NOW))
+            assertThatThrownBy(() -> reporter(question(), otherTopic).handle(reportQuestion()))
                     .is(problem(BffError.QUESTION_REPORT_NOT_ALLOWED))
                     .hasMessageContaining("pas été jouée");
         }
@@ -107,8 +124,8 @@ class ReporterTest {
 
         @Test
         void a_report_from_the_profile_carries_no_game() {
-            UserReportCommand.ReportUserCommand command = reporter().reportPlayer(
-                    reportPlayer(TARGET, null), target(AccountStatus.ACTIVE), Optional.empty(), NOW);
+            UserReportCommand.ReportUserCommand command = reporter(target(AccountStatus.ACTIVE))
+                    .handle(reportPlayer(TARGET, null));
 
             assertThat(command.context()).isEqualTo(UserReportContext.PROFILE);
             assertThat(command.gameId()).isNull();
@@ -120,8 +137,8 @@ class ReporterTest {
 
         @Test
         void a_report_from_a_game_names_it() {
-            UserReportCommand.ReportUserCommand command = reporter().reportPlayer(
-                    reportPlayer(TARGET, GAME), target(AccountStatus.ACTIVE), Optional.of(game()), NOW);
+            UserReportCommand.ReportUserCommand command = reporter(target(AccountStatus.ACTIVE), game())
+                    .handle(reportPlayer(TARGET, GAME));
 
             assertThat(command.context()).isEqualTo(UserReportContext.GAME);
             assertThat(command.gameId().value()).isEqualTo(GAME.value());
@@ -129,25 +146,33 @@ class ReporterTest {
 
         @Test
         void a_player_cannot_report_himself() {
-            assertThatThrownBy(() -> reporter().requireReportable(REPORTER))
+            assertThatThrownBy(() -> reporter(target(AccountStatus.ACTIVE)).handle(reportPlayer(REPORTER, null)))
                     .is(problem(BffError.USER_REPORT_NOT_ALLOWED));
         }
 
         @Test
         void the_system_account_is_protected() {
-            assertThatThrownBy(() -> reporter().requireReportable(new UserIdentifier(JoutioConstants.SYSTEM_USER_ID)))
+            UserIdentifier system = new UserIdentifier(JoutioConstants.SYSTEM_USER_ID);
+
+            assertThatThrownBy(() -> reporter(target(AccountStatus.ACTIVE)).handle(reportPlayer(system, null)))
                     .is(problem(BffError.PROTECTED_ACCOUNT));
         }
 
         @Test
-        void another_player_is_reportable() {
-            assertThatCode(() -> reporter().requireReportable(TARGET)).doesNotThrowAnyException();
+        void an_unknown_target_is_not_found() {
+            assertThatThrownBy(() -> reporter().handle(reportPlayer(TARGET, null)))
+                    .isInstanceOf(UserProblems.UserNotFoundProblem.class);
+        }
+
+        @Test
+        void a_player_of_an_unknown_game_is_not_found() {
+            assertThatThrownBy(() -> reporter(target(AccountStatus.ACTIVE)).handle(reportPlayer(TARGET, GAME)))
+                    .isInstanceOf(GameProblems.GameNotFoundProblem.class);
         }
 
         @Test
         void a_deleted_target_is_refused() {
-            assertThatThrownBy(() -> reporter().reportPlayer(
-                    reportPlayer(TARGET, null), target(AccountStatus.DELETED), Optional.empty(), NOW))
+            assertThatThrownBy(() -> reporter(target(AccountStatus.DELETED)).handle(reportPlayer(TARGET, null)))
                     .is(problem(BffError.USER_REPORT_TARGET_DELETED));
         }
 
@@ -179,11 +204,27 @@ class ReporterTest {
         }
 
         private UserReportCommand.ReportUserCommand reportFrom(PlayedGame game) {
-            return reporter().reportPlayer(reportPlayer(TARGET, GAME), target(AccountStatus.ACTIVE), Optional.of(game), NOW);
+            return reporter(target(AccountStatus.ACTIVE), game).handle(reportPlayer(TARGET, GAME));
         }
     }
 
     private static Reporter reporter() {
-        return Reporter.of(REPORTER);
+        return reporter(new ReportTargets(List.of(), List.of(), List.of()));
+    }
+
+    private static Reporter reporter(ReportedQuestion question, PlayedGame game) {
+        return reporter(new ReportTargets(List.of(question), List.of(), List.of(game)));
+    }
+
+    private static Reporter reporter(ReportedPlayer target) {
+        return reporter(new ReportTargets(List.of(), List.of(target), List.of()));
+    }
+
+    private static Reporter reporter(ReportedPlayer target, PlayedGame game) {
+        return reporter(new ReportTargets(List.of(), List.of(target), List.of(game)));
+    }
+
+    private static Reporter reporter(ReportTargets targets) {
+        return Reporter.restore(REPORTER, targets);
     }
 }

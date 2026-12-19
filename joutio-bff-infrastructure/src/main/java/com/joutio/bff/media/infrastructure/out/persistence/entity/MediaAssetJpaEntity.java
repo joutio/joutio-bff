@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -22,6 +23,11 @@ public class MediaAssetJpaEntity {
     @Id
     @Column(name = "id", nullable = false)
     private UUID id;
+
+    /** Version optimiste ; {@code null} pour une image jamais enregistrée. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
     @Column(name = "object_key", nullable = false, length = 512)
     private String objectKey;
     @Column(name = "url", nullable = false, length = 1024)

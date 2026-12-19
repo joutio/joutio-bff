@@ -1,12 +1,12 @@
 package com.joutio.bff.moderation.infrastructure.in.declaration;
 
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.ResolveQuestionReportRequest;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.SuspendQuestionRequest;
 import com.joutio.bff.report.application.port.in.ReadQuestionReportUseCase;
-import com.joutio.bff.account.TestSessions;
-import com.joutio.bff.account.domain.model.SessionPlayer;
+import com.joutio.bff.report.domain.model.ReadQuestionReportQuery;
 import com.joutio.bff.topic.FakeAuthorPort;
-import com.joutio.bff.topic.application.service.RequesterService;
+import com.joutio.bff.topic.application.service.AuthorService;
 import com.joutio.theme.domain.command.QuestionCommand;
 import com.joutio.theme.domain.command.QuestionReportCommand;
 import com.joutio.theme.domain.identifier.PlayerIdentifier;
@@ -28,7 +28,7 @@ import static org.mockito.Mockito.when;
 class TopicModerationCatalogTest {
 
     private final TopicModerationCatalog catalog = new TopicModerationCatalog();
-    private final RequesterService requesters = new RequesterService(new FakeAuthorPort());
+    private final AuthorService requesters = new AuthorService(new FakeAuthorPort());
     private final ReadQuestionReportUseCase reports = mock(ReadQuestionReportUseCase.class);
 
     @Test
@@ -62,7 +62,7 @@ class TopicModerationCatalogTest {
         QuestionReport report = mock(QuestionReport.class);
         when(report.reportId()).thenReturn(reportId);
         when(report.threadId()).thenReturn(threadId);
-        when(reports.questionReport(reportId)).thenReturn(CompletableFuture.completedFuture(report));
+        when(reports.questionReport(new ReadQuestionReportQuery(reportId))).thenReturn(CompletableFuture.completedFuture(report));
 
         Object command = catalog.resolveQuestionReport(requesters, reports)
                 .command(TestSessions.player("u1"), new ResolveQuestionReportRequest("r1", null))

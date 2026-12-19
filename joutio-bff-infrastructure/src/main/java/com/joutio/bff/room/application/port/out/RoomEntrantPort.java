@@ -1,20 +1,20 @@
 package com.joutio.bff.room.application.port.out;
 
-import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
-import com.joutio.matchmaking.domain.identifier.TopicIdentifier;
-import com.joutio.matchmaking.domain.model.PlayerSnapshot;
+import com.joutio.bff.room.application.aggregate.RoomEntrant;
+import com.joutio.bff.room.domain.command.EnterRoomCommand;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-/** Le joueur qui entre dans une salle, tel que la commande d'entrée le porte, lu chez ses propriétaires. */
+/** Le joueur qui entre dans une salle, chargé chez les propriétaires de ses données pour juger l'entrée. */
 @SecondaryPort
 public interface RoomEntrantPort {
 
     /**
-     * Son instantané (pseudonyme, langue, XP du sujet, Elo), lectures faites en parallèle ; vide sans profil. Une
-     * progression absente ne bloque pas l'entrée : Elo absent et XP de sujet 0.
+     * Le joueur et la salle où il entre : la salle (vide si matchmaking ne la connaît pas, et rien d'autre n'est lu),
+     * son sujet, les joueurs en relation de blocage avec lui et son instantané (pseudonyme, langue, XP du sujet, Elo ;
+     * vide sans profil), lectures faites en parallèle une fois la salle lue. Une progression absente ne bloque pas
+     * l'entrée : Elo absent et XP de sujet 0.
      */
-    CompletableFuture<Optional<PlayerSnapshot>> entrant(PlayerIdentifier playerId, TopicIdentifier topicId);
+    CompletableFuture<RoomEntrant> entrant(EnterRoomCommand command);
 }

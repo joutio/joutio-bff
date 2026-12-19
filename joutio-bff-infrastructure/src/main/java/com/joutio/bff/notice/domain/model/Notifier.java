@@ -8,6 +8,5 @@ public record Notifier(String name, String email, NotifierQuality quality) imple
     public Notifier {
         name = ContentNoticeRules.required(name, "name");
         email = ContentNoticeRules.required(email, "email");
-        ContentNoticeRules.present(quality, "quality");
     }
 }

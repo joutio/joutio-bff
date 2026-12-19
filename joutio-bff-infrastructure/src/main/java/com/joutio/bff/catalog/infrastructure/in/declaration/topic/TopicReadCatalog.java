@@ -1,5 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.topic;
 
+import java.time.Clock;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.BrowseTopicsRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.CountTopicFacetsRequest;
@@ -86,9 +87,10 @@ public class TopicReadCatalog {
 
     /** Une page du classement et le rang du joueur connecté, dans la portée demandée. */
     @Bean
-    QueryDeclaration<ReadTopicLeaderboardRequest> topicLeaderboard(ReadTopicLeaderboardUseCase leaderboards) {
+    QueryDeclaration<ReadTopicLeaderboardRequest> topicLeaderboard(ReadTopicLeaderboardUseCase leaderboards,
+                                                                   Clock clock) {
         return QueryDeclaration.one("topic-leaderboard", ReadTopicLeaderboardRequest.class, LeaderboardBoard.class)
-                .prepared((session, params) -> leaderboards.board(params.toQuery(session)));
+                .prepared((session, params) -> leaderboards.board(params.toQuery(session, clock.instant())));
     }
 
     /** Les questions signalées d'un sujet, pour son équipe de gestion (theme refuse les autres). */

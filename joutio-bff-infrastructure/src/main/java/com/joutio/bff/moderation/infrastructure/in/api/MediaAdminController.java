@@ -1,11 +1,5 @@
 package com.joutio.bff.moderation.infrastructure.in.api;
 
-import com.joutio.bff.media.domain.command.DeleteMediaAssetCommand;
-import com.joutio.bff.media.domain.command.DeleteMediaObjectCommand;
-import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
-import com.joutio.bff.media.domain.model.MediaObjectCursor;
-import com.joutio.bff.media.domain.model.MediaObjectKey;
-import com.joutio.bff.media.domain.model.MediaOrigin;
 import com.joutio.bff.media.application.port.in.DeleteMediaAssetUseCase;
 import com.joutio.bff.media.application.port.in.DeleteMediaObjectUseCase;
 import com.joutio.bff.media.application.port.in.FindMediaOrphansUseCase;
@@ -13,6 +7,15 @@ import com.joutio.bff.media.application.port.in.ListMediaObjectsUseCase;
 import com.joutio.bff.media.application.port.in.PurgeMediaOrphansUseCase;
 import com.joutio.bff.media.application.port.in.ReadMediaStatisticsUseCase;
 import com.joutio.bff.media.application.port.in.ReadMediaUsageUseCase;
+import com.joutio.bff.media.domain.command.DeleteMediaObjectCommand;
+import com.joutio.bff.media.domain.command.MediaAssetCommand.DeleteMediaAssetCommand;
+import com.joutio.bff.media.domain.command.PurgeMediaOrphansCommand;
+import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
+import com.joutio.bff.media.domain.model.ListMediaObjectsQuery;
+import com.joutio.bff.media.domain.model.MediaObjectCursor;
+import com.joutio.bff.media.domain.model.MediaObjectKey;
+import com.joutio.bff.media.domain.model.MediaOrigin;
+import com.joutio.bff.media.domain.model.ReadMediaUsageQuery;
 import com.joutio.bff.media.domain.query.AdminMediaDeleteResult;
 import com.joutio.bff.media.domain.query.AdminMediaObjects;
 import com.joutio.bff.media.domain.query.AdminMediaOrphans;
@@ -76,7 +79,7 @@ public class MediaAdminController {
             @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable String cursor,
             @RequestParam(defaultValue = "50") int size) {
-        return listMediaObjects.list(origin, q, MediaObjectCursor.ofNullable(cursor), size)
+        return listMediaObjects.list(ListMediaObjectsQuery.of(origin, q, MediaObjectCursor.ofNullable(cursor), size))
                 .thenApply(ResponseEntity::ok);
     }
 
@@ -94,7 +97,7 @@ public class MediaAdminController {
     public ResponseEntity<AdminMediaUsagePage> usage(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        return ResponseEntity.ok(readMediaUsage.usage(page, size));
+        return ResponseEntity.ok(readMediaUsage.usage(ReadMediaUsageQuery.of(page, size)));
     }
 
     @DeleteMapping("/objects")
@@ -108,11 +111,12 @@ public class MediaAdminController {
     @DeleteMapping("/assets/{mediaId}")
     public ResponseEntity<AdminMediaDeleteResult> deleteAsset(@PathVariable UUID mediaId) {
         DeleteMediaAssetCommand command = new DeleteMediaAssetCommand(new MediaAssetIdentifier(mediaId));
-        return ResponseEntity.ok(deleteMediaAsset.delete(command));
+        deleteMediaAsset.delete(command);
+        return ResponseEntity.ok(AdminMediaDeleteResult.oneAsset());
     }
 
     @PostMapping("/purge-orphans")
     public CompletableFuture<ResponseEntity<AdminMediaPurge>> purgeOrphans() {
-        return purgeMediaOrphans.purgeOrphans().thenApply(ResponseEntity::ok);
+        return purgeMediaOrphans.purgeOrphans(new PurgeMediaOrphansCommand()).thenApply(ResponseEntity::ok);
     }
 }

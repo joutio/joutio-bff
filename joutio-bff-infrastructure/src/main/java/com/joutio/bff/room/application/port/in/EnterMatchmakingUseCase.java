@@ -1,6 +1,6 @@
 package com.joutio.bff.room.application.port.in;
 
-import com.joutio.bff.room.domain.command.EnterMatchmakingCommand;
+import com.joutio.bff.room.domain.command.DuelistCommand.EnterMatchmakingCommand;
 import com.joutio.matchmaking.domain.command.MatchmakingCommand;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 

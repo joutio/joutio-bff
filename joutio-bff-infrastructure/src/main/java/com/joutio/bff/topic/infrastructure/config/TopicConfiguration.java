@@ -1,16 +1,15 @@
 package com.joutio.bff.topic.infrastructure.config;
 
-import com.joutio.bff.topic.application.service.EditorQuestionService;
-import com.joutio.bff.topic.application.service.RequesterService;
-import com.joutio.bff.topic.application.service.SuggestionService;
-import com.joutio.bff.topic.application.service.TopicAuthoringService;
-import com.joutio.bff.topic.application.service.TopicBrowsingService;
-import com.joutio.bff.topic.application.service.TopicQuotaService;
-import com.joutio.bff.topic.domain.model.CreationLimits;
-import com.joutio.bff.topic.application.port.in.PrepareRequesterUseCase;
 import com.joutio.bff.topic.application.port.out.AuthorPort;
+import com.joutio.bff.topic.application.port.out.MemberPremiumPort;
 import com.joutio.bff.topic.application.port.out.PlayerReadPort;
 import com.joutio.bff.topic.application.port.out.TopicReadPort;
+import com.joutio.bff.topic.application.service.AuthorService;
+import com.joutio.bff.topic.application.service.EditorQuestionService;
+import com.joutio.bff.topic.application.service.MemberPremiumService;
+import com.joutio.bff.topic.application.service.SuggestionService;
+import com.joutio.bff.topic.application.service.TopicBrowsingService;
+import com.joutio.bff.topic.domain.model.CreationLimits;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -29,25 +28,20 @@ public class TopicConfiguration {
     }
 
     @Bean
-    public RequesterService requesterService(AuthorPort authors) {
-        return new RequesterService(authors);
+    public AuthorService authorService(AuthorPort authors) {
+        return new AuthorService(authors);
     }
 
     @Bean
-    public TopicAuthoringService topicAuthoringService(AuthorPort authors) {
-        return new TopicAuthoringService(authors);
-    }
-
-    @Bean
-    public TopicQuotaService topicQuotaService(AuthorPort authors) {
-        return new TopicQuotaService(authors);
+    public MemberPremiumService memberPremiumService(MemberPremiumPort members) {
+        return new MemberPremiumService(members);
     }
 
     @Bean
     public EditorQuestionService editorQuestionService(
-            PrepareRequesterUseCase requesters,
+            AuthorPort authors,
             TopicReadPort topics) {
-        return new EditorQuestionService(requesters, topics);
+        return new EditorQuestionService(authors, topics);
     }
 
     @Bean

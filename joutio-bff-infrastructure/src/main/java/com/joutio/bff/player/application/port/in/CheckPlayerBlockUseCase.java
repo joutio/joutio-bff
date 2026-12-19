@@ -1,6 +1,6 @@
 package com.joutio.bff.player.application.port.in;
 
-import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.bff.player.domain.model.CheckPlayerBlockQuery;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
 import java.util.concurrent.CompletableFuture;
@@ -10,5 +10,5 @@ import java.util.concurrent.CompletableFuture;
 public interface CheckPlayerBlockUseCase {
 
     /** Refuse par un problème générique ({@code player:unavailable}) si l'un a bloqué l'autre. */
-    CompletableFuture<Void> requireNotBlocked(PlayerIdentifier playerId, PlayerIdentifier otherId);
+    CompletableFuture<Void> requireNotBlocked(CheckPlayerBlockQuery query);
 }

@@ -2,31 +2,22 @@ package com.joutio.bff.topic.application.port.out;
 
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.topic.application.aggregate.Author;
-import com.joutio.bff.topic.domain.model.TopicPlan;
-import com.joutio.bff.topic.domain.model.TopicQuestions;
-import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.theme.domain.identifier.QuestionIdentifier;
-import com.joutio.theme.domain.identifier.TopicIdentifier;
+import com.joutio.bff.topic.domain.command.AuthorCommand;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-/** Ce qu'une commande de l'atelier lit chez les propriétaires : l'auteur, le plan du sujet visé, ses questions. */
+/** L'auteur, chargé chez les propriétaires de ses données pour juger une commande ou signer un demandeur. */
 @SecondaryPort
 public interface AuthorPort {
 
-    /** Le joueur connecté, auteur de la commande. */
+    /**
+     * L'auteur de la commande et le sujet qu'elle vise : son plan (créateur, Premium du créateur, sujets publiés ;
+     * vide pour un sujet ou une question inconnus) et, pour une commande qui ajoute une question ou publie, ses
+     * questions.
+     */
+    CompletableFuture<Author> author(AuthorCommand command);
+
+    /** L'auteur seul, tel que le jeton et le compte du joueur connecté le décrivent. */
     CompletableFuture<Author> author(SessionPlayer player);
-
-    /** Le plan du sujet ; vide pour un sujet inconnu (theme refuse ensuite la commande). */
-    CompletableFuture<Optional<TopicPlan>> topicPlan(TopicIdentifier topicId);
-
-    /** Le plan du sujet de la question ; vide pour une question inconnue. */
-    CompletableFuture<Optional<TopicPlan>> questionTopicPlan(QuestionIdentifier questionId);
-
-    CompletableFuture<TopicQuestions> questions(TopicIdentifier topicId);
-
-    /** Le Premium effectif d'un autre joueur (membre d'équipe), tel qu'identity le juge. */
-    CompletableFuture<Boolean> premium(UserIdentifier userId);
 }

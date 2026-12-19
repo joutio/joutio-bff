@@ -1,7 +1,7 @@
 package com.joutio.bff.room.application.service;
 
-import com.joutio.bff.room.FakeDuelistPort;
 import com.joutio.bff.room.application.port.out.RoomRefusalPort;
+import com.joutio.bff.room.domain.command.EnterRoomCommand;
 import com.joutio.bff.room.domain.model.RoomChannel;
 import com.joutio.bff.room.domain.model.RoomRefusal;
 import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
@@ -21,12 +21,15 @@ import com.joutio.player.domain.model.Pseudonym;
 import com.joutio.player.domain.query.PlayerProfile;
 import com.joutio.player.domain.query.PlayerSettings;
 import com.joutio.player.domain.query.ProfileQuery;
+import com.joutio.player.domain.query.RelationQuery;
 import com.joutio.progression.domain.model.EloRating;
 import com.joutio.progression.domain.model.Xp;
 import com.joutio.progression.domain.query.DuelProgress;
 import com.joutio.progression.domain.query.ProgressionQuery;
 import com.joutio.progression.domain.query.TopicProgress;
 import com.joutio.theme.domain.model.TopicStatus;
+import com.joutio.theme.domain.query.Topic;
+import com.joutio.theme.domain.query.TopicQuery;
 import org.axonframework.commandhandling.CommandExecutionException;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.messaging.responsetypes.ResponseType;
@@ -35,6 +38,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -50,7 +55,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * L'entrée prépare l'instantané du joueur dans la commande ; une salle encore inconnue est réessayée tant que le joueur
+ * La préparation des duels (défi, revanche, salon partagé, salle bot) par le duelliste, et l'entrée dans une salle :
+ * elle prépare l'instantané du joueur dans la commande ; une salle encore inconnue est réessayée tant que le joueur
  * reste sur son écran, tout autre refus est poussé au joueur.
  */
 class RoomPresenceServiceTest {
@@ -58,23 +64,24 @@ class RoomPresenceServiceTest {
     private static final RoomIdentifier ROOM = new RoomIdentifier("room-1");
     private static final PlayerIdentifier PLAYER = new PlayerIdentifier("user-1");
     private static final RoomChannel ROOM_SCREEN = new RoomChannel(ROOM);
+    private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
 
     private final QueryGateway queryGateway = mock(QueryGateway.class);
     private final CommandGateway commandGateway = mock(CommandGateway.class);
-    private final FakeDuelistPort duelists = new FakeDuelistPort();
     private final CheckChannelSubscriptionUseCase subscriptions = mock(CheckChannelSubscriptionUseCase.class);
     private final RoomRefusalPort refusals = mock(RoomRefusalPort.class);
 
     private final RoomPresenceService service = TestRooms.presence(
             queryGateway,
             commandGateway,
-            duelists,
             subscriptions,
             refusals,
             Duration.ofMillis(600));
 
     RoomPresenceServiceTest() {
         when(subscriptions.isSubscribed(any())).thenReturn(true);
+        topic(TopicStatus.PUBLISHED);
+        answer(RelationQuery.GetBlockRelationsQuery.class, CompletableFuture.completedFuture(List.of()));
         when(commandGateway.send(any(RoomCommand.EnterRoomCommand.class)))
                 .thenReturn(CompletableFuture.completedFuture(null));
         answer(ProgressionQuery.GetDuelProgressQuery.class,
@@ -94,7 +101,7 @@ class RoomPresenceServiceTest {
         when(topicProgress.xp()).thenReturn(new Xp(1_200));
         answer(ProgressionQuery.GetTopicProgressQuery.class, CompletableFuture.completedFuture(topicProgress));
 
-        service.enter(ROOM, PLAYER).join();
+        service.enter(new EnterRoomCommand(ROOM, PLAYER, NOW)).join();
 
         RoomCommand.EnterRoomCommand command = sentEnter();
         assertThat(command.roomId()).isEqualTo(ROOM);
@@ -110,7 +117,7 @@ class RoomPresenceServiceTest {
         stubRoom();
         player();
 
-        service.enter(ROOM, PLAYER).join();
+        service.enter(new EnterRoomCommand(ROOM, PLAYER, NOW)).join();
 
         RoomCommand.EnterRoomCommand command = sentEnter();
         assertThat(command.player().rating()).isNull();
@@ -120,9 +127,10 @@ class RoomPresenceServiceTest {
     @Test
     void entering_a_room_of_an_unpublished_topic_is_refused_to_the_player() {
         stubRoom();
-        duelists.topicStatus = TopicStatus.DRAFT;
+        player();
+        topic(TopicStatus.DRAFT);
 
-        service.enter(ROOM, PLAYER).join();
+        service.enter(new EnterRoomCommand(ROOM, PLAYER, NOW)).join();
 
         RoomRefusal refusal = pushedRefusal();
         assertThat(refusal.type()).startsWith("urn:joutio:").isNotEqualTo("urn:joutio:room:presenceFailed");
@@ -140,7 +148,7 @@ class RoomPresenceServiceTest {
         when(commandGateway.send(any(RoomCommand.EnterRoomCommand.class)))
                 .thenReturn(CompletableFuture.failedFuture(new CommandExecutionException("full", null, details)));
 
-        service.enter(ROOM, PLAYER).join();
+        service.enter(new EnterRoomCommand(ROOM, PLAYER, NOW)).join();
 
         assertThat(pushedRefusal()).isEqualTo(new RoomRefusal(
                 "urn:joutio:room:full",
@@ -156,7 +164,7 @@ class RoomPresenceServiceTest {
                 .thenReturn(CompletableFuture.completedFuture(null))
                 .thenReturn(CompletableFuture.completedFuture(room()));
 
-        service.enter(ROOM, PLAYER).join();
+        service.enter(new EnterRoomCommand(ROOM, PLAYER, NOW)).join();
 
         verify(commandGateway).send(any(RoomCommand.EnterRoomCommand.class));
         verify(subscriptions, timeout(1000).times(2)).isSubscribed(new CheckChannelSubscriptionQuery(
@@ -169,7 +177,7 @@ class RoomPresenceServiceTest {
     void a_room_still_unknown_after_the_grace_is_refused() {
         answer(RoomQuery.GetRoomQuery.class, CompletableFuture.completedFuture(null));
 
-        service.enter(ROOM, PLAYER).join();
+        service.enter(new EnterRoomCommand(ROOM, PLAYER, NOW)).join();
 
         assertThat(pushedRefusal().roomNotFound()).isTrue();
     }
@@ -179,7 +187,7 @@ class RoomPresenceServiceTest {
         answer(RoomQuery.GetRoomQuery.class, CompletableFuture.completedFuture(null));
         when(subscriptions.isSubscribed(any())).thenReturn(false);
 
-        service.enter(ROOM, PLAYER).join();
+        service.enter(new EnterRoomCommand(ROOM, PLAYER, NOW)).join();
 
         verify(queryGateway).query(isA(RoomQuery.GetRoomQuery.class), any(ResponseType.class));
         verify(refusals, after(300).never()).refuse(any(), any(), any());
@@ -222,6 +230,12 @@ class RoomPresenceServiceTest {
     private void answer(Class<?> query, CompletableFuture<?> result) {
         when(queryGateway.query(isA(query), any(ResponseType.class)))
                 .thenReturn((CompletableFuture<Object>) result);
+    }
+
+    private void topic(TopicStatus status) {
+        Topic topic = mock(Topic.class);
+        when(topic.status()).thenReturn(status);
+        answer(TopicQuery.GetTopicQuery.class, CompletableFuture.completedFuture(topic));
     }
 
     private void stubRoom() {

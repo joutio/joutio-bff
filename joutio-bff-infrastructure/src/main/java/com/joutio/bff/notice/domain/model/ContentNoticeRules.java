@@ -24,12 +24,6 @@ public final class ContentNoticeRules {
         return value.trim();
     }
 
-    static void present(@Nullable Object value, String field) {
-        if (value == null) {
-            throw BffError.INVALID_CONTENT_NOTICE.problem(field + " is required");
-        }
-    }
-
     /** Le champ piège du formulaire, invisible pour un humain, a été rempli : l'envoi vient d'un robot. */
     public static boolean trapFilled(@Nullable String trap) {
         return trap != null && !trap.isBlank();

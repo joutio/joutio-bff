@@ -18,16 +18,14 @@ public record ActivityWindow(LocalDate from, LocalDate to) implements ValueObjec
     public static final int MAX_DAYS = 366;
 
     public ActivityWindow {
-        Objects.requireNonNull(from);
-        Objects.requireNonNull(to);
         if (from.isAfter(to) || ChronoUnit.DAYS.between(from, to) > MAX_DAYS) {
             throw BffError.INVALID_ACTIVITY_RANGE.problem();
         }
     }
 
-    /** La fenêtre demandée ; sans fin, aujourd'hui ; sans début, 364 jours avant la fin. */
-    public static ActivityWindow of(@Nullable LocalDate from, @Nullable LocalDate to) {
-        LocalDate end = Objects.requireNonNullElseGet(to, LocalDate::now);
+    /** La fenêtre demandée ; sans fin, {@code today} ; sans début, 364 jours avant la fin. */
+    public static ActivityWindow of(@Nullable LocalDate from, @Nullable LocalDate to, LocalDate today) {
+        LocalDate end = Objects.requireNonNullElse(to, today);
         LocalDate start = Objects.requireNonNullElseGet(from, () -> end.minusDays(364));
         return new ActivityWindow(start, end);
     }

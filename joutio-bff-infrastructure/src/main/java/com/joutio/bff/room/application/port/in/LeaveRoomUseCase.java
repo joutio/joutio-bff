@@ -1,8 +1,6 @@
 package com.joutio.bff.room.application.port.in;
 
-import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
-import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
-import com.joutio.matchmaking.domain.model.RoomLeaveReason;
+import com.joutio.bff.room.domain.command.LeaveRoomCommand;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
 import java.util.concurrent.CompletableFuture;
@@ -12,5 +10,5 @@ import java.util.concurrent.CompletableFuture;
 public interface LeaveRoomUseCase {
 
     /** Envoie la sortie ; une salle purgée répond {@code 404}. */
-    CompletableFuture<Void> leave(RoomIdentifier roomId, PlayerIdentifier playerId, RoomLeaveReason reason);
+    CompletableFuture<Void> leave(LeaveRoomCommand command);
 }

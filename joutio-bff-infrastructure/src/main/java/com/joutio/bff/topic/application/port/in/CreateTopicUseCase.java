@@ -1,6 +1,6 @@
 package com.joutio.bff.topic.application.port.in;
 
-import com.joutio.bff.topic.domain.command.CreateTopicCommand;
+import com.joutio.bff.topic.domain.command.AuthorCommand.CreateTopicCommand;
 import com.joutio.theme.domain.command.TopicCommand;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 

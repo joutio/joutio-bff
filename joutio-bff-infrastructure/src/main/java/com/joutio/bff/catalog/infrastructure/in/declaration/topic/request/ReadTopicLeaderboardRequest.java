@@ -1,5 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.topic.request;
 
+import java.time.Instant;
 import com.joutio.bff.leaderboard.domain.model.LeaderboardHorizon;
 import com.joutio.bff.leaderboard.domain.model.LeaderboardScope;
 import com.joutio.bff.leaderboard.domain.model.ReadTopicLeaderboardQuery;
@@ -24,7 +25,7 @@ public record ReadTopicLeaderboardRequest(@NotBlank String topicId,
                                           @Nullable @Min(1) @Max(100) Integer size) {
 
     /** Le classement demandé ; la portée sera résolue pour le lecteur. */
-    public ReadTopicLeaderboardQuery toQuery(SessionPlayer player) {
+    public ReadTopicLeaderboardQuery toQuery(SessionPlayer player, Instant at) {
         return ReadTopicLeaderboardQuery.of(
                 new TopicIdentifier(topicId),
                 period,
@@ -32,6 +33,7 @@ public record ReadTopicLeaderboardRequest(@NotBlank String topicId,
                 scope,
                 page,
                 size,
-                new PlayerIdentifier(player.userId().value()));
+                new PlayerIdentifier(player.userId().value()),
+                at);
     }
 }

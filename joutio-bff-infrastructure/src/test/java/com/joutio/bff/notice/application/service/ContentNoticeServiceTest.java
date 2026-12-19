@@ -1,34 +1,36 @@
 package com.joutio.bff.notice.application.service;
 
 import com.joutio.bff.notice.application.aggregate.ContentNotice;
-import com.joutio.bff.notice.domain.command.DecideContentNoticeCommand;
+import com.joutio.bff.notice.application.port.out.ContentNotices;
+import com.joutio.bff.notice.domain.event.ContentNoticeEvent.ContentNoticeDecidedEvent;
+import com.joutio.bff.notice.domain.event.ContentNoticeEvent.ContentNoticeReceivedEvent;
+import com.joutio.bff.notice.domain.event.ContentNoticeEvent;
 import com.joutio.bff.notice.domain.identifier.ContentNoticeIdentifier;
 import com.joutio.bff.notice.domain.model.ContentNoticeOutcome;
 import com.joutio.bff.notice.domain.model.ContentNoticeRules;
 import com.joutio.bff.notice.domain.model.ContentNoticeStatus;
-import com.joutio.bff.notice.application.port.out.ContentNotices;
+import com.joutio.bff.notice.domain.model.ReadContentNoticeQuery;
+import com.joutio.bff.notice.domain.model.SearchContentNoticesQuery;
 import com.joutio.bff.notice.domain.query.ContentNoticeEntry;
 import com.joutio.bff.shared.domain.exception.BffError;
-import com.joutio.identity.domain.identifier.UserIdentifier;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
+import static com.joutio.bff.notice.domain.ContentNoticeFixtures.RECEIVED_AT;
+import static com.joutio.bff.notice.domain.ContentNoticeFixtures.decision;
 import static com.joutio.bff.notice.domain.ContentNoticeFixtures.submission;
 import static com.joutio.bff.shared.domain.exception.ProblemConditions.problem;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/** La réception publique (robots écartés, débit limité), la décision par la boucle commune et la file de la console. */
 class ContentNoticeServiceTest {
 
     private final List<ContentNotice> saved = new ArrayList<>();
+    private final List<ContentNoticeEvent> published = new ArrayList<>();
     private final ContentNotices notices = new ContentNotices() {
         @Override
         public void save(ContentNotice notice) {
@@ -42,8 +44,8 @@ class ContentNoticeServiceTest {
         }
 
         @Override
-        public List<ContentNotice> findByStatus(@Nullable ContentNoticeStatus status, int page, int size) {
-            return saved.stream().filter(notice -> status == null || notice.status() == status).toList();
+        public List<ContentNotice> search(SearchContentNoticesQuery query) {
+            return saved.stream().filter(notice -> query.status() == null || notice.status() == query.status()).toList();
         }
 
         @Override
@@ -51,17 +53,17 @@ class ContentNoticeServiceTest {
             return saved.stream().filter(notice -> notice.status() == status).count();
         }
     };
-    private final ContentNoticeService service =
-            new ContentNoticeService(notices, Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), ZoneOffset.UTC));
+    private final ContentNoticeService service = new ContentNoticeService(notices, published::add);
 
     @Test
-    void submit_records_the_notice_as_received() {
+    void submit_records_the_notice_as_received_and_publishes_it() {
         ContentNoticeIdentifier id = service.submit(submission(true, false, "1.2.3.4"));
 
         assertThat(saved).singleElement().satisfies(notice -> {
             assertThat(notice.getId()).isEqualTo(id);
             assertThat(notice.status()).isEqualTo(ContentNoticeStatus.RECEIVED);
         });
+        assertThat(published).singleElement().isInstanceOf(ContentNoticeReceivedEvent.class);
         assertThat(service.summary().received()).isEqualTo(1);
     }
 
@@ -72,6 +74,7 @@ class ContentNoticeServiceTest {
 
         service.submit(submission(true, true, "1.2.3.4"));
         assertThat(saved).isEmpty();
+        assertThat(published).isEmpty();
     }
 
     @Test
@@ -87,28 +90,34 @@ class ContentNoticeServiceTest {
     }
 
     @Test
-    void decide_records_the_motivated_decision() {
+    void decide_records_the_motivated_decision_and_returns_the_notice() {
         ContentNoticeIdentifier id = service.submit(submission(true, false, "1.2.3.4"));
 
-        ContentNoticeEntry decided = service.decide(new DecideContentNoticeCommand(id,
-                ContentNoticeOutcome.TOPIC_CLOSED,
-                "Image reproduite sans droit",
-                new UserIdentifier("admin")));
+        ContentNoticeIdentifier decidedId = service.decide(decision(id, ContentNoticeOutcome.TOPIC_CLOSED,
+                "Image reproduite sans droit", RECEIVED_AT.plusSeconds(60)));
 
+        assertThat(decidedId).isEqualTo(id);
+        ContentNoticeEntry decided = service.read(new ReadContentNoticeQuery(id));
         assertThat(decided.status()).isEqualTo(ContentNoticeStatus.ACTIONED);
         assertThat(decided.decisionReason()).isEqualTo("Image reproduite sans droit");
         assertThat(decided.decidedBy()).isEqualTo("admin");
-        assertThat(service.search(ContentNoticeStatus.ACTIONED, 0, 20)).hasSize(1);
+        assertThat(published).last().isInstanceOf(ContentNoticeDecidedEvent.class);
+        assertThat(service.search(SearchContentNoticesQuery.of(ContentNoticeStatus.ACTIONED, 0, 20))).hasSize(1);
         assertThat(service.summary().received()).isZero();
     }
 
     @Test
-    void decide_refuses_an_unknown_notice() {
-        DecideContentNoticeCommand command = new DecideContentNoticeCommand(new ContentNoticeIdentifier(UUID.randomUUID()),
-                ContentNoticeOutcome.REJECTED,
-                "Inconnue",
-                new UserIdentifier("admin"));
+    void decide_and_read_refuse_an_unknown_notice() {
+        ContentNoticeIdentifier unknown = ContentNoticeIdentifier.random();
 
-        assertThatThrownBy(() -> service.decide(command)).is(problem(BffError.CONTENT_NOTICE_NOT_FOUND));
+        assertThatThrownBy(() -> service.decide(decision(unknown, ContentNoticeOutcome.REJECTED, "Inconnue",
+                RECEIVED_AT))).is(problem(BffError.CONTENT_NOTICE_NOT_FOUND));
+        assertThatThrownBy(() -> service.read(new ReadContentNoticeQuery(unknown))).is(problem(BffError.CONTENT_NOTICE_NOT_FOUND));
+    }
+
+    @Test
+    void a_page_of_the_queue_is_bounded() {
+        assertThat(SearchContentNoticesQuery.of(null, -3, 1000))
+                .isEqualTo(new SearchContentNoticesQuery(null, 0, ContentNoticeRules.MAX_PAGE_SIZE));
     }
 }

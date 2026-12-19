@@ -29,10 +29,6 @@ public record SearchQuestionsQuery(@Nullable String text,
 
     private static final int DEFAULT_SIZE = 20;
 
-    public SearchQuestionsQuery {
-        Objects.requireNonNull(sort);
-    }
-
     /** La recherche demandée ; les paramètres absents prennent leur valeur par défaut. */
     public static SearchQuestionsQuery of(@Nullable String text,
                                           @Nullable String topicId,

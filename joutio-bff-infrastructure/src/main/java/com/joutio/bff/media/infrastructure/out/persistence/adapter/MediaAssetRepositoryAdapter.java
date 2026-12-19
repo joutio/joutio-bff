@@ -1,23 +1,24 @@
 package com.joutio.bff.media.infrastructure.out.persistence.adapter;
 
 import com.joutio.bff.media.application.aggregate.MediaAsset;
+import com.joutio.bff.media.application.port.out.MediaAssets;
 import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
 import com.joutio.bff.media.domain.model.MediaDigest;
 import com.joutio.bff.media.domain.model.MediaObjectKey;
-import com.joutio.bff.media.application.port.out.MediaAssets;
 import com.joutio.bff.media.infrastructure.out.persistence.entity.MediaAssetJpaEntity;
 import com.joutio.bff.media.infrastructure.out.persistence.mapper.MediaAssetJpaEntityMapper;
 import com.joutio.bff.media.infrastructure.out.persistence.repository.MediaAssetJpaRepository;
+import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-/** Adaptateur JPA des images déposées. */
+/** Les images déposées en base ; la version JPA contrôle celle que l'image a été lue avec. */
 @Repository
 @SecondaryAdapter
 public class MediaAssetRepositoryAdapter implements MediaAssets {
@@ -30,7 +31,16 @@ public class MediaAssetRepositoryAdapter implements MediaAssets {
 
     @Override
     public void save(MediaAsset asset) {
-        repository.save(MediaAssetJpaEntityMapper.toEntity(asset));
+        MediaAssetJpaEntity entity = MediaAssetJpaEntityMapper.toEntity(asset);
+        try {
+            if (asset.deleted()) {
+                repository.delete(entity);
+            } else {
+                repository.saveAndFlush(entity);
+            }
+        } catch (OptimisticLockingFailureException conflict) {
+            throw BffError.AGGREGATE_VERSION_CONFLICT.problem().with("mediaId", asset.getId().toString());
+        }
     }
 
     @Override
@@ -65,32 +75,6 @@ public class MediaAssetRepositoryAdapter implements MediaAssets {
     @Override
     public List<MediaAsset> findAll() {
         return toAggregates(repository.findAllByOrderByCreatedAtAsc());
-    }
-
-    @Override
-    public void delete(MediaAsset asset) {
-        repository.deleteById(asset.getId().value());
-    }
-
-    @Override
-    @Transactional
-    public List<MediaObjectKey> deleteByUploader(UserIdentifier uploadedBy) {
-        List<MediaAssetJpaEntity> assets = repository.findByUploadedBy(uploadedBy.value());
-        repository.deleteAll(assets);
-        List<String> objectKeys = assets.stream()
-                .map(MediaAssetJpaEntity::getObjectKey)
-                .distinct()
-                .toList();
-        return objectKeys.stream()
-                .filter(objectKey -> repository.countByObjectKey(objectKey) == 0)
-                .map(MediaObjectKey::new)
-                .toList();
-    }
-
-    @Override
-    @Transactional
-    public long deleteByObjectKey(MediaObjectKey objectKey) {
-        return repository.deleteByObjectKey(objectKey.value());
     }
 
     private static List<MediaAsset> toAggregates(List<MediaAssetJpaEntity> entities) {

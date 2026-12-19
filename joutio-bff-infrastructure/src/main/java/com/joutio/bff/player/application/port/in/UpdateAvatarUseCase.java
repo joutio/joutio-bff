@@ -1,6 +1,6 @@
 package com.joutio.bff.player.application.port.in;
 
-import com.joutio.bff.player.domain.command.UpdateAvatarCommand;
+import com.joutio.bff.player.domain.command.ProfileCustomizationCommand.UpdateAvatarCommand;
 import com.joutio.player.domain.command.PlayerProfileCommand.UpdatePlayerAvatarCommand;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 

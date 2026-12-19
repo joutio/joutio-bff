@@ -15,11 +15,6 @@ public record BrowseTopicsQuery(TopicFilter filter, TopicSort sort, int page, in
 
     private static final int DEFAULT_SIZE = 24;
 
-    public BrowseTopicsQuery {
-        Objects.requireNonNull(filter);
-        Objects.requireNonNull(sort);
-    }
-
     /** La page demandée ; les paramètres absents prennent leur valeur par défaut. */
     public static BrowseTopicsQuery of(PlayerIdentifier viewerId,
                                        @Nullable String text,

@@ -1,8 +1,11 @@
 package com.joutio.bff.media.infrastructure.in.api;
 
 import com.joutio.bff.account.TestSessions;
-import com.joutio.bff.media.domain.command.UploadMediaCommand;
+import com.joutio.bff.media.application.port.in.ReadUploadedMediaUseCase;
 import com.joutio.bff.media.application.port.in.UploadMediaUseCase;
+import com.joutio.bff.media.domain.command.MediaAssetCommand.UploadMediaCommand;
+import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
+import com.joutio.bff.media.domain.model.ReadUploadedMediaQuery;
 import com.joutio.bff.media.domain.query.UploadedMedia;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.shared.infrastructure.in.api.BffProblemExceptionHandler;
@@ -15,7 +18,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.UUID;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,16 +37,21 @@ class MediaControllerTest {
     private static final String USER_ID = "user-1";
     private static final String URL = "https://media.example.test/joutio-media/uploads/abc.jpg";
 
+    private static final Instant NOW = Instant.parse("2026-11-15T10:00:00Z");
+    private static final MediaAssetIdentifier MEDIA_ID = MediaAssetIdentifier.random();
+
     private final UploadMediaUseCase uploadMedia = mock(UploadMediaUseCase.class);
+    private final ReadUploadedMediaUseCase readUploadedMedia = mock(ReadUploadedMediaUseCase.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         TestSecurity.authenticate(USER_ID);
+        when(readUploadedMedia.uploaded(new ReadUploadedMediaQuery(MEDIA_ID)))
+                .thenReturn(new UploadedMedia(MEDIA_ID.value(), URL, "image/jpeg", 1234, 100, 50));
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new MediaController(uploadMedia))
+                .standaloneSetup(new MediaController(uploadMedia, readUploadedMedia, Clock.fixed(NOW, ZoneOffset.UTC)))
                 .setControllerAdvice(new BffProblemExceptionHandler())
-                
                 .setCustomArgumentResolvers(TestSessions.resolver()).build();
     }
 
@@ -52,8 +62,7 @@ class MediaControllerTest {
 
     @Test
     void upload_returns_created_media_view() throws Exception {
-        when(uploadMedia.upload(any()))
-                .thenReturn(new UploadedMedia(UUID.randomUUID(), URL, "image/jpeg", 1234, 100, 50));
+        when(uploadMedia.upload(any())).thenReturn(MEDIA_ID);
 
         mockMvc.perform(multipart("/api/media")
                         .file(new MockMultipartFile("file", "cover.png", "image/png", new byte[]{1, 2, 3})))
@@ -69,8 +78,7 @@ class MediaControllerTest {
 
     @Test
     void upload_passes_the_player_file_and_rights_declaration() throws Exception {
-        when(uploadMedia.upload(any()))
-                .thenReturn(new UploadedMedia(UUID.randomUUID(), URL, "image/jpeg", 1234, 100, 50));
+        when(uploadMedia.upload(any())).thenReturn(MEDIA_ID);
 
         mockMvc.perform(multipart("/api/media")
                         .file(new MockMultipartFile("file", "cover.png", "image/png", new byte[]{1, 2}))
@@ -86,12 +94,13 @@ class MediaControllerTest {
         assertThat(command.getValue().rightsDeclaration()).isNotNull();
         assertThat(command.getValue().rightsDeclaration().termsVersion()).isEqualTo("2026-11-15");
         assertThat(command.getValue().rightsDeclaration().sourceNote()).isNull();
+        assertThat(command.getValue().rightsDeclaration().declaredAt()).isEqualTo(NOW);
+        assertThat(command.getValue().uploadedAt()).isEqualTo(NOW);
     }
 
     @Test
     void upload_without_declaration_sends_none() throws Exception {
-        when(uploadMedia.upload(any()))
-                .thenReturn(new UploadedMedia(UUID.randomUUID(), URL, "image/jpeg", 1234, 100, 50));
+        when(uploadMedia.upload(any())).thenReturn(MEDIA_ID);
 
         mockMvc.perform(multipart("/api/media")
                         .file(new MockMultipartFile("file", "cover.png", "image/png", new byte[]{1})))

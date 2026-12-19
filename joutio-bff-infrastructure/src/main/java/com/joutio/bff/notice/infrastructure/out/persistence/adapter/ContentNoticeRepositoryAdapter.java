@@ -1,22 +1,24 @@
 package com.joutio.bff.notice.infrastructure.out.persistence.adapter;
 
 import com.joutio.bff.notice.application.aggregate.ContentNotice;
+import com.joutio.bff.notice.application.port.out.ContentNotices;
 import com.joutio.bff.notice.domain.identifier.ContentNoticeIdentifier;
 import com.joutio.bff.notice.domain.model.ContentNoticeStatus;
-import com.joutio.bff.notice.application.port.out.ContentNotices;
+import com.joutio.bff.notice.domain.model.SearchContentNoticesQuery;
 import com.joutio.bff.notice.infrastructure.out.persistence.entity.ContentNoticeJpaEntity;
 import com.joutio.bff.notice.infrastructure.out.persistence.mapper.ContentNoticeJpaEntityMapper;
 import com.joutio.bff.notice.infrastructure.out.persistence.repository.ContentNoticeJpaRepository;
+import com.joutio.bff.shared.domain.exception.BffError;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
-import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
-/** Adaptateur JPA des notifications de contenu. */
+/** Les notifications de contenu en base ; la version JPA contrôle celle que la notification a été lue avec. */
 @Repository
 @SecondaryAdapter
 public class ContentNoticeRepositoryAdapter implements ContentNotices {
@@ -29,7 +31,11 @@ public class ContentNoticeRepositoryAdapter implements ContentNotices {
 
     @Override
     public void save(ContentNotice notice) {
-        repository.save(ContentNoticeJpaEntityMapper.toEntity(notice));
+        try {
+            repository.saveAndFlush(ContentNoticeJpaEntityMapper.toEntity(notice));
+        } catch (OptimisticLockingFailureException conflict) {
+            throw BffError.AGGREGATE_VERSION_CONFLICT.problem().with("noticeId", notice.getId().toString());
+        }
     }
 
     @Override
@@ -38,14 +44,12 @@ public class ContentNoticeRepositoryAdapter implements ContentNotices {
     }
 
     @Override
-    public List<ContentNotice> findByStatus(@Nullable ContentNoticeStatus status, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        List<ContentNoticeJpaEntity> entities;
-        if (status == null) {
-            entities = repository.findAllByOrderByReceivedAtDesc(pageable);
-        } else {
-            entities = repository.findByStatusOrderByReceivedAtDesc(status, pageable);
-        }
+    public List<ContentNotice> search(SearchContentNoticesQuery query) {
+        Pageable pageable = PageRequest.of(query.page(), query.size());
+        ContentNoticeStatus status = query.status();
+        List<ContentNoticeJpaEntity> entities = status == null
+                ? repository.findAllByOrderByReceivedAtDesc(pageable)
+                : repository.findByStatusOrderByReceivedAtDesc(status, pageable);
         return entities.stream().map(ContentNoticeJpaEntityMapper::toAggregate).toList();
     }
 

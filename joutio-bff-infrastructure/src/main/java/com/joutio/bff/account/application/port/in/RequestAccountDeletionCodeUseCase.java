@@ -1,6 +1,6 @@
 package com.joutio.bff.account.application.port.in;
 
-import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.bff.account.domain.command.RequestAccountDeletionCodeCommand;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
 import java.util.concurrent.CompletableFuture;
@@ -10,5 +10,5 @@ import java.util.concurrent.CompletableFuture;
 public interface RequestAccountDeletionCodeUseCase {
 
     /** Sans e-mail sur le compte, rien n'est envoyé. */
-    CompletableFuture<Void> requestDeletionCode(UserIdentifier userId);
+    CompletableFuture<Void> requestDeletionCode(RequestAccountDeletionCodeCommand command);
 }

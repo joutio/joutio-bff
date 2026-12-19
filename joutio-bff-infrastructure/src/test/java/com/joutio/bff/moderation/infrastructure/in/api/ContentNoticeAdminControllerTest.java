@@ -2,7 +2,9 @@ package com.joutio.bff.moderation.infrastructure.in.api;
 
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.joutio.bff.notice.application.port.in.DecideContentNoticeUseCase;
+import com.joutio.bff.notice.application.port.in.ReadContentNoticeUseCase;
 import com.joutio.bff.notice.application.port.in.SearchContentNoticesUseCase;
+import com.joutio.bff.notice.application.port.in.SummarizeContentNoticesUseCase;
 import com.joutio.bff.notice.domain.identifier.ContentNoticeIdentifier;
 import com.joutio.bff.notice.domain.model.ContentNoticeCategory;
 import com.joutio.bff.notice.domain.model.ContentNoticeClaim;
@@ -12,6 +14,7 @@ import com.joutio.bff.notice.domain.model.ContentNoticeStatus;
 import com.joutio.bff.notice.domain.model.NoticedContent;
 import com.joutio.bff.notice.domain.model.Notifier;
 import com.joutio.bff.notice.domain.model.NotifierQuality;
+import com.joutio.bff.notice.domain.model.SearchContentNoticesQuery;
 import com.joutio.bff.notice.domain.query.ContentNoticeEntry;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,7 +24,9 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -49,7 +54,10 @@ class ContentNoticeAdminControllerTest {
                 new MappingJackson2HttpMessageConverter(springBootDefaults.build());
         ContentNoticeAdminController controller = new ContentNoticeAdminController(
                 searchContentNotices,
-                mock(DecideContentNoticeUseCase.class));
+                mock(SummarizeContentNoticesUseCase.class),
+                mock(DecideContentNoticeUseCase.class),
+                mock(ReadContentNoticeUseCase.class),
+                Clock.fixed(DECIDED_AT, ZoneOffset.UTC));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setMessageConverters(converter)
                 .build();
@@ -71,7 +79,7 @@ class ContentNoticeAdminControllerTest {
                 new UserIdentifier("player-1"),
                 RECEIVED_AT,
                 decision);
-        when(searchContentNotices.search(null, 0, 20)).thenReturn(List.of(entry));
+        when(searchContentNotices.search(SearchContentNoticesQuery.of(null, 0, 20))).thenReturn(List.of(entry));
 
         mockMvc.perform(get("/api/admin/content-notices"))
                 .andExpect(status().isOk())
@@ -108,7 +116,7 @@ class ContentNoticeAdminControllerTest {
                 null,
                 RECEIVED_AT,
                 null);
-        when(searchContentNotices.search(ContentNoticeStatus.RECEIVED, 0, 20)).thenReturn(List.of(entry));
+        when(searchContentNotices.search(SearchContentNoticesQuery.of(ContentNoticeStatus.RECEIVED, 0, 20))).thenReturn(List.of(entry));
 
         mockMvc.perform(get("/api/admin/content-notices").param("status", "RECEIVED"))
                 .andExpect(status().isOk())

@@ -1,15 +1,21 @@
 package com.joutio.bff.room.infrastructure.out.duelist;
 
 import com.joutio.bff.room.application.aggregate.Duelist;
+import com.joutio.bff.room.application.port.out.DuelistPort;
+import com.joutio.bff.room.domain.command.DuelistCommand.CreateBotRoomCommand;
+import com.joutio.bff.room.domain.command.DuelistCommand.CreateChallengeCommand;
+import com.joutio.bff.room.domain.command.DuelistCommand.CreateSharedRoomCommand;
+import com.joutio.bff.room.domain.command.DuelistCommand.EnterMatchmakingCommand;
+import com.joutio.bff.room.domain.command.DuelistCommand;
 import com.joutio.bff.room.domain.model.DuelLimits;
+import com.joutio.bff.room.domain.model.DuelTargets;
 import com.joutio.bff.room.domain.model.GameSeat;
 import com.joutio.bff.room.domain.model.OpenRoom;
 import com.joutio.bff.room.domain.model.OpponentStatus;
 import com.joutio.bff.room.domain.model.PlayableTopic;
 import com.joutio.bff.room.domain.model.RematchSource;
 import com.joutio.bff.room.domain.model.RoomRules;
-import com.joutio.bff.room.application.port.out.DuelistPort;
-import com.joutio.bff.account.domain.model.SessionPlayer;
+import com.joutio.bff.room.domain.model.TopicCoverage;
 import com.joutio.game.domain.model.PlayerType;
 import com.joutio.game.domain.query.Game;
 import com.joutio.game.domain.query.GameParticipant;
@@ -66,8 +72,8 @@ public class DuelistAdapter implements DuelistPort {
 
     /** Une progression absente ou illisible ne bloque rien : Elo absent. */
     @Override
-    public CompletableFuture<Duelist> duelist(SessionPlayer duelist) {
-        PlayerIdentifier playerId = new PlayerIdentifier(duelist.userId().value());
+    public CompletableFuture<Duelist> duelist(DuelistCommand command) {
+        PlayerIdentifier playerId = command.duelistId();
         com.joutio.player.domain.identifier.PlayerIdentifier player =
                 new com.joutio.player.domain.identifier.PlayerIdentifier(playerId.value());
         CompletableFuture<List<Room>> rooms = queryGateway.query(
@@ -85,20 +91,45 @@ public class DuelistAdapter implements DuelistPort {
                         new ProgressionQuery.GetDuelProgressQuery(progressionPlayer),
                         QueryResponseTypes.instanceOf(DuelProgress.class))
                 .exceptionally(_ -> null);
-        return CompletableFuture.allOf(rooms, blocked, settings, progression).thenApply(_ ->
+        CompletableFuture<DuelTargets> targets = targets(command);
+        return CompletableFuture.allOf(rooms, blocked, settings, progression, targets).thenApply(_ ->
                 Duelist.restore(
                         playerId,
-                        duelist.premium(),
+                        command.duelist().premium(),
                         limits,
                         rooms.join().stream().map(OpenRoom::of).toList(),
                         blockRelations(blocked.join()),
                         RoomRules.rating(progression.join()),
-                        settings.join().language()));
+                        settings.join().language(),
+                        targets.join()));
+    }
+
+    /** Ce que vise la commande : toujours le sujet, l'adversaire et la partie d'origine d'un défi, la couverture d'une recherche. */
+    private CompletableFuture<DuelTargets> targets(DuelistCommand command) {
+        CompletableFuture<PlayableTopic> topic = topic(command.topicId());
+        CompletableFuture<List<OpponentStatus>> opponents = CompletableFuture.completedFuture(List.of());
+        CompletableFuture<List<RematchSource>> sourceGames = CompletableFuture.completedFuture(List.of());
+        CompletableFuture<List<TopicCoverage>> coverages = CompletableFuture.completedFuture(List.of());
+        switch (command) {
+            case CreateChallengeCommand challenge -> {
+                opponents = opponent(challenge.opponentId()).thenApply(List::of);
+                if (challenge.sourceGameId() != null) {
+                    sourceGames = sourceGame(challenge.sourceGameId());
+                }
+            }
+            case EnterMatchmakingCommand matchmaking -> coverages = coverage(matchmaking.topicId()).thenApply(List::of);
+            case CreateSharedRoomCommand _, CreateBotRoomCommand _ -> {
+            }
+        }
+        CompletableFuture<List<OpponentStatus>> opponentsRead = opponents;
+        CompletableFuture<List<RematchSource>> sourceGamesRead = sourceGames;
+        CompletableFuture<List<TopicCoverage>> coveragesRead = coverages;
+        return CompletableFuture.allOf(topic, opponentsRead, sourceGamesRead, coveragesRead).thenApply(_ ->
+                new DuelTargets(List.of(topic.join()), opponentsRead.join(), sourceGamesRead.join(), coveragesRead.join()));
     }
 
     /** Un statut de compte illisible ne bloque pas le défi ; le profil, lui, doit exister. */
-    @Override
-    public CompletableFuture<OpponentStatus> opponent(PlayerIdentifier opponentId) {
+    private CompletableFuture<OpponentStatus> opponent(PlayerIdentifier opponentId) {
         CompletableFuture<@Nullable UserStatus> status = queryGateway.query(
                         new UserQuery.GetUserStatusQuery(new UserIdentifier(opponentId.value())),
                         QueryResponseTypes.instanceOf(UserStatus.class))
@@ -109,8 +140,7 @@ public class DuelistAdapter implements DuelistPort {
         return status.thenCombine(profile, (account, found) -> opponentStatus(opponentId, account, found));
     }
 
-    @Override
-    public CompletableFuture<PlayableTopic> topic(TopicIdentifier topicId) {
+    private CompletableFuture<PlayableTopic> topic(TopicIdentifier topicId) {
         com.joutio.theme.domain.identifier.TopicIdentifier themeTopicId =
                 new com.joutio.theme.domain.identifier.TopicIdentifier(topicId.value());
         return queryGateway.query(
@@ -126,22 +156,21 @@ public class DuelistAdapter implements DuelistPort {
     }
 
     /** Theme → modèle local de matchmaking : un {@code *-domain} ne dépend jamais d'un autre service. */
-    @Override
-    public CompletableFuture<TopicLanguageCoverage> coverage(TopicIdentifier topicId) {
+    private CompletableFuture<TopicCoverage> coverage(TopicIdentifier topicId) {
         com.joutio.theme.domain.identifier.TopicIdentifier themeTopicId =
                 new com.joutio.theme.domain.identifier.TopicIdentifier(topicId.value());
         return queryGateway.query(
                         new QuestionQuery.GetTopicLanguageCoverageQuery(themeTopicId),
                         QueryResponseTypes.multipleInstancesOf(QuestionLanguageCoverage.class))
-                .thenApply(DuelistAdapter::coverageOf);
+                .thenApply(coverage -> new TopicCoverage(topicId, coverageOf(coverage)));
     }
 
-    @Override
-    public CompletableFuture<Optional<RematchSource>> rematchSource(GameIdentifier gameId) {
+    /** La partie d'origine d'une revanche ; aucune tant que game ne l'a pas projetée. */
+    private CompletableFuture<List<RematchSource>> sourceGame(GameIdentifier gameId) {
         return queryGateway.query(
                         new GameQuery.GetGameQuery(new com.joutio.game.domain.identifier.GameIdentifier(gameId.value())),
                         QueryResponseTypes.instanceOf(Game.class))
-                .thenApply(game -> Optional.ofNullable(game).map(found -> rematchSourceOf(gameId, found)));
+                .thenApply(game -> Optional.ofNullable(game).map(found -> rematchSourceOf(gameId, found)).stream().toList());
     }
 
     private static OpponentStatus opponentStatus(PlayerIdentifier opponentId,

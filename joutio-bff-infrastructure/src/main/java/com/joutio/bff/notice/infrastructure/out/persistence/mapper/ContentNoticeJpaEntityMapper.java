@@ -18,6 +18,7 @@ public final class ContentNoticeJpaEntityMapper {
     public static ContentNoticeJpaEntity toEntity(ContentNotice notice) {
         ContentNoticeJpaEntity entity = new ContentNoticeJpaEntity();
         entity.setId(notice.getId().value());
+        entity.setVersion(notice.version().orElse(null));
         entity.setStatus(notice.status());
         entity.setNotifierName(notice.notifier().name());
         entity.setNotifierEmail(notice.notifier().email());
@@ -55,6 +56,7 @@ public final class ContentNoticeJpaEntityMapper {
                     entity.getDecidedAt());
         }
         return ContentNotice.restore(new ContentNoticeIdentifier(entity.getId()),
+                entity.getVersion(),
                 new Notifier(entity.getNotifierName(), entity.getNotifierEmail(), entity.getNotifierQuality()),
                 new NoticedContent(entity.getContentUrl(), entity.getCategory()),
                 new ContentNoticeClaim(entity.getDescription(), entity.getRightsEvidence()),

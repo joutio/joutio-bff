@@ -7,6 +7,5 @@ public record NoticedContent(String url, ContentNoticeCategory category) impleme
 
     public NoticedContent {
         url = ContentNoticeRules.required(url, "url");
-        ContentNoticeRules.present(category, "category");
     }
 }

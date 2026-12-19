@@ -1,8 +1,7 @@
 package com.joutio.bff.account.infrastructure.in.websocket;
 
 import com.joutio.bff.account.TestSessions;
-import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
-import com.joutio.bff.account.domain.model.SessionCredentials;
+import com.joutio.bff.account.application.port.in.ReadCurrentSessionPlayerUseCase;
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.account.domain.model.SessionStanding;
 import com.joutio.identity.domain.identifier.UserIdentifier;
@@ -15,7 +14,7 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
 
 import java.security.Principal;
-import java.util.concurrent.CompletableFuture;
+import java.time.Clock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -52,19 +51,9 @@ class AccountChannelConfigurationTest {
 
     @SuppressWarnings("unchecked")
     private static AccountChannelConfiguration.AccountChannelInterceptor interceptor(SessionPlayer player) {
-        ObjectProvider<ResolveSessionPlayerUseCase> provider = mock(ObjectProvider.class);
-        when(provider.getObject()).thenReturn(new ResolveSessionPlayerUseCase() {
-            @Override
-            public CompletableFuture<SessionPlayer> resolve(SessionCredentials credentials) {
-                return CompletableFuture.completedFuture(player);
-            }
-
-            @Override
-            public SessionPlayer current(SessionCredentials credentials) {
-                return player;
-            }
-        });
-        return new AccountChannelConfiguration.AccountChannelInterceptor(provider);
+        ObjectProvider<ReadCurrentSessionPlayerUseCase> provider = mock(ObjectProvider.class);
+        when(provider.getObject()).thenReturn(query -> player);
+        return new AccountChannelConfiguration.AccountChannelInterceptor(provider, Clock.systemUTC());
     }
 
     private static Message<byte[]> frame(StompCommand command, Principal user) {

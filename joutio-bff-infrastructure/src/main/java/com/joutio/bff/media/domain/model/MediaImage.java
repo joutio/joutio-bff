@@ -6,11 +6,6 @@ import org.jmolecules.ddd.types.ValueObject;
 public record MediaImage(byte[] content, MediaFormat format, ImageDimensions dimensions, MediaDigest digest)
         implements ValueObject {
 
-    /** Une image normalisée ; son empreinte est calculée sur le contenu. */
-    public static MediaImage of(byte[] content, MediaFormat format, ImageDimensions dimensions) {
-        return new MediaImage(content, format, dimensions, MediaDigest.of(content));
-    }
-
     public long sizeBytes() {
         return content.length;
     }

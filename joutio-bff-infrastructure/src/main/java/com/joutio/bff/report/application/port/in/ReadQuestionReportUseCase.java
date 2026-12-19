@@ -1,6 +1,6 @@
 package com.joutio.bff.report.application.port.in;
 
-import com.joutio.theme.domain.identifier.QuestionReportIdentifier;
+import com.joutio.bff.report.domain.model.ReadQuestionReportQuery;
 import com.joutio.theme.domain.query.QuestionReport;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
@@ -11,5 +11,5 @@ import java.util.concurrent.CompletableFuture;
 public interface ReadQuestionReportUseCase {
 
     /** Le signalement ; {@code 404} pour un signalement inconnu. */
-    CompletableFuture<QuestionReport> questionReport(QuestionReportIdentifier reportId);
+    CompletableFuture<QuestionReport> questionReport(ReadQuestionReportQuery query);
 }

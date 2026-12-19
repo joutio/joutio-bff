@@ -28,6 +28,8 @@ import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
+
 /**
  * Salles et appariement (matchmaking) : la salle, le ticket d'appariement, et leurs commandes. Les créations sont
  * préparées par leurs cas d'usage (sujet jouable, gardes, blocages) et renvoient l'id créé.
@@ -79,34 +81,34 @@ public class RoomCatalog {
 
     /** Défi ou revanche : la salle naît {@code INVITED} ; l'id de la salle est renvoyé. */
     @Bean
-    CommandDeclaration<CreateChallengeRequest> createChallenge(CreateChallengeUseCase challenges) {
+    CommandDeclaration<CreateChallengeRequest> createChallenge(CreateChallengeUseCase challenges, Clock clock) {
         return CommandDeclaration.prepared("create-challenge",
                 CreateChallengeRequest.class,
-                (session, body) -> challenges.challenge(body.toCommand(session)));
+                (session, body) -> challenges.challenge(body.toCommand(session, clock.instant())));
     }
 
     /** Salon partagé par lien ; l'id de la salle est renvoyé. */
     @Bean
-    CommandDeclaration<CreateSharedRoomRequest> createRoom(CreateSharedRoomUseCase rooms) {
+    CommandDeclaration<CreateSharedRoomRequest> createRoom(CreateSharedRoomUseCase rooms, Clock clock) {
         return CommandDeclaration.prepared("create-room",
                 CreateSharedRoomRequest.class,
-                (session, body) -> rooms.open(body.toCommand(session)));
+                (session, body) -> rooms.open(body.toCommand(session, clock.instant())));
     }
 
     /** Salle contre le bot ; l'id de la salle est renvoyé. */
     @Bean
-    CommandDeclaration<CreateBotRoomRequest> createBotRoom(CreateBotRoomUseCase rooms) {
+    CommandDeclaration<CreateBotRoomRequest> createBotRoom(CreateBotRoomUseCase rooms, Clock clock) {
         return CommandDeclaration.prepared("create-bot-room",
                 CreateBotRoomRequest.class,
-                (session, body) -> rooms.open(body.toCommand(session)));
+                (session, body) -> rooms.open(body.toCommand(session, clock.instant())));
     }
 
     /** Entrée en recherche d'appariement public ; l'id du ticket est renvoyé, son flux suit. */
     @Bean
-    CommandDeclaration<EnterMatchmakingRequest> enterMatchmaking(EnterMatchmakingUseCase matchmakings) {
+    CommandDeclaration<EnterMatchmakingRequest> enterMatchmaking(EnterMatchmakingUseCase matchmakings, Clock clock) {
         return CommandDeclaration.prepared("enter-matchmaking",
                 EnterMatchmakingRequest.class,
-                (session, body) -> matchmakings.enter(body.toCommand(session)));
+                (session, body) -> matchmakings.enter(body.toCommand(session, clock.instant())));
     }
 
     /** « Annuler la recherche » : le joueur seul annule son ticket (agrégat). */

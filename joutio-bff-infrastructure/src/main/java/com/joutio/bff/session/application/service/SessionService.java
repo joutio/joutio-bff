@@ -1,11 +1,13 @@
 package com.joutio.bff.session.application.service;
 
 import com.joutio.bff.session.application.aggregate.PlayerSessions;
+import com.joutio.bff.session.application.port.in.AbandonExpiredHostsUseCase;
+import com.joutio.bff.session.application.port.in.AbandonHostUseCase;
 import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
 import com.joutio.bff.session.application.port.in.CloseSessionUseCase;
 import com.joutio.bff.session.application.port.in.DisconnectSessionUseCase;
-import com.joutio.bff.session.application.port.in.MaintainSessionsUseCase;
 import com.joutio.bff.session.application.port.in.OpenSessionUseCase;
+import com.joutio.bff.session.application.port.in.RenewHostLeaseUseCase;
 import com.joutio.bff.session.application.port.in.SubscribeChannelUseCase;
 import com.joutio.bff.session.application.port.in.UnsubscribeChannelUseCase;
 import com.joutio.bff.session.application.port.out.HostLeasePort;
@@ -40,7 +42,9 @@ public class SessionService implements OpenSessionUseCase,
         UnsubscribeChannelUseCase,
         DisconnectSessionUseCase,
         CloseSessionUseCase,
-        MaintainSessionsUseCase,
+        RenewHostLeaseUseCase,
+        AbandonHostUseCase,
+        AbandonExpiredHostsUseCase,
         CheckChannelSubscriptionUseCase {
 
     private final Sessions sessions;

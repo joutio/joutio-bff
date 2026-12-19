@@ -31,11 +31,20 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.Update
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicNameRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicPictogramRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicTitlesRequest;
-import com.joutio.bff.topic.application.port.in.CheckTopicQuotaUseCase;
 import com.joutio.bff.topic.application.port.in.CreateQuestionUseCase;
 import com.joutio.bff.topic.application.port.in.CreateTopicUseCase;
-import com.joutio.bff.topic.application.port.in.PrepareRequesterUseCase;
+import com.joutio.bff.topic.application.port.in.EditQuestionUseCase;
+import com.joutio.bff.topic.application.port.in.EditTopicUseCase;
+import com.joutio.bff.topic.application.port.in.PublishTopicUseCase;
 import com.joutio.bff.topic.application.port.in.ReadMemberPremiumUseCase;
+import com.joutio.bff.topic.application.port.in.ReadRequesterUseCase;
+import com.joutio.bff.topic.application.port.in.ReturnQuestionUseCase;
+import com.joutio.bff.topic.domain.command.AuthorCommand.EditQuestionCommand;
+import com.joutio.bff.topic.domain.command.AuthorCommand.EditTopicCommand;
+import com.joutio.bff.topic.domain.command.AuthorCommand.PublishTopicCommand;
+import com.joutio.bff.topic.domain.command.AuthorCommand.ReturnQuestionCommand;
+import com.joutio.bff.topic.domain.model.ReadMemberPremiumQuery;
+import com.joutio.bff.topic.domain.model.ReadRequesterQuery;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.player.domain.query.PlayerTopicFollow;
 import com.joutio.player.domain.query.RelationQuery;
@@ -52,13 +61,14 @@ import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
  * Sujets et atelier (theme) : une commande par champ. Les droits sont vérifiés par les agrégats : chaque commande
- * porte le {@link Requester} du joueur, dont le Premium est préparé sans bloquer ({@link PrepareRequesterUseCase}) ; les
- * plafonds du plan sont vérifiés avant l'envoi ({@link CheckTopicQuotaUseCase}, qui prépare alors le demandeur).
+ * porte le {@link Requester} du joueur, dont le Premium est préparé sans bloquer ({@link ReadRequesterUseCase}) ; les
+ * plafonds du plan sont vérifiés avant l'envoi (commandes de l'auteur, qui signent alors le demandeur).
  */
 @Configuration(proxyBeanMethods = false)
 @PrimaryAdapter
@@ -114,28 +124,28 @@ public class TopicCatalog {
 
     /** Brouillon de sujet ; un administrateur crée un sujet « Officiel ». L'id du sujet est renvoyé. */
     @Bean
-    CommandDeclaration<CreateTopicRequest> createTopic(CreateTopicUseCase topics) {
+    CommandDeclaration<CreateTopicRequest> createTopic(CreateTopicUseCase topics, Clock clock) {
         return CommandDeclaration.prepared("create-topic",
                 CreateTopicRequest.class,
-                (session, body) -> topics.create(body.toCommand(session)));
+                (session, body) -> topics.create(body.toCommand(session, clock.instant())));
     }
 
     @Bean
-    CommandDeclaration<UpdateTopicNameRequest> updateTopicName(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<UpdateTopicNameRequest> updateTopicName(EditTopicUseCase quotas) {
         return editableTopicCommand("update-topic-name", UpdateTopicNameRequest.class, quotas,
                 UpdateTopicNameRequest::topicId,
                 UpdateTopicNameRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<UpdateTopicDescriptionRequest> updateTopicDescription(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<UpdateTopicDescriptionRequest> updateTopicDescription(EditTopicUseCase quotas) {
         return editableTopicCommand("update-topic-description", UpdateTopicDescriptionRequest.class, quotas,
                 UpdateTopicDescriptionRequest::topicId,
                 UpdateTopicDescriptionRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<UpdateTopicCategoryRequest> updateTopicCategory(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<UpdateTopicCategoryRequest> updateTopicCategory(EditTopicUseCase quotas) {
         return editableTopicCommand("update-topic-category", UpdateTopicCategoryRequest.class, quotas,
                 UpdateTopicCategoryRequest::topicId,
                 UpdateTopicCategoryRequest::toCommand);
@@ -143,28 +153,28 @@ public class TopicCatalog {
 
     /** Images envoyées d'abord par {@code POST /api/media} (PNG/JPEG). */
     @Bean
-    CommandDeclaration<UpdateTopicImageRequest> updateTopicImage(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<UpdateTopicImageRequest> updateTopicImage(EditTopicUseCase quotas) {
         return editableTopicCommand("update-topic-image", UpdateTopicImageRequest.class, quotas,
                 UpdateTopicImageRequest::topicId,
                 UpdateTopicImageRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<UpdateTopicBannerRequest> updateTopicBanner(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<UpdateTopicBannerRequest> updateTopicBanner(EditTopicUseCase quotas) {
         return editableTopicCommand("update-topic-banner", UpdateTopicBannerRequest.class, quotas,
                 UpdateTopicBannerRequest::topicId,
                 UpdateTopicBannerRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<UpdateTopicPictogramRequest> updateTopicPictogram(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<UpdateTopicPictogramRequest> updateTopicPictogram(EditTopicUseCase quotas) {
         return editableTopicCommand("update-topic-pictogram", UpdateTopicPictogramRequest.class, quotas,
                 UpdateTopicPictogramRequest::topicId,
                 UpdateTopicPictogramRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<UpdateTopicTitlesRequest> updateTopicTitles(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<UpdateTopicTitlesRequest> updateTopicTitles(EditTopicUseCase quotas) {
         return editableTopicCommand("update-topic-titles", UpdateTopicTitlesRequest.class, quotas,
                 UpdateTopicTitlesRequest::topicId,
                 UpdateTopicTitlesRequest::toCommand);
@@ -172,73 +182,73 @@ public class TopicCatalog {
 
     /** La limite de sujets publiés du plan gratuit est vérifiée avant l'envoi. */
     @Bean
-    CommandDeclaration<PublishTopicRequest> publishTopic(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<PublishTopicRequest> publishTopic(PublishTopicUseCase quotas) {
         return CommandDeclaration.prepared("publish-topic", PublishTopicRequest.class, (session, body) -> {
             TopicIdentifier topicId = new TopicIdentifier(body.topicId());
-            return quotas.ensureCanPublish(session, topicId).thenApply(body::toCommand);
+            return quotas.publish(new PublishTopicCommand(session, topicId)).thenApply(body::toCommand);
         });
     }
 
     /** Retrait demandé par l'auteur. */
     @Bean
-    CommandDeclaration<UnpublishTopicRequest> unpublishTopic(PrepareRequesterUseCase requesters) {
+    CommandDeclaration<UnpublishTopicRequest> unpublishTopic(ReadRequesterUseCase requesters) {
         return requesterCommand("unpublish-topic", UnpublishTopicRequest.class, requesters,
                 UnpublishTopicRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<DeleteTopicRequest> deleteTopic(PrepareRequesterUseCase requesters) {
+    CommandDeclaration<DeleteTopicRequest> deleteTopic(ReadRequesterUseCase requesters) {
         return requesterCommand("delete-topic", DeleteTopicRequest.class, requesters,
                 DeleteTopicRequest::toCommand);
     }
 
     /** Le Premium du membre est préparé aussi : un administrateur doit l'avoir. */
     @Bean
-    CommandDeclaration<AddTopicMemberRequest> addTopicMember(PrepareRequesterUseCase requesters,
+    CommandDeclaration<AddTopicMemberRequest> addTopicMember(ReadRequesterUseCase requesters,
                                                              ReadMemberPremiumUseCase premium) {
         return CommandDeclaration.prepared("add-topic-member", AddTopicMemberRequest.class, (session, body) -> {
             UserIdentifier member = new UserIdentifier(body.userId());
-            return requesters.requester(session).thenCombine(
-                    premium.premium(member),
+            return requesters.requester(new ReadRequesterQuery(session)).thenCombine(
+                    premium.premium(new ReadMemberPremiumQuery(member)),
                     body::toCommand);
         });
     }
 
     @Bean
-    CommandDeclaration<UpdateTopicMemberRoleRequest> updateTopicMemberRole(PrepareRequesterUseCase requesters,
+    CommandDeclaration<UpdateTopicMemberRoleRequest> updateTopicMemberRole(ReadRequesterUseCase requesters,
                                                                            ReadMemberPremiumUseCase premium) {
         return CommandDeclaration.prepared("update-topic-member-role", UpdateTopicMemberRoleRequest.class,
                 (session, body) -> {
                     UserIdentifier member = new UserIdentifier(body.userId());
-                    return requesters.requester(session).thenCombine(
-                            premium.premium(member),
+                    return requesters.requester(new ReadRequesterQuery(session)).thenCombine(
+                            premium.premium(new ReadMemberPremiumQuery(member)),
                             body::toCommand);
                 });
     }
 
     @Bean
-    CommandDeclaration<RemoveTopicMemberRequest> removeTopicMember(PrepareRequesterUseCase requesters) {
+    CommandDeclaration<RemoveTopicMemberRequest> removeTopicMember(ReadRequesterUseCase requesters) {
         return requesterCommand("remove-topic-member", RemoveTopicMemberRequest.class, requesters,
                 RemoveTopicMemberRequest::toCommand);
     }
 
     /** Question en attente, dans les limites du plan ; un administrateur la crée en staff. L'id est renvoyé. */
     @Bean
-    CommandDeclaration<CreateQuestionRequest> createQuestion(CreateQuestionUseCase questions) {
+    CommandDeclaration<CreateQuestionRequest> createQuestion(CreateQuestionUseCase questions, Clock clock) {
         return CommandDeclaration.prepared("create-question",
                 CreateQuestionRequest.class,
-                (session, body) -> questions.create(body.toCommand(session)));
+                (session, body) -> questions.create(body.toCommand(session, clock.instant())));
     }
 
     @Bean
-    CommandDeclaration<UpdateQuestionContentRequest> updateQuestionContent(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<UpdateQuestionContentRequest> updateQuestionContent(EditQuestionUseCase quotas) {
         return editableQuestionCommand("update-question-content", UpdateQuestionContentRequest.class, quotas,
                 UpdateQuestionContentRequest::questionId,
                 UpdateQuestionContentRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<UpdateQuestionCorrectAnswerRequest> updateQuestionCorrectAnswer(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<UpdateQuestionCorrectAnswerRequest> updateQuestionCorrectAnswer(EditQuestionUseCase quotas) {
         return editableQuestionCommand("update-question-correct-answer", UpdateQuestionCorrectAnswerRequest.class,
                 quotas,
                 UpdateQuestionCorrectAnswerRequest::questionId,
@@ -246,53 +256,53 @@ public class TopicCatalog {
     }
 
     @Bean
-    CommandDeclaration<UpdateQuestionImageRequest> updateQuestionImage(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<UpdateQuestionImageRequest> updateQuestionImage(EditQuestionUseCase quotas) {
         return editableQuestionCommand("update-question-image", UpdateQuestionImageRequest.class, quotas,
                 UpdateQuestionImageRequest::questionId,
                 UpdateQuestionImageRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<ApproveQuestionRequest> approveQuestion(PrepareRequesterUseCase requesters) {
+    CommandDeclaration<ApproveQuestionRequest> approveQuestion(ReadRequesterUseCase requesters) {
         return requesterCommand("approve-question", ApproveQuestionRequest.class, requesters,
                 ApproveQuestionRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<RejectQuestionRequest> rejectQuestion(PrepareRequesterUseCase requesters) {
+    CommandDeclaration<RejectQuestionRequest> rejectQuestion(ReadRequesterUseCase requesters) {
         return requesterCommand("reject-question", RejectQuestionRequest.class, requesters,
                 RejectQuestionRequest::toCommand);
     }
 
     /** Une question qui revient en attente compte de nouveau dans la limite du sujet. */
     @Bean
-    CommandDeclaration<ResubmitQuestionRequest> resubmitQuestion(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<ResubmitQuestionRequest> resubmitQuestion(ReturnQuestionUseCase quotas) {
         return returningQuestionCommand("resubmit-question", ResubmitQuestionRequest.class, quotas,
                 ResubmitQuestionRequest::questionId,
                 ResubmitQuestionRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<ReinstateQuestionRequest> reinstateQuestion(PrepareRequesterUseCase requesters) {
+    CommandDeclaration<ReinstateQuestionRequest> reinstateQuestion(ReadRequesterUseCase requesters) {
         return requesterCommand("reinstate-question", ReinstateQuestionRequest.class, requesters,
                 ReinstateQuestionRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<ArchiveQuestionRequest> archiveQuestion(PrepareRequesterUseCase requesters) {
+    CommandDeclaration<ArchiveQuestionRequest> archiveQuestion(ReadRequesterUseCase requesters) {
         return requesterCommand("archive-question", ArchiveQuestionRequest.class, requesters,
                 ArchiveQuestionRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<RestoreQuestionRequest> restoreQuestion(CheckTopicQuotaUseCase quotas) {
+    CommandDeclaration<RestoreQuestionRequest> restoreQuestion(ReturnQuestionUseCase quotas) {
         return returningQuestionCommand("restore-question", RestoreQuestionRequest.class, quotas,
                 RestoreQuestionRequest::questionId,
                 RestoreQuestionRequest::toCommand);
     }
 
     @Bean
-    CommandDeclaration<DeleteQuestionRequest> deleteQuestion(PrepareRequesterUseCase requesters) {
+    CommandDeclaration<DeleteQuestionRequest> deleteQuestion(ReadRequesterUseCase requesters) {
         return requesterCommand("delete-question", DeleteQuestionRequest.class, requesters,
                 DeleteQuestionRequest::toCommand);
     }
@@ -313,21 +323,21 @@ public class TopicCatalog {
     /** Une commande dont seul le {@link Requester} est préparé. */
     private static <B> CommandDeclaration<B> requesterCommand(String name,
                                                              Class<B> bodyType,
-                                                             PrepareRequesterUseCase requesters,
+                                                             ReadRequesterUseCase requesters,
                                                              BiFunction<B, Requester, Object> factory) {
         return CommandDeclaration.prepared(name, bodyType, (session, body) ->
-                requesters.requester(session).thenApply(requester -> factory.apply(body, requester)));
+                requesters.requester(new ReadRequesterQuery(session)).thenApply(requester -> factory.apply(body, requester)));
     }
 
     /** Une modification de sujet : un sujet publié gelé par la limite du plan gratuit ne s'édite plus. */
     private static <B> CommandDeclaration<B> editableTopicCommand(String name,
                                                                  Class<B> bodyType,
-                                                                 CheckTopicQuotaUseCase quotas,
+                                                                 EditTopicUseCase quotas,
                                                                  Function<B, String> topicId,
                                                                  BiFunction<B, Requester, Object> factory) {
         return CommandDeclaration.prepared(name, bodyType, (session, body) -> {
             TopicIdentifier topic = new TopicIdentifier(topicId.apply(body));
-            return quotas.ensureTopicEditable(session, topic)
+            return quotas.edit(new EditTopicCommand(session, topic))
                     .thenApply(requester -> factory.apply(body, requester));
         });
     }
@@ -335,12 +345,12 @@ public class TopicCatalog {
     /** Une modification de question : refusée si son sujet est gelé. */
     private static <B> CommandDeclaration<B> editableQuestionCommand(String name,
                                                                     Class<B> bodyType,
-                                                                    CheckTopicQuotaUseCase quotas,
+                                                                    EditQuestionUseCase quotas,
                                                                     Function<B, String> questionId,
                                                                     BiFunction<B, Requester, Object> factory) {
         return CommandDeclaration.prepared(name, bodyType, (session, body) -> {
             QuestionIdentifier question = new QuestionIdentifier(questionId.apply(body));
-            return quotas.ensureQuestionEditable(session, question)
+            return quotas.edit(new EditQuestionCommand(session, question))
                     .thenApply(requester -> factory.apply(body, requester));
         });
     }
@@ -348,12 +358,12 @@ public class TopicCatalog {
     /** Une question qui revient en attente : elle doit retrouver une place dans la limite de son sujet. */
     private static <B> CommandDeclaration<B> returningQuestionCommand(String name,
                                                                      Class<B> bodyType,
-                                                                     CheckTopicQuotaUseCase quotas,
+                                                                     ReturnQuestionUseCase quotas,
                                                                      Function<B, String> questionId,
                                                                      BiFunction<B, Requester, Object> factory) {
         return CommandDeclaration.prepared(name, bodyType, (session, body) -> {
             QuestionIdentifier question = new QuestionIdentifier(questionId.apply(body));
-            return quotas.ensureQuestionCanReturn(session, question)
+            return quotas.returnQuestion(new ReturnQuestionCommand(session, question))
                     .thenApply(requester -> factory.apply(body, requester));
         });
     }

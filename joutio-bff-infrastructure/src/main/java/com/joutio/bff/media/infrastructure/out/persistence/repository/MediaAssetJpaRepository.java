@@ -19,8 +19,4 @@ public interface MediaAssetJpaRepository extends JpaRepository<MediaAssetJpaEnti
     List<MediaAssetJpaEntity> findByObjectKeyIn(Collection<String> objectKeys);
 
     List<MediaAssetJpaEntity> findAllByOrderByCreatedAtAsc();
-
-    long countByObjectKey(String objectKey);
-
-    long deleteByObjectKey(String objectKey);
 }

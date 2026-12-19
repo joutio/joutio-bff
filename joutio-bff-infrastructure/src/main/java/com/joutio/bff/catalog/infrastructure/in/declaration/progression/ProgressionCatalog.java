@@ -27,6 +27,9 @@ import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
+import java.time.LocalDate;
+
 /** Progression : Elo et bilan des duels, badges, récompenses, maîtrise par sujet, ce qu'une partie a rapporté. */
 @Configuration(proxyBeanMethods = false)
 @PrimaryAdapter
@@ -99,9 +102,9 @@ public class ProgressionCatalog {
 
     /** Activité journalière et séries ; la série courante est recalculée à la date de la requête. */
     @Bean
-    QueryDeclaration<GetActivityRequest> playerActivity() {
+    QueryDeclaration<GetActivityRequest> playerActivity(Clock clock) {
         return QueryDeclaration.one("player-activity", GetActivityRequest.class, Activity.class)
-                .query((_, params) -> params.toQuery());
+                .query((_, params) -> params.toQuery(LocalDate.now(clock)));
     }
 
     /** Titres débloqués et titre porté ; le client compose le libellé. */

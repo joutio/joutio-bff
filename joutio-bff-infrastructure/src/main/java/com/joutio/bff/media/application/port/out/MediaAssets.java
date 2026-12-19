@@ -12,7 +12,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-/** Les images déposées (table {@code media_asset}). */
+/**
+ * Les images déposées (table {@code media_asset}). {@code save} contrôle la version que l'image a été restaurée avec
+ * (conflit : {@code BffError.AGGREGATE_VERSION_CONFLICT}) et retire la ligne d'une image supprimée.
+ */
 @SecondaryPort
 public interface MediaAssets extends Repository<MediaAsset, MediaAssetIdentifier> {
 
@@ -33,15 +36,4 @@ public interface MediaAssets extends Repository<MediaAsset, MediaAssetIdentifier
 
     /** Tout le catalogue, du plus ancien au plus récent (statistiques, orphelins, usage). */
     List<MediaAsset> findAll();
-
-    void delete(MediaAsset asset);
-
-    /**
-     * Supprime toutes les lignes d'un joueur, d'un bloc, et rend les clés d'objet que plus aucune ligne ne référence
-     * (un objet partagé avec un autre compte reste référencé).
-     */
-    List<MediaObjectKey> deleteByUploader(UserIdentifier uploadedBy);
-
-    /** Supprime toutes les lignes d'une clé d'objet et rend leur nombre. */
-    long deleteByObjectKey(MediaObjectKey objectKey);
 }

@@ -50,8 +50,8 @@ public class ActiveAccountAdapter implements ActiveAccountPort {
     });
 
     @Autowired
-    public ActiveAccountAdapter(QueryGateway queryGateway) {
-        this(queryGateway, Clock.systemUTC(), Duration.ofMinutes(IDLE_MINUTES));
+    public ActiveAccountAdapter(QueryGateway queryGateway, Clock clock) {
+        this(queryGateway, clock, Duration.ofMinutes(IDLE_MINUTES));
         sweeper.scheduleWithFixedDelay(this::sweep, 1, 1, TimeUnit.MINUTES);
     }
 

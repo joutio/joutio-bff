@@ -1,7 +1,8 @@
 package com.joutio.bff.share.application.service;
 
-import com.joutio.bff.share.domain.model.ShareDefaultImage;
 import com.joutio.bff.share.application.port.out.ShareContentPort;
+import com.joutio.bff.share.domain.model.ReadRoomSharePageQuery;
+import com.joutio.bff.share.domain.model.ShareDefaultImage;
 import com.joutio.bff.share.domain.query.SharePage;
 import com.joutio.matchmaking.domain.exception.RoomProblems;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
@@ -27,14 +28,13 @@ class SharePageRoomTest {
     private static final RoomIdentifier ROOM = new RoomIdentifier("r1");
 
     private final ShareContentPort content = mock(ShareContentPort.class);
-    private final SharePageService pages = new SharePageService(content,
-            new ShareDefaultImage("og.png"));
+    private final SharePageService pages = new SharePageService(content, new ShareDefaultImage("og.png"));
 
     @Test
     void waitingRoom_invitesToJoin() {
         stubRoom(CompletableFuture.completedFuture(room(RoomStatus.WAITING_PLAYERS)));
 
-        SharePage page = pages.room(ROOM).join();
+        SharePage page = pages.room(new ReadRoomSharePageQuery(ROOM)).join();
 
         assertThat(page.title()).isEqualTo("Un défi t'attend sur Joutio");
         assertThat(page.appPath()).isEqualTo("/join/r1");
@@ -43,10 +43,10 @@ class SharePageRoomTest {
     @Test
     void finishedOrPurgedRoom_saysItIsGone() {
         stubRoom(CompletableFuture.completedFuture(room(RoomStatus.EXPIRED)));
-        assertThat(pages.room(ROOM).join().title()).isEqualTo("Salon expiré ou introuvable");
+        assertThat(pages.room(new ReadRoomSharePageQuery(ROOM)).join().title()).isEqualTo("Salon expiré ou introuvable");
 
         stubRoom(CompletableFuture.failedFuture(new RoomProblems.RoomNotFoundProblem(new RoomIdentifier("r1"))));
-        assertThat(pages.room(ROOM).join().title()).isEqualTo("Salon expiré ou introuvable");
+        assertThat(pages.room(new ReadRoomSharePageQuery(ROOM)).join().title()).isEqualTo("Salon expiré ou introuvable");
     }
 
     private static Room room(RoomStatus status) {

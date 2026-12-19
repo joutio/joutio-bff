@@ -10,6 +10,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -28,6 +29,11 @@ public class ContentNoticeJpaEntity {
     @Id
     @Column(name = "id", nullable = false)
     private UUID id;
+
+    /** Version optimiste ; {@code null} pour une notification jamais enregistrée. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
     private ContentNoticeStatus status;

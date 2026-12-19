@@ -3,6 +3,9 @@ package com.joutio.bff.room.application.handler.event;
 import com.joutio.bff.room.application.port.in.CancelMatchmakingUseCase;
 import com.joutio.bff.room.application.port.in.EnterRoomUseCase;
 import com.joutio.bff.room.application.port.in.LeaveRoomUseCase;
+import com.joutio.bff.room.domain.command.CancelMatchmakingCommand;
+import com.joutio.bff.room.domain.command.EnterRoomCommand;
+import com.joutio.bff.room.domain.command.LeaveRoomCommand;
 import com.joutio.bff.room.domain.model.MatchmakingChannel;
 import com.joutio.bff.room.domain.model.RoomChannel;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.ChannelSubscribedEvent;
@@ -49,58 +52,58 @@ class SessionEventHandlerTest {
 
     @Test
     void the_first_subscription_of_the_player_to_a_room_channel_enters_the_room() {
-        handler.on(new ChannelSubscribedEvent(PLAYER, SESSION, SUB, ROOM, false));
+        handler.on(new ChannelSubscribedEvent(PLAYER, SESSION, SUB, ROOM, NOW, false));
 
-        verify(enterRoom).enter(R1, U1);
+        verify(enterRoom).enter(new EnterRoomCommand(R1, U1, NOW));
     }
 
     @Test
     void a_subscription_to_a_channel_the_player_already_held_enters_nothing() {
-        handler.on(new ChannelSubscribedEvent(PLAYER, SESSION, SUB, ROOM, true));
+        handler.on(new ChannelSubscribedEvent(PLAYER, SESSION, SUB, ROOM, NOW, true));
 
-        verify(enterRoom, never()).enter(any(), any());
+        verify(enterRoom, never()).enter(any());
     }
 
     @Test
     void a_subscription_to_a_matchmaking_channel_enters_nothing() {
-        handler.on(new ChannelSubscribedEvent(PLAYER, SESSION, SUB, TICKET, false));
+        handler.on(new ChannelSubscribedEvent(PLAYER, SESSION, SUB, TICKET, NOW, false));
 
-        verify(enterRoom, never()).enter(any(), any());
+        verify(enterRoom, never()).enter(any());
     }
 
     @Test
     void the_last_subscription_removed_leaves_the_room() {
-        handler.on(new ChannelUnsubscribedEvent(PLAYER, SESSION, SUB, ROOM, false));
+        handler.on(new ChannelUnsubscribedEvent(PLAYER, SESSION, SUB, ROOM, NOW, false));
 
-        verify(leaveRoom).leave(R1, U1, RoomLeaveReason.LEFT);
+        verify(leaveRoom).leave(new LeaveRoomCommand(R1, U1, RoomLeaveReason.LEFT, NOW));
     }
 
     @Test
     void a_subscription_removed_while_the_channel_is_still_held_leaves_nothing() {
-        handler.on(new ChannelUnsubscribedEvent(PLAYER, SESSION, SUB, ROOM, true));
+        handler.on(new ChannelUnsubscribedEvent(PLAYER, SESSION, SUB, ROOM, NOW, true));
 
-        verify(leaveRoom, never()).leave(any(), any(), any());
+        verify(leaveRoom, never()).leave(any());
     }
 
     @Test
     void the_last_subscription_to_a_matchmaking_channel_removed_cancels_the_search() {
-        handler.on(new ChannelUnsubscribedEvent(PLAYER, SESSION, SUB, TICKET, false));
+        handler.on(new ChannelUnsubscribedEvent(PLAYER, SESSION, SUB, TICKET, NOW, false));
 
-        verify(cancelMatchmaking).cancel(K1, U1, MatchmakingCancelReason.PLAYER_LEFT);
+        verify(cancelMatchmaking).cancel(new CancelMatchmakingCommand(K1, U1, MatchmakingCancelReason.PLAYER_LEFT, NOW));
     }
 
     @Test
     void a_closed_session_leaves_offline_the_channels_it_released() {
         handler.on(new SessionClosedEvent(PLAYER, SESSION, NOW, 0, Set.of(ROOM, TICKET)));
 
-        verify(leaveRoom).leave(R1, U1, RoomLeaveReason.OFFLINE);
-        verify(cancelMatchmaking).cancel(K1, U1, MatchmakingCancelReason.PLAYER_LEFT);
+        verify(leaveRoom).leave(new LeaveRoomCommand(R1, U1, RoomLeaveReason.OFFLINE, NOW));
+        verify(cancelMatchmaking).cancel(new CancelMatchmakingCommand(K1, U1, MatchmakingCancelReason.PLAYER_LEFT, NOW));
     }
 
     @Test
     void a_channel_that_is_not_room_s_is_ignored() {
-        handler.on(new ChannelSubscribedEvent(PLAYER, SESSION, SUB, OTHER, false));
-        handler.on(new ChannelUnsubscribedEvent(PLAYER, SESSION, SUB, OTHER, false));
+        handler.on(new ChannelSubscribedEvent(PLAYER, SESSION, SUB, OTHER, NOW, false));
+        handler.on(new ChannelUnsubscribedEvent(PLAYER, SESSION, SUB, OTHER, NOW, false));
         handler.on(new SessionClosedEvent(PLAYER, SESSION, NOW, 0, Set.of(OTHER)));
 
         verifyNoInteractions(enterRoom, leaveRoom, cancelMatchmaking);

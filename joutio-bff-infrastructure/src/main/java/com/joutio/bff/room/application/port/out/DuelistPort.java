@@ -1,34 +1,18 @@
 package com.joutio.bff.room.application.port.out;
 
 import com.joutio.bff.room.application.aggregate.Duelist;
-import com.joutio.bff.room.domain.model.OpponentStatus;
-import com.joutio.bff.room.domain.model.PlayableTopic;
-import com.joutio.bff.room.domain.model.RematchSource;
-import com.joutio.bff.account.domain.model.SessionPlayer;
-import com.joutio.matchmaking.domain.identifier.GameIdentifier;
-import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
-import com.joutio.matchmaking.domain.identifier.TopicIdentifier;
-import com.joutio.matchmaking.domain.model.TopicLanguageCoverage;
+import com.joutio.bff.room.domain.command.DuelistCommand;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-/** Ce qu'une création de duel lit chez les propriétaires : le duelliste, son adversaire, le sujet, la partie d'origine. */
+/** Le duelliste, chargé chez les propriétaires de ses données pour juger une commande. */
 @SecondaryPort
 public interface DuelistPort {
 
-    /** Le duelliste (le joueur connecté, avec son Premium), ses lectures faites en parallèle. */
-    CompletableFuture<Duelist> duelist(SessionPlayer player);
-
-    /** Le compte et le profil de l'adversaire d'un défi. */
-    CompletableFuture<OpponentStatus> opponent(PlayerIdentifier opponentId);
-
-    CompletableFuture<PlayableTopic> topic(TopicIdentifier topicId);
-
-    /** Les questions approuvées du sujet par combinaison de langues. */
-    CompletableFuture<TopicLanguageCoverage> coverage(TopicIdentifier topicId);
-
-    /** La partie d'origine d'une revanche ; vide tant que game ne l'a pas projetée. */
-    CompletableFuture<Optional<RematchSource>> rematchSource(GameIdentifier gameId);
+    /**
+     * Le duelliste de la commande (le joueur connecté, avec son Premium) et ce qu'elle vise : le sujet, l'adversaire et
+     * la partie d'origine d'un défi, la couverture du sujet d'une recherche ; lectures faites en parallèle.
+     */
+    CompletableFuture<Duelist> duelist(DuelistCommand command);
 }

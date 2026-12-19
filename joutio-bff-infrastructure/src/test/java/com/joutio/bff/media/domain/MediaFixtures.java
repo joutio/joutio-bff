@@ -49,6 +49,7 @@ public final class MediaFixtures {
 
     public static MediaAsset asset(String objectKey) {
         return MediaAsset.restore(MediaAssetIdentifier.random(),
+                0,
                 UPLOADER,
                 new MediaObjectKey(objectKey),
                 new MediaUrl(PUBLIC_BASE + objectKey),

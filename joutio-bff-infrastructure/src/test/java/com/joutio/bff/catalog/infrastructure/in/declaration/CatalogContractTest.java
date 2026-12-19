@@ -1,6 +1,7 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.joutio.bff.account.application.port.in.AwaitAccountDeletionUseCase;
 import com.joutio.bff.account.application.port.in.ConfirmAccountDeletionUseCase;
 import com.joutio.bff.catalog.application.service.TestQueries;
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
@@ -21,13 +22,16 @@ import com.joutio.bff.room.application.port.in.CreateChallengeUseCase;
 import com.joutio.bff.room.application.port.in.CreateSharedRoomUseCase;
 import com.joutio.bff.room.application.port.in.EnterMatchmakingUseCase;
 import com.joutio.bff.topic.application.port.in.BrowseTopicsUseCase;
-import com.joutio.bff.topic.application.port.in.CheckTopicQuotaUseCase;
 import com.joutio.bff.topic.application.port.in.CountTopicFacetsUseCase;
 import com.joutio.bff.topic.application.port.in.CreateQuestionUseCase;
 import com.joutio.bff.topic.application.port.in.CreateTopicUseCase;
+import com.joutio.bff.topic.application.port.in.EditQuestionUseCase;
+import com.joutio.bff.topic.application.port.in.EditTopicUseCase;
 import com.joutio.bff.topic.application.port.in.ListEditorQuestionsUseCase;
-import com.joutio.bff.topic.application.port.in.PrepareRequesterUseCase;
+import com.joutio.bff.topic.application.port.in.PublishTopicUseCase;
 import com.joutio.bff.topic.application.port.in.ReadMemberPremiumUseCase;
+import com.joutio.bff.topic.application.port.in.ReadRequesterUseCase;
+import com.joutio.bff.topic.application.port.in.ReturnQuestionUseCase;
 import com.joutio.bff.topic.application.port.in.SuggestTopicsAndPlayersUseCase;
 import io.swagger.v3.core.util.Json;
 import org.junit.jupiter.api.Test;
@@ -35,6 +39,7 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,9 +66,12 @@ class CatalogContractTest {
         try (var context = new AnnotationConfigApplicationContext()) {
             // Les cas d'usage des préparations ne servent pas à décrire le contrat.
             List<Class<?>> useCases = List.of(
-                    PrepareRequesterUseCase.class,
+                    ReadRequesterUseCase.class,
                     ReadMemberPremiumUseCase.class,
-                    CheckTopicQuotaUseCase.class,
+                    PublishTopicUseCase.class,
+                    EditTopicUseCase.class,
+                    EditQuestionUseCase.class,
+                    ReturnQuestionUseCase.class,
                     CreateTopicUseCase.class,
                     CreateQuestionUseCase.class,
                     CreateChallengeUseCase.class,
@@ -80,6 +88,7 @@ class CatalogContractTest {
                     ReadTopicLeaderboardUseCase.class,
                     ReadTopicRankUseCase.class,
                     ConfirmAccountDeletionUseCase.class,
+                    AwaitAccountDeletionUseCase.class,
                     ReportQuestionUseCase.class,
                     ReportPlayerUseCase.class,
                     LocateQuestionReportUseCase.class,
@@ -88,6 +97,7 @@ class CatalogContractTest {
             for (Class<?> useCase : useCases) {
                 register(context, useCase);
             }
+            context.registerBean(Clock.class, Clock::systemUTC);
             context.scan(getClass().getPackageName(),
                     "com.joutio.bff.report.infrastructure.in.declaration",
                     "com.joutio.bff.moderation.infrastructure.in.declaration");

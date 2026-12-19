@@ -1,7 +1,9 @@
 package com.joutio.bff.share.application.service;
 
-import com.joutio.bff.share.domain.model.ShareDefaultImage;
 import com.joutio.bff.share.application.port.out.ShareContentPort;
+import com.joutio.bff.share.domain.model.ReadProfileSharePageQuery;
+import com.joutio.bff.share.domain.model.ReadTopicSharePageQuery;
+import com.joutio.bff.share.domain.model.ShareDefaultImage;
 import com.joutio.bff.share.domain.query.SharePage;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
@@ -33,16 +35,17 @@ class SharePageProfileTest {
 
     private static final UserIdentifier USER = new UserIdentifier("u1");
     private static final TopicIdentifier TOPIC = new TopicIdentifier("t1");
+    private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
+    private static final ReadProfileSharePageQuery PROFILE = new ReadProfileSharePageQuery(USER, NOW);
 
     private final ShareContentPort content = mock(ShareContentPort.class);
-    private final SharePageService pages = new SharePageService(content,
-            new ShareDefaultImage("og.png"));
+    private final SharePageService pages = new SharePageService(content, new ShareDefaultImage("og.png"));
 
     @Test
     void activePlayer_isShownWithPseudonymAndBio() {
         stub(status(AccountStatus.ACTIVE, null), profile("Nadia", "Quiz addict"));
 
-        SharePage page = pages.profile(USER).join();
+        SharePage page = pages.profile(PROFILE).join();
 
         assertThat(page.title()).isEqualTo("Nadia te défie sur Joutio");
         assertThat(page.description()).isEqualTo("Quiz addict");
@@ -51,16 +54,23 @@ class SharePageProfileTest {
 
     @Test
     void suspendedPlayer_givesTheGenericPage() {
-        stub(status(AccountStatus.SUSPENDED, Instant.now().plusSeconds(3600)), profile("Nadia", null));
+        stub(status(AccountStatus.SUSPENDED, NOW.plusSeconds(3600)), profile("Nadia", null));
 
-        assertThat(pages.profile(USER).join().title()).isEqualTo("Joutio");
+        assertThat(pages.profile(PROFILE).join().title()).isEqualTo("Joutio");
+    }
+
+    @Test
+    void anExpiredSuspension_showsThePlayerAgain() {
+        stub(status(AccountStatus.SUSPENDED, NOW.minusSeconds(1)), profile("Nadia", null));
+
+        assertThat(pages.profile(PROFILE).join().title()).isEqualTo("Nadia te défie sur Joutio");
     }
 
     @Test
     void unknownPlayer_givesTheGenericPage() {
         stub(status(AccountStatus.ACTIVE, null), null);
 
-        assertThat(pages.profile(USER).join().title()).isEqualTo("Joutio");
+        assertThat(pages.profile(PROFILE).join().title()).isEqualTo("Joutio");
     }
 
     @Test
@@ -69,11 +79,11 @@ class SharePageProfileTest {
         Topic published = topic(TopicStatus.PUBLISHED);
         when(content.topic(TOPIC))
                 .thenReturn(CompletableFuture.completedFuture(draft));
-        assertThat(pages.topic(TOPIC).join().appPath()).isEqualTo("/topics");
+        assertThat(pages.topic(new ReadTopicSharePageQuery(TOPIC)).join().appPath()).isEqualTo("/topics");
 
         when(content.topic(TOPIC))
                 .thenReturn(CompletableFuture.completedFuture(published));
-        assertThat(pages.topic(TOPIC).join().title()).isEqualTo("Histoire sur Joutio : viens me défier !");
+        assertThat(pages.topic(new ReadTopicSharePageQuery(TOPIC)).join().title()).isEqualTo("Histoire sur Joutio : viens me défier !");
     }
 
     private static UserStatus status(AccountStatus status, @Nullable Instant suspendedUntil) {

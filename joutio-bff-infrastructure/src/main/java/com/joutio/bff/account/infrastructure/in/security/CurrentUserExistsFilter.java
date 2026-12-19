@@ -1,10 +1,11 @@
 package com.joutio.bff.account.infrastructure.in.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.account.domain.model.ResolveSessionPlayerQuery;
 import com.joutio.bff.account.domain.model.SessionCredentials;
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.account.domain.model.SessionStanding;
-import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.bff.account.infrastructure.in.security.response.AccountSuspendedProblem;
 import com.joutio.bff.account.infrastructure.in.security.response.UnknownUserProblem;
 import com.joutio.microservice.MicroserviceProperties;
@@ -26,6 +27,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -60,11 +62,14 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
     private final ResolveSessionPlayerUseCase sessionPlayers;
     private final ObjectMapper objectMapper;
     private final CorsConfiguration corsConfiguration;
+    private final Clock clock;
 
     public CurrentUserExistsFilter(ResolveSessionPlayerUseCase sessionPlayers,
                                    ObjectMapper objectMapper,
-                                   MicroserviceProperties properties) {
+                                   MicroserviceProperties properties,
+                                   Clock clock) {
         this.sessionPlayers = sessionPlayers;
+        this.clock = clock;
         this.objectMapper = objectMapper;
         this.corsConfiguration = corsConfiguration(properties);
     }
@@ -97,7 +102,7 @@ public class CurrentUserExistsFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        CompletableFuture<SessionPlayer> player = sessionPlayers.resolve(credentials.get());
+        CompletableFuture<SessionPlayer> player = sessionPlayers.resolve(new ResolveSessionPlayerQuery(credentials.get(), clock.instant()));
         if (player.isDone()) {
             SessionPlayer resolved = player.join();
             if (resolved.allowed()) {

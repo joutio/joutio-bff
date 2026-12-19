@@ -61,19 +61,19 @@ class SessionServiceTest {
     @Test
     void a_command_is_saved_then_its_events_are_published_and_the_player_returned() {
         PlayerIdentifier player = service.open(new OpenSessionCommand(U1, S1, POD1, NOW));
-        service.subscribe(new SubscribeChannelCommand(U1, S1, SUB, ROOM));
+        service.subscribe(new SubscribeChannelCommand(U1, S1, SUB, ROOM, NOW));
 
         assertThat(player).isEqualTo(U1);
         assertThat(published).containsExactly(
                 new SessionOpenedEvent(U1, S1, POD1, NOW, 1),
-                new ChannelSubscribedEvent(U1, S1, SUB, ROOM, false));
+                new ChannelSubscribedEvent(U1, S1, SUB, ROOM, NOW, false));
         assertThat(sessions.saves).isEqualTo(2);
         assertThat(service.isSubscribed(new CheckChannelSubscriptionQuery(U1, ROOM))).isTrue();
     }
 
     @Test
     void a_command_without_effect_saves_and_publishes_nothing() {
-        service.unsubscribe(new UnsubscribeChannelCommand(U1, S1, SUB));
+        service.unsubscribe(new UnsubscribeChannelCommand(U1, S1, SUB, NOW));
 
         assertThat(sessions.saves).isZero();
         assertThat(published).isEmpty();

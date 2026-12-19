@@ -1,5 +1,7 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.topic;
 
+import com.joutio.bff.account.TestSessions;
+import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.catalog.domain.declaration.Access;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.AddTopicMemberRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.ApproveQuestionRequest;
@@ -7,11 +9,9 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.Questi
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.QuestionContentInput;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateQuestionContentRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicNameRequest;
-import com.joutio.bff.account.TestSessions;
-import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.topic.FakeAuthorPort;
-import com.joutio.bff.topic.application.service.RequesterService;
-import com.joutio.bff.topic.application.service.TopicQuotaService;
+import com.joutio.bff.topic.application.service.AuthorService;
+import com.joutio.bff.topic.application.service.MemberPremiumService;
 import com.joutio.bff.topic.domain.model.TopicPlan;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.theme.domain.command.QuestionCommand;
@@ -35,8 +35,10 @@ class TopicCatalogTest {
 
     private final TopicCatalog catalog = new TopicCatalog();
     private final FakeAuthorPort authors = new FakeAuthorPort();
-    private final RequesterService requesters = new RequesterService(authors);
-    private final TopicQuotaService quotas = new TopicQuotaService(authors);
+    private final AuthorService requesters = new AuthorService(authors);
+    private final AuthorService quotas = requesters;
+    private final MemberPremiumService memberPremium =
+            new MemberPremiumService(_ -> CompletableFuture.completedFuture(false));
 
     @Test
     void updateTopicName_carriesTheNameAndThePreparedPremium() {
@@ -52,7 +54,7 @@ class TopicCatalogTest {
 
     @Test
     void addTopicMember_preparesThePremiumOfBothPlayers() {
-        Object command = catalog.addTopicMember(requesters, requesters)
+        Object command = catalog.addTopicMember(requesters, memberPremium)
                 .command(TestSessions.premium("owner"), new AddTopicMemberRequest("t1", "member", TopicTeamRole.ADMIN))
                 .toCompletableFuture()
                 .join();

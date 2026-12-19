@@ -31,7 +31,8 @@ public final class AggregateCommandLoop<A extends AggregateRoot<A, I>, I extends
     private final Consumer<E> publish;
 
     /**
-     * @param load          l'agrégat enregistré, ou un agrégat neuf s'il ne l'a jamais été
+     * @param load          l'agrégat enregistré ; s'il ne l'a jamais été, un agrégat neuf ou le problème de son
+     *                      absence
      * @param save          l'enregistrement, qui contrôle la version chargée
      * @param pendingEvents les événements produits depuis le chargement
      * @param publish       la publication d'un événement
@@ -44,6 +45,16 @@ public final class AggregateCommandLoop<A extends AggregateRoot<A, I>, I extends
         this.save = save;
         this.pendingEvents = pendingEvents;
         this.publish = publish;
+    }
+
+    /**
+     * Enregistre un agrégat que sa fabrique vient de créer, publie ses événements et rend son identifiant. Une création
+     * ne se rejoue pas : son identifiant est neuf, un conflit est une erreur.
+     */
+    public I create(A created) {
+        save.accept(created);
+        pendingEvents.apply(created).forEach(publish);
+        return created.getId();
     }
 
     /** Fait traiter une commande par l'agrégat {@code id} et rend son identifiant. */

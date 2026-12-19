@@ -1,6 +1,6 @@
 package com.joutio.bff.player.application.port.in;
 
-import com.joutio.bff.player.domain.command.EquipTitleCommand;
+import com.joutio.bff.player.domain.command.ProfileCustomizationCommand.EquipTitleCommand;
 import com.joutio.player.domain.command.PlayerProfileCommand.UpdatePlayerEquippedTitleCommand;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 

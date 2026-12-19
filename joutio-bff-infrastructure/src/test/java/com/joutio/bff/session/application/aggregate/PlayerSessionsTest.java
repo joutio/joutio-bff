@@ -75,8 +75,8 @@ class PlayerSessionsTest {
         sessions.handle(subscribe(S2, SUB1, ROOM));
 
         assertThat(events(ChannelSubscribedEvent.class)).containsExactly(
-                new ChannelSubscribedEvent(PLAYER, S1, SUB1, ROOM, false),
-                new ChannelSubscribedEvent(PLAYER, S2, SUB1, ROOM, true));
+                new ChannelSubscribedEvent(PLAYER, S1, SUB1, ROOM, T0, false),
+                new ChannelSubscribedEvent(PLAYER, S2, SUB1, ROOM, T0, true));
         assertThat(sessions.holds(ROOM)).isTrue();
     }
 
@@ -102,8 +102,8 @@ class PlayerSessionsTest {
         sessions.handle(unsubscribe(S1, SUB2));
 
         assertThat(events(ChannelUnsubscribedEvent.class)).containsExactly(
-                new ChannelUnsubscribedEvent(PLAYER, S1, SUB1, ROOM, true),
-                new ChannelUnsubscribedEvent(PLAYER, S1, SUB2, ROOM, false));
+                new ChannelUnsubscribedEvent(PLAYER, S1, SUB1, ROOM, T0, true),
+                new ChannelUnsubscribedEvent(PLAYER, S1, SUB2, ROOM, T0, false));
         assertThat(sessions.holds(ROOM)).isFalse();
     }
 
@@ -189,12 +189,12 @@ class PlayerSessionsTest {
     private static SubscribeChannelCommand subscribe(SessionIdentifier sessionId,
                                                      SubscriptionIdentifier subscriptionId,
                                                      SessionChannel channel) {
-        return new SubscribeChannelCommand(PLAYER, sessionId, subscriptionId, channel);
+        return new SubscribeChannelCommand(PLAYER, sessionId, subscriptionId, channel, T0);
     }
 
     private static UnsubscribeChannelCommand unsubscribe(SessionIdentifier sessionId,
                                                          SubscriptionIdentifier subscriptionId) {
-        return new UnsubscribeChannelCommand(PLAYER, sessionId, subscriptionId);
+        return new UnsubscribeChannelCommand(PLAYER, sessionId, subscriptionId, T0);
     }
 
     private <E extends PlayerSessionsEvent> List<E> events(Class<E> type) {

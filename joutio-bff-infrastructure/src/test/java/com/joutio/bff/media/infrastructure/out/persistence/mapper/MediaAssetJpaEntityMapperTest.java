@@ -24,6 +24,7 @@ class MediaAssetJpaEntityMapperTest {
     void an_image_without_rights_declaration_survives_the_round_trip() {
         MediaAsset declared = asset("uploads/a.jpg");
         MediaAsset undeclared = MediaAsset.restore(declared.getId(),
+                0,
                 declared.uploadedBy(),
                 declared.objectKey(),
                 declared.url(),

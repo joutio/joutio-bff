@@ -13,9 +13,6 @@ public record ContentNoticeDecision(
         Instant decidedAt) implements ValueObject {
 
     public ContentNoticeDecision {
-        ContentNoticeRules.present(outcome, "outcome");
         reason = ContentNoticeRules.required(reason, "reason");
-        ContentNoticeRules.present(decidedBy, "decidedBy");
-        ContentNoticeRules.present(decidedAt, "decidedAt");
     }
 }

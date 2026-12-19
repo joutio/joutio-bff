@@ -1,12 +1,15 @@
 package com.joutio.bff.moderation.infrastructure.in.api;
 
-import com.joutio.bff.media.application.service.MediaAdminService;
-import com.joutio.bff.media.domain.command.DeleteMediaAssetCommand;
+import com.joutio.bff.media.application.service.MediaAssetService;
 import com.joutio.bff.media.domain.command.DeleteMediaObjectCommand;
+import com.joutio.bff.media.domain.command.MediaAssetCommand.DeleteMediaAssetCommand;
+import com.joutio.bff.media.domain.command.PurgeMediaOrphansCommand;
 import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
+import com.joutio.bff.media.domain.model.ListMediaObjectsQuery;
 import com.joutio.bff.media.domain.model.MediaObjectCursor;
 import com.joutio.bff.media.domain.model.MediaObjectKey;
 import com.joutio.bff.media.domain.model.MediaOrigin;
+import com.joutio.bff.media.domain.model.ReadMediaUsageQuery;
 import com.joutio.bff.media.domain.query.AdminMediaDeleteResult;
 import com.joutio.bff.media.domain.query.AdminMediaObject;
 import com.joutio.bff.media.domain.query.AdminMediaObjects;
@@ -43,19 +46,19 @@ class MediaAdminControllerTest {
 
     private static final String KEY = "uploads/a.jpg";
 
-    private final MediaAdminService mediaAdminService = mock(MediaAdminService.class);
+    private final MediaAssetService mediaAssetService = mock(MediaAssetService.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new MediaAdminController(mediaAdminService,
-                        mediaAdminService,
-                        mediaAdminService,
-                        mediaAdminService,
-                        mediaAdminService,
-                        mediaAdminService,
-                        mediaAdminService))
+                .standaloneSetup(new MediaAdminController(mediaAssetService,
+                        mediaAssetService,
+                        mediaAssetService,
+                        mediaAssetService,
+                        mediaAssetService,
+                        mediaAssetService,
+                        mediaAssetService))
                 .setControllerAdvice(new BffProblemExceptionHandler())
                 .build();
     }
@@ -64,7 +67,7 @@ class MediaAdminControllerTest {
     void objects_forwards_filters_and_returns_page() throws Exception {
         AdminMediaObject object = new AdminMediaObject(KEY, "UPLOAD", "https://media.test/" + KEY,
                 100, Instant.parse("2026-10-13T08:00:00Z"), 1, List.of("user-1"), 2L);
-        when(mediaAdminService.list(MediaOrigin.SEED, "cover", new MediaObjectCursor("cursor-1"), 10))
+        when(mediaAssetService.list(ListMediaObjectsQuery.of(MediaOrigin.SEED, "cover", new MediaObjectCursor("cursor-1"), 10)))
                 .thenReturn(CompletableFuture.completedFuture(new AdminMediaObjects(List.of(object), null)));
 
         MvcResult result = mockMvc.perform(get("/api/admin/media/objects")
@@ -90,7 +93,7 @@ class MediaAdminControllerTest {
 
     @Test
     void stats_returns_aggregates() throws Exception {
-        when(mediaAdminService.stats()).thenReturn(new AdminMediaStats(
+        when(mediaAssetService.stats()).thenReturn(new AdminMediaStats(
                 List.of(new AdminMediaStats.BucketStats("UPLOAD", 2, 300)),
                 new AdminMediaStats.AssetStats(2, 300, 1), 1, 50, 0, false));
 
@@ -110,7 +113,7 @@ class MediaAdminControllerTest {
 
     @Test
     void orphans_returns_both_directions() throws Exception {
-        when(mediaAdminService.orphans()).thenReturn(new AdminMediaOrphans(List.of(), List.of()));
+        when(mediaAssetService.orphans()).thenReturn(new AdminMediaOrphans(List.of(), List.of()));
 
         mockMvc.perform(get("/api/admin/media/orphans"))
                 .andExpect(status().isOk())
@@ -120,7 +123,7 @@ class MediaAdminControllerTest {
 
     @Test
     void usage_returns_page() throws Exception {
-        when(mediaAdminService.usage(0, 50))
+        when(mediaAssetService.usage(ReadMediaUsageQuery.of(0, 50)))
                 .thenReturn(AdminMediaUsagePage.of(List.of(new AdminMediaUsage("user-1", 2, 300)), 0, 50, 1));
 
         mockMvc.perform(get("/api/admin/media/usage"))
@@ -138,7 +141,7 @@ class MediaAdminControllerTest {
 
     @Test
     void delete_object_forwards_key_and_force() throws Exception {
-        when(mediaAdminService.delete(new DeleteMediaObjectCommand(new MediaObjectKey(KEY), true)))
+        when(mediaAssetService.delete(new DeleteMediaObjectCommand(new MediaObjectKey(KEY), true)))
                 .thenReturn(CompletableFuture.completedFuture(new AdminMediaDeleteResult(1, 2)));
 
         MvcResult result = mockMvc.perform(delete("/api/admin/media/objects")
@@ -155,7 +158,7 @@ class MediaAdminControllerTest {
 
     @Test
     void delete_object_maps_referenced_conflict_to_409() throws Exception {
-        when(mediaAdminService.delete(new DeleteMediaObjectCommand(new MediaObjectKey(KEY), false)))
+        when(mediaAssetService.delete(new DeleteMediaObjectCommand(new MediaObjectKey(KEY), false)))
                 .thenReturn(CompletableFuture.failedFuture(BffError.MEDIA_OBJECT_REFERENCED.problem()
                         .with("objectKey", KEY)
                         .with("references", 3)));
@@ -172,7 +175,7 @@ class MediaAdminControllerTest {
     @Test
     void delete_asset_maps_unknown_to_404() throws Exception {
         UUID mediaId = UUID.randomUUID();
-        when(mediaAdminService.delete(new DeleteMediaAssetCommand(new MediaAssetIdentifier(mediaId))))
+        when(mediaAssetService.delete(new DeleteMediaAssetCommand(new MediaAssetIdentifier(mediaId))))
                 .thenThrow(BffError.MEDIA_NOT_FOUND.problem().with("mediaId", mediaId.toString()));
 
         mockMvc.perform(delete("/api/admin/media/assets/{mediaId}", mediaId))
@@ -181,7 +184,7 @@ class MediaAdminControllerTest {
 
     @Test
     void purge_orphans_returns_report() throws Exception {
-        when(mediaAdminService.purgeOrphans())
+        when(mediaAssetService.purgeOrphans(new PurgeMediaOrphansCommand()))
                 .thenReturn(CompletableFuture.completedFuture(new AdminMediaPurge(1, 1, 2)));
 
         MvcResult result = mockMvc.perform(post("/api/admin/media/purge-orphans"))
@@ -191,6 +194,6 @@ class MediaAdminControllerTest {
         mockMvc.perform(asyncDispatch(result))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.skippedReferenced").value(2));
-        verify(mediaAdminService).purgeOrphans();
+        verify(mediaAssetService).purgeOrphans(new PurgeMediaOrphansCommand());
     }
 }

@@ -1,10 +1,13 @@
 package com.joutio.bff.account.application.service;
 
-import com.joutio.bff.account.domain.command.ConfirmAccountDeletionCommand;
+import com.joutio.bff.account.application.port.in.AwaitAccountDeletionUseCase;
 import com.joutio.bff.account.application.port.in.ConfirmAccountDeletionUseCase;
 import com.joutio.bff.account.application.port.in.RequestAccountDeletionCodeUseCase;
 import com.joutio.bff.account.application.port.out.IdentityAccountPort;
 import com.joutio.bff.account.application.port.out.IdentityAuthPort;
+import com.joutio.bff.account.domain.command.ConfirmAccountDeletionCommand;
+import com.joutio.bff.account.domain.command.RequestAccountDeletionCodeCommand;
+import com.joutio.bff.account.domain.model.AwaitAccountDeletionQuery;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.exception.UserProblems;
@@ -19,7 +22,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -30,11 +32,14 @@ import java.util.concurrent.TimeUnit;
  * le nettoyage via l'événement {@code UserAccountDeletedEvent}.
  */
 @Service
-public class AccountDeletionService implements RequestAccountDeletionCodeUseCase, ConfirmAccountDeletionUseCase {
+public class AccountDeletionService implements RequestAccountDeletionCodeUseCase,
+        ConfirmAccountDeletionUseCase,
+        AwaitAccountDeletionUseCase {
 
     private static final Logger logger = LoggerFactory.getLogger(AccountDeletionService.class);
-    private static final Duration DELETION_WAIT = Duration.ofSeconds(5);
     private static final Duration POLL = Duration.ofMillis(100);
+    /** Relectures du statut, toutes les {@code POLL}, pendant 5 s au plus. */
+    private static final int MAX_POLLS = 50;
 
     private final IdentityAuthPort identityAuth;
     private final IdentityAccountPort identityAccounts;
@@ -45,8 +50,8 @@ public class AccountDeletionService implements RequestAccountDeletionCodeUseCase
     }
 
     @Override
-    public CompletableFuture<Void> requestDeletionCode(UserIdentifier userId) {
-        return email(userId).thenCompose(email -> {
+    public CompletableFuture<Void> requestDeletionCode(RequestAccountDeletionCodeCommand command) {
+        return email(command.userId()).thenCompose(email -> {
             if (email == null) {
                 return CompletableFuture.completedFuture(null);
             }
@@ -66,35 +71,35 @@ public class AccountDeletionService implements RequestAccountDeletionCodeUseCase
                 .thenApply(_ -> new UserCommand.DeleteAccountCommand(
                         command.userId(),
                         new AccountDeletionIdentifier(UUID.randomUUID().toString()),
-                        Instant.now()));
+                        command.at()));
     }
 
     @Override
-    public CompletableFuture<Void> awaitDeleted(UserIdentifier userId) {
-        return awaitDeletionProjected(userId, System.nanoTime() + DELETION_WAIT.toNanos());
+    public CompletableFuture<Void> awaitDeleted(AwaitAccountDeletionQuery query) {
+        return awaitDeletionProjected(query.userId(), MAX_POLLS);
     }
 
     private CompletableFuture<@Nullable EmailAddress> email(UserIdentifier userId) {
         return account(userId).thenApply(UserAccount::email);
     }
 
-    /** Relit le statut toutes les {@code POLL} jusqu'à {@code DELETED} ou l'échéance, sans bloquer de thread. */
-    private CompletableFuture<Void> awaitDeletionProjected(UserIdentifier userId, long deadline) {
+    /** Relit le statut toutes les {@code POLL} jusqu'à {@code DELETED} ou la dernière relecture, sans bloquer de thread. */
+    private CompletableFuture<Void> awaitDeletionProjected(UserIdentifier userId, int pollsLeft) {
         return account(userId)
                 .handle((account, failure) -> failure == null && account.status() == AccountStatus.DELETED)
                 .thenCompose(deleted -> {
                     if (deleted) {
                         return CompletableFuture.completedFuture(null);
                     }
-                    if (System.nanoTime() >= deadline) {
+                    if (pollsLeft == 0) {
                         logger.warn("Account deletion projection not observed within {} ms for user {}",
-                                DELETION_WAIT.toMillis(),
+                                POLL.multipliedBy(MAX_POLLS).toMillis(),
                                 userId.value());
                         return CompletableFuture.completedFuture(null);
                     }
                     return CompletableFuture.supplyAsync(() -> null,
                                     CompletableFuture.delayedExecutor(POLL.toMillis(), TimeUnit.MILLISECONDS))
-                            .thenCompose(_ -> awaitDeletionProjected(userId, deadline));
+                            .thenCompose(_ -> awaitDeletionProjected(userId, pollsLeft - 1));
                 });
     }
 

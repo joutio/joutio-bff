@@ -3,7 +3,7 @@ package com.joutio.bff.player.application.service;
 import com.joutio.bff.player.application.port.in.CheckPlayerBlockUseCase;
 import com.joutio.bff.player.application.port.out.PlayerBlockPort;
 import com.joutio.bff.player.domain.model.BlockRelations;
-import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.bff.player.domain.model.CheckPlayerBlockQuery;
 import org.jmolecules.ddd.annotation.Service;
 
 import java.util.concurrent.CompletableFuture;
@@ -22,7 +22,8 @@ public class PlayerBlockService implements CheckPlayerBlockUseCase {
     }
 
     @Override
-    public CompletableFuture<Void> requireNotBlocked(PlayerIdentifier playerId, PlayerIdentifier otherId) {
-        return blocks.blockRelations(playerId).thenAccept(relations -> relations.requireNotBlockedWith(otherId));
+    public CompletableFuture<Void> requireNotBlocked(CheckPlayerBlockQuery query) {
+        return blocks.blockRelations(query.playerId())
+                .thenAccept(relations -> relations.requireNotBlockedWith(query.otherId()));
     }
 }

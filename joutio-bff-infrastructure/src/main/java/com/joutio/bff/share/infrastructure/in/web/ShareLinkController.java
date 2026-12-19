@@ -1,6 +1,11 @@
 package com.joutio.bff.share.infrastructure.in.web;
 
-import com.joutio.bff.share.application.port.in.ReadSharePageUseCase;
+import com.joutio.bff.share.application.port.in.ReadProfileSharePageUseCase;
+import com.joutio.bff.share.application.port.in.ReadRoomSharePageUseCase;
+import com.joutio.bff.share.application.port.in.ReadTopicSharePageUseCase;
+import com.joutio.bff.share.domain.model.ReadProfileSharePageQuery;
+import com.joutio.bff.share.domain.model.ReadRoomSharePageQuery;
+import com.joutio.bff.share.domain.model.ReadTopicSharePageQuery;
 import com.joutio.bff.share.domain.query.SharePage;
 import com.joutio.bff.share.infrastructure.config.ShareProperties;
 import com.joutio.bff.share.infrastructure.in.web.response.AppleAppSiteAssociation;
@@ -17,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -43,13 +49,23 @@ public class ShareLinkController {
     private static final CacheControl PUBLIC_FIVE_MINUTES = CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic();
     private static final CacheControl ONE_HOUR = CacheControl.maxAge(Duration.ofHours(1));
 
-    private final ReadSharePageUseCase readSharePage;
+    private final ReadProfileSharePageUseCase profiles;
+    private final ReadTopicSharePageUseCase topics;
+    private final ReadRoomSharePageUseCase rooms;
     private final ShareProperties properties;
     private final SharePageRenderer renderer;
+    private final Clock clock;
 
-    public ShareLinkController(ReadSharePageUseCase readSharePage, ShareProperties properties) {
-        this.readSharePage = readSharePage;
+    public ShareLinkController(ReadProfileSharePageUseCase profiles,
+                               ReadTopicSharePageUseCase topics,
+                               ReadRoomSharePageUseCase rooms,
+                               ShareProperties properties,
+                               Clock clock) {
+        this.profiles = profiles;
+        this.topics = topics;
+        this.rooms = rooms;
         this.properties = properties;
+        this.clock = clock;
         this.renderer = new SharePageRenderer(properties);
     }
 
@@ -57,7 +73,7 @@ public class ShareLinkController {
     public CompletableFuture<ResponseEntity<String>> profile(@PathVariable String userId) {
         return render(userId,
                 "p",
-                id -> readSharePage.profile(new UserIdentifier(id)),
+                id -> profiles.profile(new ReadProfileSharePageQuery(new UserIdentifier(id), clock.instant())),
                 PUBLIC_FIVE_MINUTES);
     }
 
@@ -65,7 +81,7 @@ public class ShareLinkController {
     public CompletableFuture<ResponseEntity<String>> topic(@PathVariable String topicId) {
         return render(topicId,
                 "t",
-                id -> readSharePage.topic(new TopicIdentifier(id)),
+                id -> topics.topic(new ReadTopicSharePageQuery(new TopicIdentifier(id))),
                 PUBLIC_FIVE_MINUTES);
     }
 
@@ -74,7 +90,7 @@ public class ShareLinkController {
     public CompletableFuture<ResponseEntity<String>> room(@PathVariable String roomId) {
         return render(roomId,
                 "j",
-                id -> readSharePage.room(new RoomIdentifier(id)),
+                id -> rooms.room(new ReadRoomSharePageQuery(new RoomIdentifier(id))),
                 CacheControl.noCache());
     }
 

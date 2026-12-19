@@ -1,8 +1,9 @@
 package com.joutio.bff.leaderboard.application.service;
 
-import com.joutio.bff.leaderboard.domain.model.LeaderboardScope;
 import com.joutio.bff.leaderboard.application.port.in.ResolveLeaderboardScopeUseCase;
 import com.joutio.bff.leaderboard.application.port.out.LeaderboardReaderPort;
+import com.joutio.bff.leaderboard.domain.model.LeaderboardScope;
+import com.joutio.bff.leaderboard.domain.model.ResolveLeaderboardScopeQuery;
 import com.joutio.leaderboard.domain.identifier.PlayerIdentifier;
 import org.jmolecules.ddd.annotation.Service;
 
@@ -28,12 +29,12 @@ public class LeaderboardScopeService implements ResolveLeaderboardScopeUseCase {
     }
 
     @Override
-    public CompletableFuture<com.joutio.leaderboard.domain.model.LeaderboardScope> resolve(LeaderboardScope scope,
-                                                                                         PlayerIdentifier readerId) {
-        return switch (scope) {
+    public CompletableFuture<com.joutio.leaderboard.domain.model.LeaderboardScope> resolve(
+            ResolveLeaderboardScopeQuery query) {
+        return switch (query.scope()) {
             case WORLD -> CompletableFuture.completedFuture(com.joutio.leaderboard.domain.model.LeaderboardScope.world());
-            case FOLLOWING -> following(readerId);
-            case COUNTRY -> country(readerId);
+            case FOLLOWING -> following(query.readerId());
+            case COUNTRY -> country(query.readerId());
         };
     }
 

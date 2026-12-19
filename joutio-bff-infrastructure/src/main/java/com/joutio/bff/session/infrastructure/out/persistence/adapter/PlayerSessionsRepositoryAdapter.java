@@ -13,7 +13,6 @@ import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.shared.domain.exception.BffProblem;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
@@ -43,17 +42,10 @@ public class PlayerSessionsRepositoryAdapter implements Sessions {
     private final TransactionTemplate transactions;
     private final Clock clock;
 
-    @Autowired
     public PlayerSessionsRepositoryAdapter(PlayerSessionsJpaRepository roots,
                                            PlayerSessionJpaRepository sessions,
-                                           TransactionTemplate transactions) {
-        this(roots, sessions, transactions, Clock.systemUTC());
-    }
-
-    PlayerSessionsRepositoryAdapter(PlayerSessionsJpaRepository roots,
-                                    PlayerSessionJpaRepository sessions,
-                                    TransactionTemplate transactions,
-                                    Clock clock) {
+                                           TransactionTemplate transactions,
+                                           Clock clock) {
         this.roots = roots;
         this.sessions = sessions;
         this.transactions = transactions;

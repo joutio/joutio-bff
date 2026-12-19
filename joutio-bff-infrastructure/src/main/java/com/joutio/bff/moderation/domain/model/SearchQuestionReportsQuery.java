@@ -25,11 +25,6 @@ public record SearchQuestionReportsQuery(QuestionReportQueue queue,
 
     private static final int DEFAULT_SIZE = 20;
 
-    public SearchQuestionReportsQuery {
-        Objects.requireNonNull(queue);
-        Objects.requireNonNull(sort);
-    }
-
     /** La file demandée ; les paramètres absents prennent leur valeur par défaut. */
     public static SearchQuestionReportsQuery of(@Nullable QuestionReportQueue queue,
                                                 @Nullable String topicId,

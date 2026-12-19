@@ -67,7 +67,7 @@ class PlayerSessionsRepositoryAdapterTest {
         when(sessions.findByPlayerId("u1")).thenReturn(List.of());
         PlayerSessions aggregate = PlayerSessions.empty(PLAYER);
         aggregate.handle(new OpenSessionCommand(PLAYER, S1, POD1, NOW));
-        aggregate.handle(new SubscribeChannelCommand(PLAYER, S1, new SubscriptionIdentifier("sub-1"), ROOM));
+        aggregate.handle(new SubscribeChannelCommand(PLAYER, S1, new SubscriptionIdentifier("sub-1"), ROOM, NOW));
 
         adapter.save(aggregate);
 

@@ -1,6 +1,6 @@
 package com.joutio.bff.topic.application.port.in;
 
-import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.bff.topic.domain.model.ReadMemberPremiumQuery;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
 import java.util.concurrent.CompletableFuture;
@@ -10,5 +10,5 @@ import java.util.concurrent.CompletableFuture;
 public interface ReadMemberPremiumUseCase {
 
     /** Le Premium effectif du joueur, tel qu'identity le juge, lu sans bloquer. */
-    CompletableFuture<Boolean> premium(UserIdentifier memberId);
+    CompletableFuture<Boolean> premium(ReadMemberPremiumQuery query);
 }

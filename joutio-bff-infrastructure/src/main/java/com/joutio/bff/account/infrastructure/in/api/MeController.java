@@ -1,6 +1,7 @@
 package com.joutio.bff.account.infrastructure.in.api;
 
 import com.joutio.bff.account.application.port.in.RequestAccountDeletionCodeUseCase;
+import com.joutio.bff.account.domain.command.RequestAccountDeletionCodeCommand;
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.http.ResponseEntity;
@@ -25,7 +26,7 @@ public class MeController {
     /** Envoie le code OTP de confirmation de suppression à l'email du compte ({@code delete-account}). */
     @PostMapping("/deletion-code")
     public CompletableFuture<ResponseEntity<Void>> requestDeletionCode(SessionPlayer player) {
-        return requestAccountDeletionCode.requestDeletionCode(player.userId())
+        return requestAccountDeletionCode.requestDeletionCode(new RequestAccountDeletionCodeCommand(player.userId()))
                 .thenApply(_ -> ResponseEntity.accepted().build());
     }
 }

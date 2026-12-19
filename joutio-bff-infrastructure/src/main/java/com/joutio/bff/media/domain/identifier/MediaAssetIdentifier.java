@@ -1,18 +1,25 @@
 package com.joutio.bff.media.domain.identifier;
 
+import com.joutio.microservice.core.domain.exception.IdentifierProblems.InvalidIdentifierProblem;
 import org.jmolecules.ddd.types.Identifier;
 
-import java.util.Objects;
 import java.util.UUID;
 
 /** Identifiant d'une image déposée ({@code media_asset}), rendu au joueur avec l'URL de l'image. */
 public record MediaAssetIdentifier(UUID value) implements Identifier {
 
     public MediaAssetIdentifier {
-        Objects.requireNonNull(value, "value");
+        if (value == null) {
+            throw new InvalidIdentifierProblem(MediaAssetIdentifier.class);
+        }
     }
 
     public static MediaAssetIdentifier random() {
         return new MediaAssetIdentifier(UUID.randomUUID());
+    }
+
+    @Override
+    public String toString() {
+        return value.toString();
     }
 }

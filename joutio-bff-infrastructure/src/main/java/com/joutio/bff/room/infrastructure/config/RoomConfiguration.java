@@ -1,6 +1,5 @@
 package com.joutio.bff.room.infrastructure.config;
 
-import com.joutio.bff.player.application.port.in.CheckPlayerBlockUseCase;
 import com.joutio.bff.room.application.handler.event.SessionEventHandler;
 import com.joutio.bff.room.application.port.in.CancelMatchmakingUseCase;
 import com.joutio.bff.room.application.port.in.EnterRoomUseCase;
@@ -10,8 +9,7 @@ import com.joutio.bff.room.application.port.out.MatchmakingCommandPort;
 import com.joutio.bff.room.application.port.out.RoomEntrantPort;
 import com.joutio.bff.room.application.port.out.RoomReadPort;
 import com.joutio.bff.room.application.port.out.RoomRefusalPort;
-import com.joutio.bff.room.application.service.MatchmakingService;
-import com.joutio.bff.room.application.service.RoomPreparationService;
+import com.joutio.bff.room.application.service.DuelistService;
 import com.joutio.bff.room.application.service.RoomPresenceService;
 import com.joutio.bff.room.domain.model.DuelLimits;
 import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
@@ -20,7 +18,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.time.Clock;
 import java.time.Duration;
 
 /**
@@ -38,22 +35,6 @@ public class RoomConfiguration {
     }
 
     @Bean
-    public MatchmakingService matchmakingService(
-            DuelistPort duelists,
-            RoomReadPort roomReads,
-            MatchmakingCommandPort matchmaking) {
-        return new MatchmakingService(
-                duelists,
-                roomReads,
-                matchmaking);
-    }
-
-    @Bean
-    public RoomPreparationService roomPreparationService(DuelistPort duelists) {
-        return new RoomPreparationService(duelists);
-    }
-
-    @Bean
     public SessionEventHandler roomSessionEventHandler(EnterRoomUseCase enterRoom,
                                                        LeaveRoomUseCase leaveRoom,
                                                        CancelMatchmakingUseCase cancelMatchmaking) {
@@ -61,24 +42,18 @@ public class RoomConfiguration {
     }
 
     @Bean
+    public DuelistService duelistService(DuelistPort duelists) {
+        return new DuelistService(duelists);
+    }
+
+    @Bean
     public RoomPresenceService roomPresenceService(
-            DuelistPort duelists,
             RoomEntrantPort entrants,
             RoomReadPort roomReads,
             MatchmakingCommandPort matchmaking,
-            CheckPlayerBlockUseCase blocks,
             CheckChannelSubscriptionUseCase subscriptions,
             RoomRefusalPort refusals,
             @Value("${joutio.room-presence.not-found-grace:5s}") Duration notFoundGrace) {
-        return new RoomPresenceService(
-                duelists,
-                entrants,
-                roomReads,
-                matchmaking,
-                blocks,
-                subscriptions,
-                refusals,
-                notFoundGrace,
-                Clock.systemUTC());
+        return new RoomPresenceService(entrants, roomReads, matchmaking, subscriptions, refusals, notFoundGrace);
     }
 }

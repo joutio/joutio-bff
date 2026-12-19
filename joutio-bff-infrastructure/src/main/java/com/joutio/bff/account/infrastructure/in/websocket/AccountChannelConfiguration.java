@@ -1,6 +1,7 @@
 package com.joutio.bff.account.infrastructure.in.websocket;
 
-import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.account.application.port.in.ReadCurrentSessionPlayerUseCase;
+import com.joutio.bff.account.domain.model.ReadCurrentSessionPlayerQuery;
 import com.joutio.bff.account.domain.model.SessionCredentials;
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.identity.domain.identifier.UserIdentifier;
@@ -19,27 +20,30 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
 import java.security.Principal;
+import java.time.Clock;
 
 /**
  * Un compte non autorisé (suspendu, inconnu, supprimé) ne s'abonne à rien en STOMP : son {@code SUBSCRIBE} est
  * abandonné avant le broker, aucun abonnement n'existe et aucun événement d'abonnement ne part. Le joueur vient du
- * {@code Principal} posé par le SDK au {@code CONNECT} et de son compte suivi ({@link ResolveSessionPlayerUseCase}),
+ * {@code Principal} posé par le SDK au {@code CONNECT} et de son compte suivi ({@link ReadCurrentSessionPlayerUseCase}),
  * sans attente.
  */
 @Configuration(proxyBeanMethods = false)
 @PrimaryAdapter
 public class AccountChannelConfiguration implements WebSocketMessageBrokerConfigurer {
 
-    private final ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers;
+    private final ObjectProvider<ReadCurrentSessionPlayerUseCase> sessionPlayers;
+    private final Clock clock;
 
     /** Fournisseur paresseux : les configurers STOMP sont créés avant les services. */
-    public AccountChannelConfiguration(ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers) {
+    public AccountChannelConfiguration(ObjectProvider<ReadCurrentSessionPlayerUseCase> sessionPlayers, Clock clock) {
         this.sessionPlayers = sessionPlayers;
+        this.clock = clock;
     }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new AccountChannelInterceptor(sessionPlayers));
+        registration.interceptors(new AccountChannelInterceptor(sessionPlayers, clock));
     }
 
     /** Abandonne le {@code SUBSCRIBE} d'un compte non autorisé. */
@@ -47,10 +51,12 @@ public class AccountChannelConfiguration implements WebSocketMessageBrokerConfig
 
         private static final Logger logger = LoggerFactory.getLogger(AccountChannelInterceptor.class);
 
-        private final ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers;
+        private final ObjectProvider<ReadCurrentSessionPlayerUseCase> sessionPlayers;
+        private final Clock clock;
 
-        AccountChannelInterceptor(ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers) {
+        AccountChannelInterceptor(ObjectProvider<ReadCurrentSessionPlayerUseCase> sessionPlayers, Clock clock) {
             this.sessionPlayers = sessionPlayers;
+            this.clock = clock;
         }
 
         @Override
@@ -64,7 +70,7 @@ public class AccountChannelConfiguration implements WebSocketMessageBrokerConfig
                 return message;
             }
             SessionCredentials credentials = SessionCredentials.player(new UserIdentifier(user.getName()));
-            SessionPlayer player = sessionPlayers.getObject().current(credentials);
+            SessionPlayer player = sessionPlayers.getObject().current(new ReadCurrentSessionPlayerQuery(credentials, clock.instant()));
             if (player.allowed()) {
                 return message;
             }

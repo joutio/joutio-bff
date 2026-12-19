@@ -1,11 +1,11 @@
 package com.joutio.bff.notice.infrastructure.in.api;
 
+import com.joutio.bff.account.domain.model.SessionPlayer;
+import com.joutio.bff.notice.application.port.in.SubmitContentNoticeUseCase;
 import com.joutio.bff.notice.domain.identifier.ContentNoticeIdentifier;
 import com.joutio.bff.notice.domain.model.ClientAddress;
-import com.joutio.bff.notice.application.port.in.SubmitContentNoticeUseCase;
 import com.joutio.bff.notice.infrastructure.in.api.request.SubmitContentNoticeRequest;
 import com.joutio.bff.notice.infrastructure.in.api.response.ContentNoticeReceipt;
-import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -30,9 +32,11 @@ import java.util.Optional;
 public class ContentNoticeController {
 
     private final SubmitContentNoticeUseCase submitContentNotice;
+    private final Clock clock;
 
-    public ContentNoticeController(SubmitContentNoticeUseCase submitContentNotice) {
+    public ContentNoticeController(SubmitContentNoticeUseCase submitContentNotice, Clock clock) {
         this.submitContentNotice = submitContentNotice;
+        this.clock = clock;
     }
 
     @PostMapping
@@ -40,7 +44,8 @@ public class ContentNoticeController {
                                                    HttpServletRequest http,
                                                    Optional<SessionPlayer> player) {
         UserIdentifier reporter = player.map(SessionPlayer::userId).orElse(null);
-        ContentNoticeIdentifier id = submitContentNotice.submit(request.toCommand(reporter, clientAddress(http)));
+        ContentNoticeIdentifier id = submitContentNotice.submit(request.toCommand(ContentNoticeIdentifier.random(), reporter,
+                clientAddress(http), Instant.now(clock)));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ContentNoticeReceipt.of(id));
     }
 

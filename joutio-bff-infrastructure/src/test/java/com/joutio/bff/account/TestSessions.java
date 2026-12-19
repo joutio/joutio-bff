@@ -1,13 +1,12 @@
 package com.joutio.bff.account;
 
-import com.joutio.bff.account.domain.model.SessionCredentials;
+import com.joutio.bff.account.application.port.in.ReadCurrentSessionPlayerUseCase;
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.account.domain.model.SessionStanding;
-import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.bff.account.infrastructure.in.security.SessionPlayerArgumentResolver;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 
-import java.util.concurrent.CompletableFuture;
+import java.time.Clock;
 
 /** Joueurs connectés des tests : actifs, sans suspension. */
 public final class TestSessions {
@@ -36,16 +35,8 @@ public final class TestSessions {
 
     /** Le joueur connecté d'un contrôleur de test : celui du jeton posé, actif, sans Premium. */
     public static SessionPlayerArgumentResolver resolver() {
-        return new SessionPlayerArgumentResolver(new ResolveSessionPlayerUseCase() {
-            @Override
-            public CompletableFuture<SessionPlayer> resolve(SessionCredentials credentials) {
-                return CompletableFuture.completedFuture(current(credentials));
-            }
-
-            @Override
-            public SessionPlayer current(SessionCredentials credentials) {
-                return session(credentials.userId().value(), credentials.admin(), false);
-            }
-        });
+        ReadCurrentSessionPlayerUseCase players = query ->
+                session(query.credentials().userId().value(), query.credentials().admin(), false);
+        return new SessionPlayerArgumentResolver(players, Clock.systemUTC());
     }
 }

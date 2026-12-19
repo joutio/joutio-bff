@@ -1,11 +1,11 @@
 package com.joutio.bff.media.infrastructure.config;
 
-import com.joutio.bff.media.application.service.MediaAdminService;
-import com.joutio.bff.media.application.service.MediaUploadService;
 import com.joutio.bff.media.application.port.out.MediaAssets;
+import com.joutio.bff.media.application.port.out.MediaEventPort;
 import com.joutio.bff.media.application.port.out.MediaImageNormalizerPort;
 import com.joutio.bff.media.application.port.out.MediaReferencePort;
 import com.joutio.bff.media.application.port.out.MediaStoragePort;
+import com.joutio.bff.media.application.service.MediaAssetService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -20,7 +20,6 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
 
 import java.net.URI;
-import java.time.Clock;
 
 /**
  * Câblage du contexte media : services d'application (sans annotation Spring) et client S3 du stockage média
@@ -57,28 +56,13 @@ public class MediaConfiguration {
     }
 
     @Bean
-    public MediaUploadService mediaUploadService(MediaProperties properties,
-                                                 MediaImageNormalizerPort normalizer,
-                                                 MediaStoragePort storage,
-                                                 MediaAssets assets) {
-        return new MediaUploadService(
-                properties.settings(),
-                normalizer,
-                storage,
-                assets,
-                Clock.systemUTC());
-    }
-
-    @Bean
-    public MediaAdminService mediaAdminService(MediaProperties properties,
+    public MediaAssetService mediaAssetService(MediaProperties properties,
+                                               MediaImageNormalizerPort normalizer,
                                                MediaStoragePort storage,
                                                MediaAssets assets,
-                                               MediaReferencePort references) {
-        return new MediaAdminService(
-                properties.settings(),
-                storage,
-                assets,
-                references);
+                                               MediaReferencePort references,
+                                               MediaEventPort events) {
+        return new MediaAssetService(properties.settings(), normalizer, storage, assets, references, events);
     }
 
     private static boolean hasText(String value) {

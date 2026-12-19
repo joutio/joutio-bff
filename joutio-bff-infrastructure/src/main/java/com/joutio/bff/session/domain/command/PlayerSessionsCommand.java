@@ -27,14 +27,16 @@ public sealed interface PlayerSessionsCommand {
     record SubscribeChannelCommand(PlayerIdentifier playerId,
                                    SessionIdentifier sessionId,
                                    SubscriptionIdentifier subscriptionId,
-                                   SessionChannel channel) implements PlayerSessionsCommand {
+                                   SessionChannel channel,
+                                   Instant subscribedAt) implements PlayerSessionsCommand {
     }
 
     /** Retirer un abonnement d'une session. */
     @Command
     record UnsubscribeChannelCommand(PlayerIdentifier playerId,
                                      SessionIdentifier sessionId,
-                                     SubscriptionIdentifier subscriptionId) implements PlayerSessionsCommand {
+                                     SubscriptionIdentifier subscriptionId,
+                                     Instant unsubscribedAt) implements PlayerSessionsCommand {
     }
 
     /** La connexion d'une session est perdue : la session entre dans sa grâce. */

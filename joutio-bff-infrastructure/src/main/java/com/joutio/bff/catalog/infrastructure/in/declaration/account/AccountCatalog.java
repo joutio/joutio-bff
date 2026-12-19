@@ -1,6 +1,8 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.account;
 
+import com.joutio.bff.account.application.port.in.AwaitAccountDeletionUseCase;
 import com.joutio.bff.account.application.port.in.ConfirmAccountDeletionUseCase;
+import com.joutio.bff.account.domain.model.AwaitAccountDeletionQuery;
 import com.joutio.bff.catalog.domain.declaration.Access;
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
@@ -16,6 +18,8 @@ import com.joutio.identity.domain.query.UserStatus;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.time.Clock;
 
 /** Compte (identity) : le compte privé du joueur, le statut public de chacun, et les commandes du compte. */
 @Configuration(proxyBeanMethods = false)
@@ -62,10 +66,12 @@ public class AccountCatalog {
      * une fois la suppression projetée par identity.
      */
     @Bean
-    CommandDeclaration<ConfirmAccountDeletionRequest> deleteAccount(ConfirmAccountDeletionUseCase confirmAccountDeletion) {
+    CommandDeclaration<ConfirmAccountDeletionRequest> deleteAccount(ConfirmAccountDeletionUseCase confirmAccountDeletion,
+                                                                    AwaitAccountDeletionUseCase awaitAccountDeletion,
+                                                                    Clock clock) {
         return CommandDeclaration.prepared("delete-account", ConfirmAccountDeletionRequest.class,
-                        (session, body) -> confirmAccountDeletion.confirm(body.toCommand(session)))
-                .then(session -> confirmAccountDeletion.awaitDeleted(session.userId()));
+                        (session, body) -> confirmAccountDeletion.confirm(body.toCommand(session, clock.instant())))
+                .then(session -> awaitAccountDeletion.awaitDeleted(new AwaitAccountDeletionQuery(session.userId())));
     }
 
     /** CGU en vigueur et date depuis laquelle la date de naissance est exigée, communes à tous. */

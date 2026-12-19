@@ -1,7 +1,7 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.topic.request;
 
 import com.joutio.bff.account.domain.model.SessionPlayer;
-import com.joutio.bff.topic.domain.command.CreateQuestionCommand;
+import com.joutio.bff.topic.domain.command.AuthorCommand.CreateQuestionCommand;
 import com.joutio.bff.topic.domain.model.MediaUrlRules;
 import com.joutio.bff.topic.domain.model.QuestionContentRules;
 import com.joutio.theme.domain.identifier.TopicIdentifier;
@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -31,15 +32,16 @@ public record CreateQuestionRequest(
 ) {
 
     /** Un seul contenu par langue ({@link QuestionContentRules}). */
-    public CreateQuestionCommand toCommand(SessionPlayer player) {
+    public CreateQuestionCommand toCommand(SessionPlayer author, Instant at) {
         List<QuestionContent> questionContents = contents.stream()
                 .map(QuestionContentInput::toContent)
                 .toList();
         return new CreateQuestionCommand(
-                player,
+                author,
                 new TopicIdentifier(topicId),
                 QuestionContentRules.contents(questionContents),
                 correctAnswer,
-                MediaUrlRules.of(imageUrl));
+                MediaUrlRules.of(imageUrl),
+                at);
     }
 }

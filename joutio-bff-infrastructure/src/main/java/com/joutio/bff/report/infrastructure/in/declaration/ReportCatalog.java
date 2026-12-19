@@ -13,6 +13,8 @@ import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
+
 /** Signalements des joueurs : une question jouée, un joueur, et l'emplacement d'un signalement. */
 @Configuration(proxyBeanMethods = false)
 @PrimaryAdapter
@@ -20,18 +22,18 @@ public class ReportCatalog {
 
     /** Depuis la revue d'une partie terminée : la question y a été jouée par le joueur. */
     @Bean
-    CommandDeclaration<ReportQuestionRequest> reportQuestion(ReportQuestionUseCase reports) {
+    CommandDeclaration<ReportQuestionRequest> reportQuestion(ReportQuestionUseCase reports, Clock clock) {
         return CommandDeclaration.prepared("report-question",
                 ReportQuestionRequest.class,
-                (reporterId, body) -> reports.report(body.toCommand(reporterId)));
+                (session, body) -> reports.report(body.toCommand(session, clock.instant())));
     }
 
     /** Un joueur signale un autre joueur, depuis sa fiche ou une partie qui les opposait. */
     @Bean
-    CommandDeclaration<ReportPlayerRequest> reportPlayer(ReportPlayerUseCase reports) {
+    CommandDeclaration<ReportPlayerRequest> reportPlayer(ReportPlayerUseCase reports, Clock clock) {
         return CommandDeclaration.prepared("report-player",
                 ReportPlayerRequest.class,
-                (reporterId, body) -> reports.report(body.toCommand(reporterId)));
+                (session, body) -> reports.report(body.toCommand(session, clock.instant())));
     }
 
     /** Où se trouve un signalement (lien d'une notification). */

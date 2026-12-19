@@ -60,8 +60,7 @@ public final class PlayerSessions implements AggregateRoot<PlayerSessions, Playe
         if (find(command.sessionId()).isPresent()) {
             return;
         }
-        apply(new SessionOpenedEvent(id, command.sessionId(), command.host(), command.openedAt(),
-                sessions.size() + 1));
+        apply(new SessionOpenedEvent(id, command.sessionId(), command.host(), command.openedAt(), sessions.size() + 1));
     }
 
     public void handle(SubscribeChannelCommand command) {
@@ -69,15 +68,14 @@ public final class PlayerSessions implements AggregateRoot<PlayerSessions, Playe
         if (session.isEmpty() || session.get().isDisconnected() || session.get().holds(command.subscriptionId())) {
             return;
         }
-        apply(new ChannelSubscribedEvent(id, command.sessionId(), command.subscriptionId(), command.channel(),
-                holds(command.channel())));
+        apply(new ChannelSubscribedEvent(id, command.sessionId(), command.subscriptionId(), command.channel(), command.subscribedAt(), holds(command.channel())));
     }
 
     public void handle(UnsubscribeChannelCommand command) {
         find(command.sessionId())
                 .flatMap(session -> session.channelOf(command.subscriptionId()))
                 .ifPresent(channel -> apply(new ChannelUnsubscribedEvent(id, command.sessionId(),
-                        command.subscriptionId(), channel, subscriptionsTo(channel) > 1)));
+                        command.subscriptionId(), channel, command.unsubscribedAt(), subscriptionsTo(channel) > 1)));
     }
 
     public void handle(DisconnectSessionCommand command) {

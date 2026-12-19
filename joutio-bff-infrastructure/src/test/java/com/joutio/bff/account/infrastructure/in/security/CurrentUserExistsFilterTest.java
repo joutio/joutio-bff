@@ -1,8 +1,8 @@
 package com.joutio.bff.account.infrastructure.in.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.joutio.bff.account.application.service.SessionPlayerService;
 import com.joutio.bff.account.application.port.out.ActiveAccountPort;
+import com.joutio.bff.account.application.service.SessionPlayerService;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
@@ -44,7 +44,7 @@ class CurrentUserExistsFilterTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private CurrentUserExistsFilter filter() {
-        return new CurrentUserExistsFilter(new SessionPlayerService(accounts, Clock.systemUTC()), objectMapper, corsProperties());
+        return new CurrentUserExistsFilter(new SessionPlayerService(accounts), objectMapper, corsProperties(), Clock.systemUTC());
     }
 
     private static MicroserviceProperties corsProperties() {

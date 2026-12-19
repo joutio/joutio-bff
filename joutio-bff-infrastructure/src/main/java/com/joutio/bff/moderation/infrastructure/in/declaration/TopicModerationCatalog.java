@@ -12,7 +12,9 @@ import com.joutio.bff.moderation.infrastructure.in.declaration.request.SearchQue
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.SuspendQuestionRequest;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.UpdateTopicOfficialRequest;
 import com.joutio.bff.report.application.port.in.ReadQuestionReportUseCase;
-import com.joutio.bff.topic.application.port.in.PrepareRequesterUseCase;
+import com.joutio.bff.report.domain.model.ReadQuestionReportQuery;
+import com.joutio.bff.topic.application.port.in.ReadRequesterUseCase;
+import com.joutio.bff.topic.domain.model.ReadRequesterQuery;
 import com.joutio.theme.domain.identifier.QuestionReportIdentifier;
 import com.joutio.theme.domain.query.EditorQuestion;
 import com.joutio.theme.domain.query.QuestionReportQuery;
@@ -60,26 +62,22 @@ public class TopicModerationCatalog {
 
     /** Le signalement est fondé ; sans effet sur un signalement déjà clos. Gestionnaire du sujet (theme). */
     @Bean
-    CommandDeclaration<ResolveQuestionReportRequest> resolveQuestionReport(PrepareRequesterUseCase requesters,
+    CommandDeclaration<ResolveQuestionReportRequest> resolveQuestionReport(ReadRequesterUseCase requesters,
                                                                            ReadQuestionReportUseCase reports) {
         return CommandDeclaration.prepared("resolve-question-report", ResolveQuestionReportRequest.class,
-                (session, body) -> {
-                    QuestionReportIdentifier reportId = new QuestionReportIdentifier(body.reportId());
-                    return reports.questionReport(reportId)
-                            .thenCombine(requesters.requester(session), body::toCommand);
-                });
+                (session, body) -> reports
+                        .questionReport(new ReadQuestionReportQuery(new QuestionReportIdentifier(body.reportId())))
+                        .thenCombine(requesters.requester(new ReadRequesterQuery(session)), body::toCommand));
     }
 
     /** Le signalement est écarté ; sans effet sur un signalement déjà clos. Gestionnaire du sujet (theme). */
     @Bean
-    CommandDeclaration<DismissQuestionReportRequest> dismissQuestionReport(PrepareRequesterUseCase requesters,
+    CommandDeclaration<DismissQuestionReportRequest> dismissQuestionReport(ReadRequesterUseCase requesters,
                                                                            ReadQuestionReportUseCase reports) {
         return CommandDeclaration.prepared("dismiss-question-report", DismissQuestionReportRequest.class,
-                (session, body) -> {
-                    QuestionReportIdentifier reportId = new QuestionReportIdentifier(body.reportId());
-                    return reports.questionReport(reportId)
-                            .thenCombine(requesters.requester(session), body::toCommand);
-                });
+                (session, body) -> reports
+                        .questionReport(new ReadQuestionReportQuery(new QuestionReportIdentifier(body.reportId())))
+                        .thenCombine(requesters.requester(new ReadRequesterQuery(session)), body::toCommand));
     }
 
     /** Le catalogue complet des questions. */

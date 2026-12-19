@@ -1,11 +1,12 @@
 package com.joutio.bff.leaderboard.application.service;
 
+import com.joutio.bff.leaderboard.application.port.in.ResolveLeaderboardScopeUseCase;
+import com.joutio.bff.leaderboard.application.port.out.LeaderboardReadPort;
 import com.joutio.bff.leaderboard.domain.model.LeaderboardScope;
 import com.joutio.bff.leaderboard.domain.model.ReadTopicLeaderboardQuery;
 import com.joutio.bff.leaderboard.domain.model.ReadTopicRankQuery;
+import com.joutio.bff.leaderboard.domain.model.ResolveLeaderboardScopeQuery;
 import com.joutio.bff.leaderboard.domain.model.TopicLeaderboardSelection;
-import com.joutio.bff.leaderboard.application.port.in.ResolveLeaderboardScopeUseCase;
-import com.joutio.bff.leaderboard.application.port.out.LeaderboardReadPort;
 import com.joutio.bff.leaderboard.domain.query.LeaderboardBoard;
 import com.joutio.leaderboard.domain.identifier.PlayerIdentifier;
 import com.joutio.leaderboard.domain.identifier.TopicIdentifier;
@@ -40,7 +41,7 @@ class TopicLeaderboardServiceTest {
         LeaderboardPeriod period = LeaderboardPeriod.allTime();
         SearchResponse<LeaderboardEntry> page = new SearchResponse<>(List.of(), 1, 10, 0, 0, List.of(), true, true, true);
         LeaderboardRank rank = mock(LeaderboardRank.class);
-        when(scopes.resolve(LeaderboardScope.WORLD, READER)).thenReturn(CompletableFuture.completedFuture(world));
+        when(scopes.resolve(new ResolveLeaderboardScopeQuery(LeaderboardScope.WORLD, READER))).thenReturn(CompletableFuture.completedFuture(world));
         when(leaderboards.page(TOPIC, period, world, 1, 10)).thenReturn(CompletableFuture.completedFuture(page));
         when(leaderboards.rank(TOPIC, READER, period, world))
                 .thenReturn(CompletableFuture.completedFuture(Optional.of(rank)));

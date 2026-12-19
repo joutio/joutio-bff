@@ -24,6 +24,7 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.player.request.Updat
 import com.joutio.bff.player.application.port.in.CheckPlayerBlockUseCase;
 import com.joutio.bff.player.application.port.in.EquipTitleUseCase;
 import com.joutio.bff.player.application.port.in.UpdateAvatarUseCase;
+import com.joutio.bff.player.domain.model.CheckPlayerBlockQuery;
 import com.joutio.player.domain.command.PlayerFollowCommand.FollowPlayerCommand;
 import com.joutio.player.domain.command.PlayerSettingsCommand.CompleteOnboardingCommand;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
@@ -41,6 +42,7 @@ import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
 import java.time.Instant;
 
 /**
@@ -124,10 +126,10 @@ public class ProfileCatalog {
 
     /** Un style réservé exige le Premium ou la récompense ({@link UpdateAvatarUseCase}). */
     @Bean
-    CommandDeclaration<UpdateAvatarRequest> updateAvatar(UpdateAvatarUseCase avatars) {
+    CommandDeclaration<UpdateAvatarRequest> updateAvatar(UpdateAvatarUseCase avatars, Clock clock) {
         return CommandDeclaration.prepared("update-avatar",
                 UpdateAvatarRequest.class,
-                (session, body) -> avatars.update(body.toCommand(session)));
+                (session, body) -> avatars.update(body.toCommand(session, clock.instant())));
     }
 
     @Bean
@@ -147,10 +149,10 @@ public class ProfileCatalog {
 
     /** Le titre doit être débloqué (progression, {@link EquipTitleUseCase}). */
     @Bean
-    CommandDeclaration<EquipTitleRequest> updateEquippedTitle(EquipTitleUseCase titles) {
+    CommandDeclaration<EquipTitleRequest> updateEquippedTitle(EquipTitleUseCase titles, Clock clock) {
         return CommandDeclaration.prepared("update-equipped-title",
                 EquipTitleRequest.class,
-                (session, body) -> titles.equip(body.toCommand(session)));
+                (session, body) -> titles.equip(body.toCommand(session, clock.instant())));
     }
 
     @Bean
@@ -180,7 +182,7 @@ public class ProfileCatalog {
     CommandDeclaration<FollowPlayerRequest> followPlayer(CheckPlayerBlockUseCase blocks) {
         return CommandDeclaration.prepared("follow-player", FollowPlayerRequest.class, (session, body) -> {
             FollowPlayerCommand command = body.toCommand(session);
-            return blocks.requireNotBlocked(command.followerId(), command.followedId())
+            return blocks.requireNotBlocked(new CheckPlayerBlockQuery(command.followerId(), command.followedId()))
                     .thenApply(_ -> command);
         });
     }

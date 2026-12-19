@@ -1,12 +1,13 @@
 package com.joutio.bff.leaderboard.application.service;
 
-import com.joutio.bff.leaderboard.domain.model.ReadTopicLeaderboardQuery;
-import com.joutio.bff.leaderboard.domain.model.ReadTopicRankQuery;
-import com.joutio.bff.leaderboard.domain.model.TopicLeaderboardSelection;
 import com.joutio.bff.leaderboard.application.port.in.ReadTopicLeaderboardUseCase;
 import com.joutio.bff.leaderboard.application.port.in.ReadTopicRankUseCase;
 import com.joutio.bff.leaderboard.application.port.in.ResolveLeaderboardScopeUseCase;
 import com.joutio.bff.leaderboard.application.port.out.LeaderboardReadPort;
+import com.joutio.bff.leaderboard.domain.model.ReadTopicLeaderboardQuery;
+import com.joutio.bff.leaderboard.domain.model.ReadTopicRankQuery;
+import com.joutio.bff.leaderboard.domain.model.ResolveLeaderboardScopeQuery;
+import com.joutio.bff.leaderboard.domain.model.TopicLeaderboardSelection;
 import com.joutio.bff.leaderboard.domain.query.LeaderboardBoard;
 import com.joutio.leaderboard.domain.identifier.PlayerIdentifier;
 import com.joutio.leaderboard.domain.model.LeaderboardPeriod;
@@ -38,7 +39,7 @@ public class TopicLeaderboardService implements ReadTopicLeaderboardUseCase, Rea
     public CompletableFuture<LeaderboardBoard> board(ReadTopicLeaderboardQuery query) {
         TopicLeaderboardSelection selection = query.selection();
         PlayerIdentifier readerId = query.readerId();
-        return scopes.resolve(selection.scope(), readerId).thenCompose(scope -> {
+        return scopes.resolve(new ResolveLeaderboardScopeQuery(selection.scope(), readerId)).thenCompose(scope -> {
             CompletableFuture<SearchResponse<LeaderboardEntry>> page = leaderboards.page(
                     selection.topicId(),
                     selection.period(),

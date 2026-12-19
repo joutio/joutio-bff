@@ -2,6 +2,7 @@ package com.joutio.bff.player.application.service;
 
 import com.joutio.bff.player.application.port.out.PlayerBlockPort;
 import com.joutio.bff.player.domain.model.BlockRelations;
+import com.joutio.bff.player.domain.model.CheckPlayerBlockQuery;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ class PlayerBlockServiceTest {
     void a_player_in_a_block_relation_is_refused() {
         blockRelations.add(OTHER);
 
-        assertThatThrownBy(() -> service.requireNotBlocked(ME, OTHER).join())
+        assertThatThrownBy(() -> service.requireNotBlocked(new CheckPlayerBlockQuery(ME, OTHER)).join())
                 .isInstanceOf(CompletionException.class)
                 .cause().is(problem(BffError.PLAYER_UNAVAILABLE));
     }
@@ -37,6 +38,6 @@ class PlayerBlockServiceTest {
     void other_players_pass() {
         blockRelations.add(new PlayerIdentifier("someone-else"));
 
-        assertThatCode(() -> service.requireNotBlocked(ME, OTHER).join()).doesNotThrowAnyException();
+        assertThatCode(() -> service.requireNotBlocked(new CheckPlayerBlockQuery(ME, OTHER)).join()).doesNotThrowAnyException();
     }
 }

@@ -2,6 +2,7 @@ package com.joutio.bff.media.infrastructure.out.image;
 
 import com.joutio.bff.media.domain.model.ImageDimensions;
 import com.joutio.bff.media.domain.model.MediaFile;
+import com.joutio.bff.media.domain.model.MediaDigest;
 import com.joutio.bff.media.domain.model.MediaFormat;
 import com.joutio.bff.media.domain.model.MediaImage;
 import com.joutio.bff.media.application.port.out.MediaImageNormalizerPort;
@@ -16,6 +17,9 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.Locale;
 import javax.imageio.IIOImage;
@@ -137,8 +141,7 @@ public class ImageIoMediaImageNormalizerAdapter implements MediaImageNormalizerP
                 } finally {
                     writer.dispose();
                 }
-                return MediaImage.of(bytes.toByteArray(),
-                        MediaFormat.PNG,
+                return image(bytes.toByteArray(), MediaFormat.PNG,
                         new ImageDimensions(image.getWidth(), image.getHeight()));
             }
             ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
@@ -151,12 +154,21 @@ public class ImageIoMediaImageNormalizerAdapter implements MediaImageNormalizerP
                         : draw(image, image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
                 writer.setOutput(output);
                 writer.write(null, new IIOImage(opaque, null, null), parameters);
-                return MediaImage.of(bytes.toByteArray(),
-                        MediaFormat.JPEG,
+                return image(bytes.toByteArray(), MediaFormat.JPEG,
                         new ImageDimensions(opaque.getWidth(), opaque.getHeight()));
             } finally {
                 writer.dispose();
             }
+        }
+    }
+
+    /** L'image normalisée, avec l'empreinte SHA-256 de son contenu. */
+    private static MediaImage image(byte[] content, MediaFormat format, ImageDimensions dimensions) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(content);
+            return new MediaImage(content, format, dimensions, new MediaDigest(HexFormat.of().formatHex(hash)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 indisponible", e);
         }
     }
 }

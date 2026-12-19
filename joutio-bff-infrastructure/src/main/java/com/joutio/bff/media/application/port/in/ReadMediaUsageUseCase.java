@@ -1,5 +1,6 @@
 package com.joutio.bff.media.application.port.in;
 
+import com.joutio.bff.media.domain.model.ReadMediaUsageQuery;
 import com.joutio.bff.media.domain.query.AdminMediaUsagePage;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
@@ -8,5 +9,5 @@ import org.jmolecules.architecture.hexagonal.PrimaryPort;
 public interface ReadMediaUsageUseCase {
 
     /** L'usage par joueur, trié par octets décroissants. */
-    AdminMediaUsagePage usage(int page, int size);
+    AdminMediaUsagePage usage(ReadMediaUsageQuery query);
 }

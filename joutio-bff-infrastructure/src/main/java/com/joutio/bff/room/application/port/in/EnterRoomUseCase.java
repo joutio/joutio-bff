@@ -1,7 +1,6 @@
 package com.joutio.bff.room.application.port.in;
 
-import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
-import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
+import com.joutio.bff.room.domain.command.EnterRoomCommand;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
 import java.util.concurrent.CompletableFuture;
@@ -15,5 +14,5 @@ public interface EnterRoomUseCase {
      * encore inconnue est réessayée tant que le joueur reste sur son écran ; un refus est poussé au joueur. Le futur
      * se termine quand l'entrée est faite, refusée ou abandonnée, sans jamais échouer.
      */
-    CompletableFuture<Void> enter(RoomIdentifier roomId, PlayerIdentifier playerId);
+    CompletableFuture<Void> enter(EnterRoomCommand command);
 }

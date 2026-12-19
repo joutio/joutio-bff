@@ -1,10 +1,15 @@
 package com.joutio.bff.report.infrastructure.out.reporter;
 
+import com.joutio.bff.report.application.aggregate.Reporter;
+import com.joutio.bff.report.application.port.out.ReporterPort;
+import com.joutio.bff.report.domain.command.ReporterCommand.ReportPlayerCommand;
+import com.joutio.bff.report.domain.command.ReporterCommand.ReportQuestionCommand;
+import com.joutio.bff.report.domain.command.ReporterCommand;
 import com.joutio.bff.report.domain.model.PlayedGame;
 import com.joutio.bff.report.domain.model.PlayedRound;
+import com.joutio.bff.report.domain.model.ReportTargets;
 import com.joutio.bff.report.domain.model.ReportedPlayer;
 import com.joutio.bff.report.domain.model.ReportedQuestion;
-import com.joutio.bff.report.application.port.out.ReporterPort;
 import com.joutio.game.domain.identifier.GameIdentifier;
 import com.joutio.game.domain.query.Game;
 import com.joutio.game.domain.query.GameParticipant;
@@ -60,23 +65,46 @@ public class ReporterAdapter implements ReporterPort {
         this.queryGateway = queryGateway;
     }
 
-    /** Le sujet n'est lu que pour une question trouvée ; un sujet introuvable laisse le créateur absent. */
     @Override
-    public CompletableFuture<Optional<ReportedQuestion>> question(QuestionIdentifier questionId) {
+    public CompletableFuture<Reporter> reporter(ReporterCommand command) {
+        CompletableFuture<List<ReportedQuestion>> questions = CompletableFuture.completedFuture(List.of());
+        CompletableFuture<List<ReportedPlayer>> players = CompletableFuture.completedFuture(List.of());
+        CompletableFuture<List<PlayedGame>> games = CompletableFuture.completedFuture(List.of());
+        switch (command) {
+            case ReportQuestionCommand question -> {
+                questions = question(question.questionId());
+                games = game(question.gameId());
+            }
+            case ReportPlayerCommand player -> {
+                players = player(player.targetId());
+                if (player.gameId() != null) {
+                    games = game(player.gameId());
+                }
+            }
+        }
+        CompletableFuture<List<ReportedQuestion>> questionsRead = questions;
+        CompletableFuture<List<ReportedPlayer>> playersRead = players;
+        CompletableFuture<List<PlayedGame>> gamesRead = games;
+        return CompletableFuture.allOf(questionsRead, playersRead, gamesRead).thenApply(_ -> Reporter.restore(
+                command.reporterId(),
+                new ReportTargets(questionsRead.join(), playersRead.join(), gamesRead.join())));
+    }
+
+    /** Le sujet n'est lu que pour une question trouvée ; un sujet introuvable laisse le créateur absent. */
+    private CompletableFuture<List<ReportedQuestion>> question(QuestionIdentifier questionId) {
         return queryGateway.query(
                         new QuestionQuery.GetQuestionQuery(questionId),
                         QueryResponseTypes.instanceOf(Question.class))
                 .thenCompose(question -> {
                     if (question == null) {
-                        return CompletableFuture.completedFuture(Optional.empty());
+                        return CompletableFuture.completedFuture(List.<ReportedQuestion>of());
                     }
-                    return topic(question.topicId()).thenApply(topic -> Optional.of(reportedQuestion(question, topic)));
+                    return topic(question.topicId()).thenApply(topic -> List.of(reportedQuestion(question, topic)));
                 });
     }
 
     /** Un profil absent ou illisible ne bloque pas le signalement : il part sans instantané. */
-    @Override
-    public CompletableFuture<Optional<ReportedPlayer>> player(UserIdentifier targetId) {
+    private CompletableFuture<List<ReportedPlayer>> player(UserIdentifier targetId) {
         CompletableFuture<@Nullable UserAccount> account = queryGateway.query(
                 new UserQuery.GetUserQuery(targetId),
                 QueryResponseTypes.instanceOf(UserAccount.class));
@@ -86,18 +114,18 @@ public class ReporterAdapter implements ReporterPort {
                 .exceptionally(_ -> null);
         return account.thenCombine(profile, (found, publicProfile) -> {
             if (found == null) {
-                return Optional.empty();
+                return List.<ReportedPlayer>of();
             }
-            return Optional.of(new ReportedPlayer(targetId, found.status(), profileSnapshot(publicProfile)));
+            return List.of(new ReportedPlayer(targetId, found.status(), profileSnapshot(publicProfile)));
         });
     }
 
-    @Override
-    public CompletableFuture<Optional<PlayedGame>> game(GameIdentifier gameId) {
+    /** La partie ; aucune tant que game ne l'a pas projetée. */
+    private CompletableFuture<List<PlayedGame>> game(GameIdentifier gameId) {
         return queryGateway.query(
                         new GameQuery.GetGameQuery(gameId),
                         QueryResponseTypes.instanceOf(Game.class))
-                .thenApply(game -> Optional.ofNullable(game).map(ReporterAdapter::playedGame));
+                .thenApply(game -> Optional.ofNullable(game).map(ReporterAdapter::playedGame).stream().toList());
     }
 
     private CompletableFuture<@Nullable Topic> topic(TopicIdentifier topicId) {

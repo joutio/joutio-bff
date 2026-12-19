@@ -1,10 +1,11 @@
 package com.joutio.bff.catalog.infrastructure.in.websocket;
 
-import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
-import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
+import com.joutio.bff.account.application.port.in.ReadCurrentSessionPlayerUseCase;
+import com.joutio.bff.account.domain.model.ReadCurrentSessionPlayerQuery;
 import com.joutio.bff.account.domain.model.SessionCredentials;
 import com.joutio.bff.account.domain.model.SessionPlayer;
-import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
+import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
+import com.joutio.bff.catalog.domain.declaration.SubscribableQueryDeclaration;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.microservice.core.domain.exception.BaseProblem;
@@ -31,6 +32,7 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
 import java.security.Principal;
+import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -55,17 +57,20 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
     public static final String ERROR_QUEUE = "/queue/queries";
 
     private final ObjectProvider<ResolveQueryUseCase> queries;
-    private final ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers;
+    private final ObjectProvider<ReadCurrentSessionPlayerUseCase> sessionPlayers;
     private final ObjectProvider<SimpMessagingTemplate> messagingTemplate;
     private final ObjectProvider<QuerySubscriptions> subscriptions;
     private final ObjectProvider<NotificationToasts> toasts;
+    private final Clock clock;
 
     /** Fournisseurs paresseux : les configurers STOMP sont créés avant le bus de requêtes et le broker. */
     public QueryChannelConfiguration(ObjectProvider<ResolveQueryUseCase> queries,
-                                     ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers,
+                                     ObjectProvider<ReadCurrentSessionPlayerUseCase> sessionPlayers,
                                      ObjectProvider<SimpMessagingTemplate> messagingTemplate,
                                      ObjectProvider<QuerySubscriptions> subscriptions,
-                                     ObjectProvider<NotificationToasts> toasts) {
+                                     ObjectProvider<NotificationToasts> toasts,
+                                     Clock clock) {
+        this.clock = clock;
         this.queries = queries;
         this.sessionPlayers = sessionPlayers;
         this.messagingTemplate = messagingTemplate;
@@ -84,7 +89,7 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new QueryChannelInterceptor(queries, sessionPlayers, messagingTemplate),
+        registration.interceptors(new QueryChannelInterceptor(queries, sessionPlayers, messagingTemplate, clock),
                 new QueryBrokerTracker(subscriptions, toasts));
     }
 
@@ -141,12 +146,15 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
         private static final Logger logger = LoggerFactory.getLogger(QueryChannelInterceptor.class);
 
         private final ObjectProvider<ResolveQueryUseCase> queries;
-        private final ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers;
+        private final ObjectProvider<ReadCurrentSessionPlayerUseCase> sessionPlayers;
         private final ObjectProvider<SimpMessagingTemplate> messagingTemplate;
+        private final Clock clock;
 
         QueryChannelInterceptor(ObjectProvider<ResolveQueryUseCase> queries,
-                                ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers,
-                                ObjectProvider<SimpMessagingTemplate> messagingTemplate) {
+                                ObjectProvider<ReadCurrentSessionPlayerUseCase> sessionPlayers,
+                                ObjectProvider<SimpMessagingTemplate> messagingTemplate,
+                                Clock clock) {
+            this.clock = clock;
             this.queries = queries;
             this.sessionPlayers = sessionPlayers;
             this.messagingTemplate = messagingTemplate;
@@ -227,7 +235,7 @@ public class QueryChannelConfiguration implements WebSocketMessageBrokerConfigur
         /** Le joueur de la session STOMP ({@code Principal} posé par le SDK au {@code CONNECT}). */
         private SessionPlayer player(Principal user) {
             SessionCredentials credentials = SessionCredentials.player(new UserIdentifier(user.getName()));
-            return sessionPlayers.getObject().current(credentials);
+            return sessionPlayers.getObject().current(new ReadCurrentSessionPlayerQuery(credentials, clock.instant()));
         }
     }
 }

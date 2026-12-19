@@ -11,7 +11,6 @@ import org.jmolecules.ddd.types.ValueObject;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
-import java.util.Objects;
 
 /**
  * Le joueur connecté, auteur d'une commande ou d'une lecture : son compte, son rôle {@code ROLE_ADMIN} (jeton), l'état
@@ -24,11 +23,6 @@ public record SessionPlayer(UserIdentifier userId,
                             SessionStanding standing,
                             UserAccount.@Nullable Suspension suspension,
                             boolean premium) implements ValueObject {
-
-    public SessionPlayer {
-        Objects.requireNonNull(userId, "userId");
-        Objects.requireNonNull(standing, "standing");
-    }
 
     /** Le joueur de ce jeton et de son compte ({@code null} : inconnu d'identity), jugé à cet instant. */
     public static SessionPlayer of(SessionCredentials credentials, @Nullable UserAccount account, Instant at) {

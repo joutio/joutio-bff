@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
 import java.time.Instant;
 
 /**
@@ -17,9 +18,15 @@ import java.time.Instant;
 @PrimaryAdapter
 public class ClockController {
 
+    private final Clock clock;
+
+    public ClockController(Clock clock) {
+        this.clock = clock;
+    }
+
     @GetMapping
     public ResponseEntity<ServerTime> clock() {
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         return ResponseEntity.ok(new ServerTime(now, now.toEpochMilli()));
     }
 }

@@ -1,5 +1,6 @@
 package com.joutio.bff.leaderboard.application.service;
 
+import com.joutio.bff.leaderboard.domain.model.ResolveLeaderboardScopeQuery;
 import com.joutio.bff.leaderboard.infrastructure.out.player.LeaderboardReaderAdapter;
 import com.joutio.leaderboard.domain.model.CountryCode;
 import com.joutio.leaderboard.domain.model.LeaderboardScope;
@@ -30,7 +31,7 @@ class LeaderboardScopeServiceTest {
 
     @Test
     void world_hasNoFilter() {
-        LeaderboardScope scope = service.resolve(com.joutio.bff.leaderboard.domain.model.LeaderboardScope.WORLD, new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("me")).join();
+        LeaderboardScope scope = service.resolve(new ResolveLeaderboardScopeQuery(com.joutio.bff.leaderboard.domain.model.LeaderboardScope.WORLD, new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("me"))).join();
 
         assertThat(scope).isEqualTo(LeaderboardScope.world());
     }
@@ -44,7 +45,7 @@ class LeaderboardScopeServiceTest {
                 .thenReturn(CompletableFuture.completedFuture(
                         new SearchResponse<>(List.of(follow), 0, 200, 1, 1, List.of(), true, true, false)));
 
-        LeaderboardScope scope = service.resolve(com.joutio.bff.leaderboard.domain.model.LeaderboardScope.FOLLOWING, new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("me")).join();
+        LeaderboardScope scope = service.resolve(new ResolveLeaderboardScopeQuery(com.joutio.bff.leaderboard.domain.model.LeaderboardScope.FOLLOWING, new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("me"))).join();
 
         assertThat(scope).isEqualTo(LeaderboardScope.membersOf(List.of(
                 new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("me"),
@@ -55,7 +56,7 @@ class LeaderboardScopeServiceTest {
     void country_filtersOnRequesterCountry() {
         profile(new com.joutio.player.domain.model.CountryCode("DE"));
 
-        LeaderboardScope scope = service.resolve(com.joutio.bff.leaderboard.domain.model.LeaderboardScope.COUNTRY, new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("me")).join();
+        LeaderboardScope scope = service.resolve(new ResolveLeaderboardScopeQuery(com.joutio.bff.leaderboard.domain.model.LeaderboardScope.COUNTRY, new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("me"))).join();
 
         assertThat(scope).isEqualTo(LeaderboardScope.countryOf(new CountryCode("DE")));
     }
@@ -64,7 +65,7 @@ class LeaderboardScopeServiceTest {
     void country_withoutCountry_fallsBackToWorld() {
         profile(null);
 
-        LeaderboardScope scope = service.resolve(com.joutio.bff.leaderboard.domain.model.LeaderboardScope.COUNTRY, new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("me")).join();
+        LeaderboardScope scope = service.resolve(new ResolveLeaderboardScopeQuery(com.joutio.bff.leaderboard.domain.model.LeaderboardScope.COUNTRY, new com.joutio.leaderboard.domain.identifier.PlayerIdentifier("me"))).join();
 
         assertThat(scope).isEqualTo(LeaderboardScope.world());
     }

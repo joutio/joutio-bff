@@ -1,6 +1,6 @@
 package com.joutio.bff.notice.application.port.in;
 
-import com.joutio.bff.notice.domain.command.SubmitContentNoticeCommand;
+import com.joutio.bff.notice.domain.command.ContentNoticeCommand.SubmitContentNoticeCommand;
 import com.joutio.bff.notice.domain.identifier.ContentNoticeIdentifier;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 

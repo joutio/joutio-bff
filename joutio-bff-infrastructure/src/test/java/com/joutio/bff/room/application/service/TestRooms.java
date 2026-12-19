@@ -1,11 +1,10 @@
 package com.joutio.bff.room.application.service;
 
-import com.joutio.bff.room.application.port.out.DuelistPort;
 import com.joutio.bff.room.application.port.out.RoomRefusalPort;
-import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
 import com.joutio.bff.room.infrastructure.out.entrant.RoomEntrantAdapter;
 import com.joutio.bff.room.infrastructure.out.matchmaking.MatchmakingCommandAdapter;
 import com.joutio.bff.room.infrastructure.out.matchmaking.RoomReadAdapter;
+import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
 import com.joutio.matchmaking.domain.identifier.TopicIdentifier;
@@ -18,7 +17,6 @@ import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.queryhandling.QueryGateway;
 import org.jspecify.annotations.Nullable;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -60,24 +58,18 @@ public final class TestRooms {
                 1);
     }
 
-    /**
-     * Le service de présence : le duelliste par le faux port, le reste à travers les adaptateurs réels, sans blocage.
-     */
+    /** Le service de présence des salles, à travers les adaptateurs réels sur des passerelles simulées. */
     public static RoomPresenceService presence(QueryGateway queryGateway,
                                                CommandGateway commandGateway,
-                                               DuelistPort duelists,
                                                CheckChannelSubscriptionUseCase subscriptions,
                                                RoomRefusalPort refusals,
                                                Duration notFoundGrace) {
         return new RoomPresenceService(
-                duelists,
                 new RoomEntrantAdapter(queryGateway),
                 new RoomReadAdapter(queryGateway),
                 new MatchmakingCommandAdapter(commandGateway),
-                TestUserBlocks.none(),
                 subscriptions,
                 refusals,
-                notFoundGrace,
-                Clock.systemUTC());
+                notFoundGrace);
     }
 }

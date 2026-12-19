@@ -1,13 +1,13 @@
 package com.joutio.bff.media.application.port.in;
 
-import com.joutio.bff.media.domain.command.UploadMediaCommand;
-import com.joutio.bff.media.domain.query.UploadedMedia;
+import com.joutio.bff.media.domain.command.MediaAssetCommand.UploadMediaCommand;
+import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
-/** Déposer une image : validée, normalisée, dédupliquée par empreinte, comptée dans le quota du joueur. */
+/** Déposer une image depuis l'app. */
 @PrimaryPort
 public interface UploadMediaUseCase {
 
-    /** L'image stockée ; un contenu déjà déposé par le même joueur rend l'image existante. */
-    UploadedMedia upload(UploadMediaCommand command);
+    /** Normalise et range l'image, et rend son identifiant ; un contenu déjà déposé rend l'image existante. */
+    MediaAssetIdentifier upload(UploadMediaCommand command);
 }

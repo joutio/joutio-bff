@@ -72,7 +72,7 @@ class SessionStompListenerTest {
                 frame(StompCommand.SUBSCRIBE, "sub-1", "/topic/rooms/r1/presence"), USER));
 
         verify(subscribeChannel).subscribe(new SubscribeChannelCommand(PLAYER, S1, new SubscriptionIdentifier("sub-1"),
-                new SessionChannel("/topic/rooms/r1/presence")));
+                new SessionChannel("/topic/rooms/r1/presence"), NOW));
     }
 
     @Test
@@ -88,7 +88,7 @@ class SessionStompListenerTest {
         listener.onUnsubscribe(new SessionUnsubscribeEvent(this, frame(StompCommand.UNSUBSCRIBE, "sub-1", null), USER));
 
         verify(unsubscribeChannel).unsubscribe(
-                new UnsubscribeChannelCommand(PLAYER, S1, new SubscriptionIdentifier("sub-1")));
+                new UnsubscribeChannelCommand(PLAYER, S1, new SubscriptionIdentifier("sub-1"), NOW));
     }
 
     @Test

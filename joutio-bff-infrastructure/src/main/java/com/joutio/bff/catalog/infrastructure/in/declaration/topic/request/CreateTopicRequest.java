@@ -1,7 +1,7 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.topic.request;
 
 import com.joutio.bff.account.domain.model.SessionPlayer;
-import com.joutio.bff.topic.domain.command.CreateTopicCommand;
+import com.joutio.bff.topic.domain.command.AuthorCommand.CreateTopicCommand;
 import com.joutio.bff.topic.domain.model.MediaUrlRules;
 import com.joutio.bff.topic.domain.model.TopicTextRules;
 import com.joutio.microservice.core.domain.model.i18n.Language;
@@ -15,6 +15,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.Map;
 
 /**
@@ -29,12 +30,13 @@ public record CreateTopicRequest(
         @Pattern(regexp = "^https?://.+", message = "doit être une URL http(s)") String imageUrl
 ) {
 
-    public CreateTopicCommand toCommand(SessionPlayer player) {
+    public CreateTopicCommand toCommand(SessionPlayer author, Instant at) {
         return new CreateTopicCommand(
-                player,
+                author,
                 TopicTextRules.names(names),
                 TopicTextRules.frenchDescription(description),
                 category,
-                MediaUrlRules.of(imageUrl));
+                MediaUrlRules.of(imageUrl),
+                at);
     }
 }

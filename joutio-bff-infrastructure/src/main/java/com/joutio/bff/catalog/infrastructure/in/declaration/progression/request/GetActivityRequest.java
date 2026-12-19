@@ -14,8 +14,8 @@ public record GetActivityRequest(@NotBlank String userId,
                                  @Nullable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                  @Nullable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
 
-    public ActivityQuery.GetActivityQuery toQuery() {
-        ActivityWindow window = ActivityWindow.of(from, to);
+    public ActivityQuery.GetActivityQuery toQuery(LocalDate today) {
+        ActivityWindow window = ActivityWindow.of(from, to, today);
         return new ActivityQuery.GetActivityQuery(
                 new PlayerIdentifier(userId),
                 window.from(),

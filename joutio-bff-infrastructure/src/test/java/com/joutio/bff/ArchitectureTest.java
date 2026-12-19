@@ -9,14 +9,14 @@ import com.joutio.bff.catalog.application.service.ReadService;
 import com.joutio.bff.catalog.infrastructure.in.api.CommandBodyReader;
 import com.joutio.bff.catalog.infrastructure.in.api.ReadParamsBinder;
 import com.joutio.bff.catalog.infrastructure.in.websocket.QueryChannelConfiguration;
-import com.joutio.bff.media.application.service.MediaAdminService;
+import com.joutio.bff.media.application.service.MediaAssetService;
+import com.joutio.bff.media.infrastructure.out.persistence.adapter.MediaAssetRepositoryAdapter;
 import com.joutio.bff.media.infrastructure.in.api.MediaController;
 import com.joutio.bff.media.infrastructure.out.image.ImageIoMediaImageNormalizerAdapter;
 import com.joutio.bff.media.infrastructure.out.storage.S3MediaStorageAdapter;
 import com.joutio.bff.notice.application.service.ContentNoticeService;
+import com.joutio.bff.notice.infrastructure.out.persistence.adapter.ContentNoticeRepositoryAdapter;
 import com.joutio.bff.report.application.service.QuestionReportService;
-import com.joutio.bff.report.application.service.UserReportService;
-import com.joutio.bff.room.application.service.MatchmakingService;
 import com.joutio.bff.room.application.service.RoomPresenceService;
 import com.joutio.bff.room.infrastructure.out.matchmaking.MatchmakingCommandAdapter;
 import com.joutio.bff.session.infrastructure.out.persistence.adapter.PlayerSessionsRepositoryAdapter;
@@ -106,13 +106,9 @@ class ArchitectureTest {
             Map.entry(BffProblemExceptionHandler.class,
                     "traduction des erreurs techniques : corps trop gros, cible supprimée, délai du bus"),
             Map.entry(RoomPresenceService.class,
-                    "404 de relais : profil ou salle absents chez leur propriétaire"),
-            Map.entry(MatchmakingService.class,
-                    "404 de relais : ticket de recherche purgé"),
+                    "404 de relais : salle ou ticket de recherche absents chez matchmaking (sortie, annulation)"),
             Map.entry(QuestionReportService.class,
-                    "404 de relais : question, partie ou signalement absents"),
-            Map.entry(UserReportService.class,
-                    "404 de relais : compte ou partie absents"),
+                    "404 de relais : signalement absent"),
             Map.entry(AccountDeletionService.class,
                     "404 de relais (compte absent) et refus d'identity relayé (sans e-mail, aucun code à vérifier)"),
             Map.entry(MatchmakingCommandAdapter.class,
@@ -121,7 +117,7 @@ class ArchitectureTest {
                     "refus du code par identity (4xx) relayé"),
             Map.entry(ContentNoticeService.class,
                     "notification absente (404) et limite de débit par adresse (429, anti-abus en mémoire du pod)"),
-            Map.entry(MediaAdminService.class,
+            Map.entry(MediaAssetService.class,
                     "objet ou ligne absents (404), vérification des références indisponible (503, échec fermé)"),
             Map.entry(MediaController.class,
                     "lecture du fichier envoyé (400)"),
@@ -130,6 +126,10 @@ class ArchitectureTest {
             Map.entry(S3MediaStorageAdapter.class,
                     "stockage S3 indisponible (503)"),
             Map.entry(PlayerSessionsRepositoryAdapter.class,
+                    "conflit de version d'un agrégat enregistré (409), rejoué par la boucle des services"),
+            Map.entry(ContentNoticeRepositoryAdapter.class,
+                    "conflit de version d'un agrégat enregistré (409), rejoué par la boucle des services"),
+            Map.entry(MediaAssetRepositoryAdapter.class,
                     "conflit de version d'un agrégat enregistré (409), rejoué par la boucle des services"));
 
     // Règles jMolecules et règles communes qui ne dépendent pas de la profondeur des packages.

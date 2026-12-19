@@ -2,6 +2,7 @@ package com.joutio.bff.account.infrastructure.in.api;
 
 import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.account.application.port.in.RequestAccountDeletionCodeUseCase;
+import com.joutio.bff.account.domain.command.RequestAccountDeletionCodeCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.microservice.core.domain.model.security.JoutioPrincipal;
 import org.junit.jupiter.api.AfterEach;
@@ -54,12 +55,12 @@ class MeControllerTest {
 
     @Test
     void requestDeletionCode_returnsAccepted() throws Exception {
-        when(requestAccountDeletionCode.requestDeletionCode(new UserIdentifier(USER_ID))).thenReturn(CompletableFuture.completedFuture(null));
+        when(requestAccountDeletionCode.requestDeletionCode(new RequestAccountDeletionCodeCommand(new UserIdentifier(USER_ID)))).thenReturn(CompletableFuture.completedFuture(null));
 
         MvcResult result = mockMvc.perform(post("/api/me/deletion-code")).andReturn();
         mockMvc.perform(asyncDispatch(result))
                 .andExpect(status().isAccepted());
 
-        verify(requestAccountDeletionCode).requestDeletionCode(new UserIdentifier(USER_ID));
+        verify(requestAccountDeletionCode).requestDeletionCode(new RequestAccountDeletionCodeCommand(new UserIdentifier(USER_ID)));
     }
 }

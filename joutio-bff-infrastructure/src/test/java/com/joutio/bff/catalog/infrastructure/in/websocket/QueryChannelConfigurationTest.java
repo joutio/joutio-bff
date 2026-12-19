@@ -1,12 +1,11 @@
 package com.joutio.bff.catalog.infrastructure.in.websocket;
 
-import com.joutio.bff.account.TestSessions;
-import com.joutio.bff.account.domain.model.SessionCredentials;
-import com.joutio.bff.account.application.port.in.ResolveSessionPlayerUseCase;
 import com.joutio.axon.grpc.BusSerializer;
+import com.joutio.bff.account.TestSessions;
+import com.joutio.bff.account.application.port.in.ReadCurrentSessionPlayerUseCase;
+import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
 import com.joutio.bff.catalog.application.service.QueryService;
 import com.joutio.bff.catalog.application.service.TestQueries;
-import com.joutio.bff.catalog.application.port.in.ResolveQueryUseCase;
 import org.axonframework.queryhandling.QueryBus;
 import org.axonframework.serialization.json.JacksonSerializer;
 import org.junit.jupiter.api.Test;
@@ -24,6 +23,7 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 
@@ -49,14 +49,11 @@ class QueryChannelConfigurationTest {
         ObjectProvider<ResolveQueryUseCase> queries = mock(ObjectProvider.class);
         when(queries.getObject()).thenReturn(new QueryService(List.of(TestQueries.score()),
                 TestQueries.bus(mock(QueryBus.class), new BusSerializer(JacksonSerializer.defaultSerializer()))));
-        ResolveSessionPlayerUseCase resolver = mock(ResolveSessionPlayerUseCase.class);
-        when(resolver.current(any())).thenAnswer(invocation -> {
-            SessionCredentials credentials = invocation.getArgument(0);
-            return TestSessions.player(credentials.userId().value());
-        });
-        ObjectProvider<ResolveSessionPlayerUseCase> sessionPlayers = mock(ObjectProvider.class);
-        when(sessionPlayers.getObject()).thenReturn(resolver);
-        interceptor = new QueryChannelConfiguration.QueryChannelInterceptor(queries, sessionPlayers, provider);
+        ReadCurrentSessionPlayerUseCase players = query -> TestSessions.player(query.credentials().userId().value());
+        ObjectProvider<ReadCurrentSessionPlayerUseCase> sessionPlayers = mock(ObjectProvider.class);
+        when(sessionPlayers.getObject()).thenReturn(players);
+        interceptor = new QueryChannelConfiguration.QueryChannelInterceptor(queries, sessionPlayers, provider,
+                Clock.systemUTC());
     }
 
     @Test

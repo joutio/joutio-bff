@@ -24,11 +24,6 @@ public record SearchUserReportsQuery(UserReportQueue queue,
 
     private static final int DEFAULT_SIZE = 20;
 
-    public SearchUserReportsQuery {
-        Objects.requireNonNull(queue);
-        Objects.requireNonNull(sort);
-    }
-
     /** La file demandée ; les paramètres absents prennent leur valeur par défaut. */
     public static SearchUserReportsQuery of(@Nullable UserReportQueue queue,
                                             @Nullable Boolean suspendedOnly,

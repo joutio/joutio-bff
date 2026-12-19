@@ -22,7 +22,6 @@ import jakarta.annotation.PreDestroy;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
@@ -65,26 +64,14 @@ public class SessionStompListener {
     /** Sessions STOMP ouvertes sur ce pod (gauge {@code joutio_bff_stomp_sessions}). */
     private final AtomicLong openSessions = new AtomicLong();
 
-    @Autowired
     public SessionStompListener(OpenSessionUseCase openSession,
                                 SubscribeChannelUseCase subscribeChannel,
                                 UnsubscribeChannelUseCase unsubscribeChannel,
                                 DisconnectSessionUseCase disconnectSession,
                                 CloseSessionUseCase closeSession,
                                 HostIdentifier host,
-                                MeterRegistry meterRegistry) {
-        this(openSession, subscribeChannel, unsubscribeChannel, disconnectSession, closeSession, host, meterRegistry,
-                Clock.systemUTC());
-    }
-
-    SessionStompListener(OpenSessionUseCase openSession,
-                         SubscribeChannelUseCase subscribeChannel,
-                         UnsubscribeChannelUseCase unsubscribeChannel,
-                         DisconnectSessionUseCase disconnectSession,
-                         CloseSessionUseCase closeSession,
-                         HostIdentifier host,
-                         MeterRegistry meterRegistry,
-                         Clock clock) {
+                                MeterRegistry meterRegistry,
+                                Clock clock) {
         this.openSession = openSession;
         this.subscribeChannel = subscribeChannel;
         this.unsubscribeChannel = unsubscribeChannel;
@@ -125,7 +112,7 @@ public class SessionStompListener {
             return;
         }
         subscribeChannel.subscribe(new SubscribeChannelCommand(playerOf(user), new SessionIdentifier(sessionId),
-                new SubscriptionIdentifier(subscriptionId), new SessionChannel(destination)));
+                new SubscriptionIdentifier(subscriptionId), new SessionChannel(destination), clock.instant()));
     }
 
     @EventListener
@@ -138,7 +125,7 @@ public class SessionStompListener {
             return;
         }
         unsubscribeChannel.unsubscribe(new UnsubscribeChannelCommand(playerOf(user), new SessionIdentifier(sessionId),
-                new SubscriptionIdentifier(subscriptionId)));
+                new SubscriptionIdentifier(subscriptionId), clock.instant()));
     }
 
     @EventListener

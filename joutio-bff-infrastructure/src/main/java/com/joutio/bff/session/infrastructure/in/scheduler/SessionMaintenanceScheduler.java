@@ -1,6 +1,8 @@
 package com.joutio.bff.session.infrastructure.in.scheduler;
 
-import com.joutio.bff.session.application.port.in.MaintainSessionsUseCase;
+import com.joutio.bff.session.application.port.in.AbandonExpiredHostsUseCase;
+import com.joutio.bff.session.application.port.in.AbandonHostUseCase;
+import com.joutio.bff.session.application.port.in.RenewHostLeaseUseCase;
 import com.joutio.bff.session.domain.command.AbandonExpiredHostsCommand;
 import com.joutio.bff.session.domain.command.AbandonHostCommand;
 import com.joutio.bff.session.domain.command.RenewHostLeaseCommand;
@@ -31,16 +33,24 @@ public class SessionMaintenanceScheduler {
 
     private static final Logger logger = LoggerFactory.getLogger(SessionMaintenanceScheduler.class);
 
-    private final MaintainSessionsUseCase sessions;
+    private final RenewHostLeaseUseCase leases;
+    private final AbandonHostUseCase abandonHost;
+    private final AbandonExpiredHostsUseCase abandonExpiredHosts;
     private final HostIdentifier host;
-    private final Clock clock = Clock.systemUTC();
+    private final Clock clock;
     private final ScheduledExecutorService scheduler;
 
-    public SessionMaintenanceScheduler(MaintainSessionsUseCase sessions,
+    public SessionMaintenanceScheduler(RenewHostLeaseUseCase leases,
+                                       AbandonHostUseCase abandonHost,
+                                       AbandonExpiredHostsUseCase abandonExpiredHosts,
                                        HostIdentifier host,
-                                       @Value("${joutio.session.renew-interval:30s}") Duration renewInterval) {
-        this.sessions = sessions;
+                                       @Value("${joutio.session.renew-interval:30s}") Duration renewInterval,
+                                       Clock clock) {
+        this.leases = leases;
+        this.abandonHost = abandonHost;
+        this.abandonExpiredHosts = abandonExpiredHosts;
         this.host = host;
+        this.clock = clock;
         this.scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "session-maintenance");
             thread.setDaemon(true);
@@ -53,8 +63,8 @@ public class SessionMaintenanceScheduler {
     @EventListener(ApplicationReadyEvent.class)
     public void onApplicationReady() {
         try {
-            sessions.abandon(new AbandonHostCommand(host, clock.instant()));
-            sessions.renew(new RenewHostLeaseCommand(host, clock.instant()));
+            abandonHost.abandon(new AbandonHostCommand(host, clock.instant()));
+            leases.renew(new RenewHostLeaseCommand(host, clock.instant()));
         } catch (RuntimeException error) {
             logger.warn("Session: initialisation de la maintenance en échec", error);
         }
@@ -64,7 +74,7 @@ public class SessionMaintenanceScheduler {
     public void shutdown() {
         scheduler.shutdownNow();
         try {
-            sessions.abandon(new AbandonHostCommand(host, clock.instant()));
+            abandonHost.abandon(new AbandonHostCommand(host, clock.instant()));
         } catch (RuntimeException error) {
             logger.debug("Session: fermeture des sessions à l'arrêt ignorée: {}", error.getMessage());
         }
@@ -72,8 +82,8 @@ public class SessionMaintenanceScheduler {
 
     private void maintain() {
         try {
-            sessions.renew(new RenewHostLeaseCommand(host, clock.instant()));
-            sessions.abandonExpired(new AbandonExpiredHostsCommand(clock.instant()));
+            leases.renew(new RenewHostLeaseCommand(host, clock.instant()));
+            abandonExpiredHosts.abandonExpired(new AbandonExpiredHostsCommand(clock.instant()));
         } catch (RuntimeException error) {
             logger.warn("Session: maintenance en échec", error);
         }

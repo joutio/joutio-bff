@@ -1,7 +1,7 @@
 package com.joutio.bff.report;
 
-import com.joutio.bff.report.domain.command.ReportPlayerCommand;
-import com.joutio.bff.report.domain.command.ReportQuestionCommand;
+import com.joutio.bff.report.domain.command.ReporterCommand.ReportPlayerCommand;
+import com.joutio.bff.report.domain.command.ReporterCommand.ReportQuestionCommand;
 import com.joutio.bff.report.domain.model.PlayedGame;
 import com.joutio.bff.report.domain.model.PlayedRound;
 import com.joutio.bff.report.domain.model.ReportedPlayer;
@@ -27,6 +27,7 @@ import com.joutio.theme.domain.model.QuestionReportSnapshot;
 import com.joutio.theme.domain.model.QuestionText;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,6 +53,7 @@ public final class TestReports {
                     null))),
             QuestionChoice.A,
             null);
+    public static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
     public static final UserReportSnapshot PROFILE = new UserReportSnapshot("Cible", null);
 
     private TestReports() {
@@ -75,21 +77,27 @@ public final class TestReports {
     }
 
     public static ReportQuestionCommand reportQuestion() {
+        return reportQuestion(QUESTION);
+    }
+
+    public static ReportQuestionCommand reportQuestion(QuestionIdentifier questionId) {
         return new ReportQuestionCommand(
-                QUESTION,
-                GAME,
                 REPORTER,
+                questionId,
+                GAME,
                 new QuestionReportReasons(Set.of(QuestionReportReason.values()[0])),
                 null,
-                Language.FR);
+                Language.FR,
+                NOW);
     }
 
     public static ReportPlayerCommand reportPlayer(UserIdentifier target, @Nullable GameIdentifier game) {
         return new ReportPlayerCommand(
-                target,
                 REPORTER,
+                target,
                 new UserReportReasons(Set.of(UserReportReason.values()[0])),
                 null,
-                game);
+                game,
+                NOW);
     }
 }
