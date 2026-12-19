@@ -1,28 +1,27 @@
 package com.joutio.bff.session.application.port.out;
 
 import com.joutio.bff.session.application.aggregate.PlayerSessions;
-import com.joutio.bff.session.domain.model.SessionChannel;
+import com.joutio.bff.session.domain.identifier.HostIdentifier;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import org.jmolecules.ddd.types.Repository;
 
-import java.util.function.Function;
+import java.util.List;
+import java.util.Optional;
 
-/**
- * Les sessions ouvertes des joueurs. Une mise à jour porte sur l'agrégat entier d'un joueur et s'applique atomiquement :
- * l'adaptateur peut rejouer la fonction après une collision de version, elle doit donc être pure.
- */
+/** Les sessions des joueurs, un agrégat par joueur, enregistré entier. */
 @SecondaryPort
 public interface Sessions extends Repository<PlayerSessions, PlayerIdentifier> {
 
+    /** Les sessions enregistrées du joueur, à leur version. */
+    Optional<PlayerSessions> findById(PlayerIdentifier playerId);
+
     /**
-     * Applique {@code change} à l'état du joueur, l'enregistre et rend son résultat une fois le commit fait.
+     * Enregistre l'agrégat entier si sa version est encore celle lue (absente : jamais enregistré) ; sinon
+     * {@code BffError.AGGREGATE_VERSION_CONFLICT}.
      */
-    <T> T update(PlayerIdentifier playerId, Function<PlayerSessions, T> change);
+    void save(PlayerSessions sessions);
 
-    /** Le joueur tient-il ce canal dans au moins une de ses sessions ? */
-    boolean isSubscribed(PlayerIdentifier playerId, SessionChannel channel);
-
-    /** Le joueur a-t-il au moins une session ouverte ? */
-    boolean hasSessions(PlayerIdentifier playerId);
+    /** Les joueurs qui ont au moins une session portée par cette instance. */
+    List<PlayerIdentifier> findPlayersHostedBy(HostIdentifier host);
 }

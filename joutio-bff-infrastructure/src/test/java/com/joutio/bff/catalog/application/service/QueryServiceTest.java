@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.application.service;
 
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.axon.grpc.BusSerializer;
 import com.joutio.bff.catalog.application.service.TestQueries.GetScoreQuery;
 import com.joutio.bff.catalog.application.service.TestQueries.ScoreResponse;

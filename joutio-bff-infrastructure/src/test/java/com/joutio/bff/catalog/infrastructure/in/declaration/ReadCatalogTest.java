@@ -8,7 +8,7 @@ import com.joutio.bff.catalog.infrastructure.out.bus.CatalogBusAdapter;
 import com.joutio.bff.moderation.application.service.AdminUserSearchService;
 import com.joutio.bff.moderation.infrastructure.in.declaration.UserModerationCatalog;
 import com.joutio.bff.moderation.infrastructure.out.identity.AdminUserAdapter;
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.game.domain.query.GameQuery;
 import com.joutio.identity.domain.query.AdminUser;

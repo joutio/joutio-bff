@@ -1,6 +1,6 @@
 package com.joutio.bff.room.application.service;
 
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.CreateBotRoomRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.CreateChallengeRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.room.request.CreateSharedRoomRequest;

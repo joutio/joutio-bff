@@ -1,11 +1,23 @@
 package com.joutio.bff.session.domain.model;
 
+import com.joutio.bff.shared.domain.exception.BffError;
 import org.jmolecules.ddd.types.ValueObject;
 
 /**
- * Un canal métier auquel une session peut s'abonner : une ressource identifiée par sa nature (salle, recherche
- * d'adversaire…). Le transport STOMP (destination {@code /topic/...}) et les identifiants d'abonnement sont traduits par
- * l'adaptateur entrant ; le domaine ne connaît que le canal typé.
+ * Un canal de présence tenu par une session : l'écran qu'un joueur a ouvert, désigné par son nom publié (terminé par
+ * {@value SessionRules#PRESENCE_SUFFIX}). Le contexte session ne l'interprète pas : le contexte qui publie le canal
+ * (room pour une salle ou une recherche d'adversaire) y reconnaît sa ressource.
  */
-public sealed interface SessionChannel extends ValueObject permits RoomChannel, MatchmakingChannel {
+public record SessionChannel(String value) implements ValueObject {
+
+    public SessionChannel {
+        if (!SessionRules.isPresenceChannel(value)) {
+            throw BffError.INVALID_SESSION_CHANNEL.problem().with("channel", value);
+        }
+    }
+
+    @Override
+    public String toString() {
+        return value;
+    }
 }

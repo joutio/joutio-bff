@@ -1,38 +1,29 @@
 package com.joutio.bff.player.application.service;
 
-import com.joutio.bff.player.application.port.in.SyncPlayerPresenceUseCase;
+import com.joutio.bff.player.application.port.in.MarkPlayerOfflineUseCase;
+import com.joutio.bff.player.application.port.in.MarkPlayerOnlineUseCase;
 import com.joutio.bff.player.application.port.out.PlayerPresencePort;
-import com.joutio.bff.session.application.port.in.CheckPlayerSessionsUseCase;
-import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.command.PlayerPresenceCommand.MarkPlayerOfflineCommand;
+import com.joutio.player.domain.command.PlayerPresenceCommand.MarkPlayerOnlineCommand;
 import org.jmolecules.ddd.annotation.Service;
 
-import java.time.Clock;
-import java.time.Instant;
-
-/**
- * La présence chez player est une conséquence des sessions du BFF : le contexte player écoute les faits de session et
- * traduit l'état « le joueur a encore une session ouverte » en commande de présence.
- */
+/** La présence d'un joueur chez le service player : en ligne, hors ligne. */
 @Service
-public class PlayerPresenceService implements SyncPlayerPresenceUseCase {
+public class PlayerPresenceService implements MarkPlayerOnlineUseCase, MarkPlayerOfflineUseCase {
 
-    private final CheckPlayerSessionsUseCase sessions;
     private final PlayerPresencePort presence;
-    private final Clock clock;
 
-    public PlayerPresenceService(CheckPlayerSessionsUseCase sessions, PlayerPresencePort presence, Clock clock) {
-        this.sessions = sessions;
+    public PlayerPresenceService(PlayerPresencePort presence) {
         this.presence = presence;
-        this.clock = clock;
     }
 
     @Override
-    public void sync(PlayerIdentifier playerId) {
-        Instant now = clock.instant();
-        if (sessions.hasSessions(playerId)) {
-            presence.markOnline(playerId, now);
-        } else {
-            presence.markOffline(playerId, now);
-        }
+    public void markOnline(MarkPlayerOnlineCommand command) {
+        presence.markOnline(command);
+    }
+
+    @Override
+    public void markOffline(MarkPlayerOfflineCommand command) {
+        presence.markOffline(command);
     }
 }

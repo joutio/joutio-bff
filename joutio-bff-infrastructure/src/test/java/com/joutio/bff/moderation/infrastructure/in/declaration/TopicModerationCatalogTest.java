@@ -3,7 +3,7 @@ package com.joutio.bff.moderation.infrastructure.in.declaration;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.ResolveQuestionReportRequest;
 import com.joutio.bff.moderation.infrastructure.in.declaration.request.SuspendQuestionRequest;
 import com.joutio.bff.report.application.port.in.ReadQuestionReportUseCase;
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.topic.FakeAuthorPort;
 import com.joutio.bff.topic.application.service.RequesterService;

@@ -1,6 +1,6 @@
 package com.joutio.bff.telemetry.infrastructure.in.api;
 
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.shared.infrastructure.in.api.TestSecurity;
 import com.joutio.bff.telemetry.domain.command.RecordClientErrorCommand;
 import com.joutio.bff.telemetry.domain.command.RecordProductEventCommand;

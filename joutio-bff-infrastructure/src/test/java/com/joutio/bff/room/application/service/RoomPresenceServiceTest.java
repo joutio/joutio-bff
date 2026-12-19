@@ -2,9 +2,10 @@ package com.joutio.bff.room.application.service;
 
 import com.joutio.bff.room.FakeDuelistPort;
 import com.joutio.bff.room.application.port.out.RoomRefusalPort;
+import com.joutio.bff.room.domain.model.RoomChannel;
 import com.joutio.bff.room.domain.model.RoomRefusal;
 import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
-import com.joutio.bff.session.domain.model.RoomChannel;
+import com.joutio.bff.session.domain.model.CheckChannelSubscriptionQuery;
 import com.joutio.matchmaking.domain.command.RoomCommand;
 import com.joutio.matchmaking.domain.identifier.PlayerIdentifier;
 import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
@@ -73,7 +74,7 @@ class RoomPresenceServiceTest {
             Duration.ofMillis(600));
 
     RoomPresenceServiceTest() {
-        when(subscriptions.isSubscribed(any(), any())).thenReturn(true);
+        when(subscriptions.isSubscribed(any())).thenReturn(true);
         when(commandGateway.send(any(RoomCommand.EnterRoomCommand.class)))
                 .thenReturn(CompletableFuture.completedFuture(null));
         answer(ProgressionQuery.GetDuelProgressQuery.class,
@@ -158,9 +159,9 @@ class RoomPresenceServiceTest {
         service.enter(ROOM, PLAYER).join();
 
         verify(commandGateway).send(any(RoomCommand.EnterRoomCommand.class));
-        verify(subscriptions, timeout(1000).times(2)).isSubscribed(
+        verify(subscriptions, timeout(1000).times(2)).isSubscribed(new CheckChannelSubscriptionQuery(
                 new com.joutio.player.domain.identifier.PlayerIdentifier("user-1"),
-                ROOM_SCREEN);
+                ROOM_SCREEN.channel()));
         verify(refusals, never()).refuse(any(), any(), any());
     }
 
@@ -176,7 +177,7 @@ class RoomPresenceServiceTest {
     @Test
     void a_player_who_left_the_room_screen_is_not_retried() {
         answer(RoomQuery.GetRoomQuery.class, CompletableFuture.completedFuture(null));
-        when(subscriptions.isSubscribed(any(), any())).thenReturn(false);
+        when(subscriptions.isSubscribed(any())).thenReturn(false);
 
         service.enter(ROOM, PLAYER).join();
 

@@ -1,6 +1,6 @@
 package com.joutio.bff.room.application.aggregate;
 
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.room.application.service.TestRooms;
 import com.joutio.bff.room.domain.command.CreateBotRoomCommand;
 import com.joutio.bff.room.domain.command.CreateChallengeCommand;

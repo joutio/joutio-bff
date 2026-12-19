@@ -9,10 +9,11 @@ import com.joutio.bff.room.application.port.out.RoomEntrantPort;
 import com.joutio.bff.room.application.port.out.RoomReadPort;
 import com.joutio.bff.room.application.port.out.RoomRefusalPort;
 import com.joutio.bff.room.domain.model.PlayableTopic;
+import com.joutio.bff.room.domain.model.RoomChannel;
 import com.joutio.bff.room.domain.model.RoomRefusal;
 import com.joutio.bff.room.domain.model.RoomRules;
 import com.joutio.bff.session.application.port.in.CheckChannelSubscriptionUseCase;
-import com.joutio.bff.session.domain.model.RoomChannel;
+import com.joutio.bff.session.domain.model.CheckChannelSubscriptionQuery;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.matchmaking.domain.command.RoomCommand;
 import com.joutio.matchmaking.domain.exception.RoomProblems;
@@ -155,7 +156,8 @@ public class RoomPresenceService implements EnterRoomUseCase, LeaveRoomUseCase {
     private boolean onRoomScreen(RoomIdentifier roomId, PlayerIdentifier playerId) {
         com.joutio.player.domain.identifier.PlayerIdentifier player =
                 new com.joutio.player.domain.identifier.PlayerIdentifier(playerId.value());
-        return subscriptions.isSubscribed(player, new RoomChannel(roomId));
+        RoomChannel channel = new RoomChannel(roomId);
+        return subscriptions.isSubscribed(new CheckChannelSubscriptionQuery(player, channel.channel()));
     }
 
     private static Duration nextRetryDelay(Duration retryDelay) {

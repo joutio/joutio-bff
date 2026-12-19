@@ -1,6 +1,6 @@
 package com.joutio.bff.report.infrastructure.in.declaration;
 
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.report.domain.command.ReportPlayerCommand;
 import com.joutio.bff.report.domain.command.ReportQuestionCommand;
 import com.joutio.bff.report.infrastructure.in.declaration.request.ReportPlayerRequest;

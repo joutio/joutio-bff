@@ -1,31 +1,47 @@
 package com.joutio.bff.session.application.entity;
 
 import com.joutio.bff.session.application.aggregate.PlayerSessions;
+import com.joutio.bff.session.domain.identifier.HostIdentifier;
 import com.joutio.bff.session.domain.identifier.SessionIdentifier;
+import com.joutio.bff.session.domain.identifier.SubscriptionIdentifier;
 import com.joutio.bff.session.domain.model.SessionChannel;
+import com.joutio.bff.session.domain.model.SessionSubscription;
 import org.jmolecules.ddd.types.Entity;
+import org.jspecify.annotations.Nullable;
 
-import java.util.HashSet;
-import java.util.Objects;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * Une connexion STOMP ouverte d'un joueur, entité interne de l'agrégat {@link PlayerSessions} : son identité est
- * l'identifiant attribué par le broker, et elle tient les canaux auxquels elle est actuellement abonnée. Une session
- * n'existe pas hors de son joueur ; son identité ne dépend pas de ses canaux.
+ * Une connexion STOMP d'un joueur, entité interne de l'agrégat {@link PlayerSessions} : son identité est l'identifiant
+ * attribué par le broker ; elle est portée par une instance du BFF, tient ses abonnements aux canaux de présence et,
+ * une fois sa connexion perdue, l'instant de sa déconnexion. Elle ne change que par les événements de sa racine.
  */
 public final class SessionEntity implements Entity<PlayerSessions, SessionIdentifier> {
 
     private final SessionIdentifier id;
-    private final Set<SessionChannel> channels;
+    private final HostIdentifier host;
+    private final List<SessionSubscription> subscriptions;
+    private @Nullable Instant disconnectedAt;
 
-    public SessionEntity(SessionIdentifier id, Set<SessionChannel> channels) {
-        this.id = Objects.requireNonNull(id, "id");
-        this.channels = new HashSet<>(Objects.requireNonNull(channels, "channels"));
+    /** Une session telle qu'enregistrée ; {@code disconnectedAt} absent tant qu'elle est connectée. */
+    public SessionEntity(SessionIdentifier id,
+                         HostIdentifier host,
+                         List<SessionSubscription> subscriptions,
+                         @Nullable Instant disconnectedAt) {
+        this.id = id;
+        this.host = host;
+        this.subscriptions = new ArrayList<>(subscriptions);
+        this.disconnectedAt = disconnectedAt;
     }
 
-    public SessionEntity(SessionIdentifier id) {
-        this(id, Set.of());
+    /** Une session qui vient de s'ouvrir : connectée, sans abonnement. */
+    public static SessionEntity opened(SessionIdentifier id, HostIdentifier host) {
+        return new SessionEntity(id, host, List.of(), null);
     }
 
     @Override
@@ -33,26 +49,60 @@ public final class SessionEntity implements Entity<PlayerSessions, SessionIdenti
         return id;
     }
 
-    /** Les canaux tenus par cette session, en lecture seule. */
+    public HostIdentifier host() {
+        return host;
+    }
+
+    /** Ses abonnements, en lecture seule. */
+    public List<SessionSubscription> subscriptions() {
+        return List.copyOf(subscriptions);
+    }
+
+    /** L'instant où sa connexion a été perdue, absent tant qu'elle est connectée. */
+    public Optional<Instant> disconnectedAt() {
+        return Optional.ofNullable(disconnectedAt);
+    }
+
+    public boolean isDisconnected() {
+        return disconnectedAt != null;
+    }
+
+    /** Cet abonnement est-il déjà connu de la session ? */
+    public boolean holds(SubscriptionIdentifier subscriptionId) {
+        return channelOf(subscriptionId).isPresent();
+    }
+
+    /** Le canal de cet abonnement, absent s'il n'est pas connu de la session. */
+    public Optional<SessionChannel> channelOf(SubscriptionIdentifier subscriptionId) {
+        return subscriptions.stream()
+                .filter(subscription -> subscription.subscriptionId().equals(subscriptionId))
+                .map(SessionSubscription::channel)
+                .findFirst();
+    }
+
+    /** Le nombre d'abonnements de la session à ce canal. */
+    public long subscriptionsTo(SessionChannel channel) {
+        return subscriptions.stream().filter(subscription -> subscription.channel().equals(channel)).count();
+    }
+
+    /** Les canaux qu'elle tient. */
     public Set<SessionChannel> channels() {
-        return Set.copyOf(channels);
+        return subscriptions.stream().map(SessionSubscription::channel).collect(Collectors.toUnmodifiableSet());
     }
 
-    /** Cette session tient-elle ce canal ? */
-    public boolean holds(SessionChannel channel) {
-        return channels.contains(Objects.requireNonNull(channel, "channel"));
+    /** Mutation de {@code ChannelSubscribedEvent}. */
+    public void subscribe(SubscriptionIdentifier subscriptionId, SessionChannel channel) {
+        subscriptions.add(new SessionSubscription(subscriptionId, channel));
     }
 
-    /** Abonne la session au canal ; sans effet si elle le tient déjà. */
-    public void subscribe(SessionChannel channel) {
-        channels.add(Objects.requireNonNull(channel, "channel"));
+    /** Mutation de {@code ChannelUnsubscribedEvent}. */
+    public void unsubscribe(SubscriptionIdentifier subscriptionId) {
+        subscriptions.removeIf(subscription -> subscription.subscriptionId().equals(subscriptionId));
     }
 
-    /**
-     * Retire le canal de la session ; rend {@code true} si la session le tenait, {@code false} sinon.
-     */
-    public boolean unsubscribe(SessionChannel channel) {
-        return channels.remove(Objects.requireNonNull(channel, "channel"));
+    /** Mutation de {@code SessionDisconnectedEvent}. */
+    public void disconnect(Instant at) {
+        disconnectedAt = at;
     }
 
     @Override

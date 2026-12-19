@@ -7,7 +7,7 @@ import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.Questi
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.QuestionContentInput;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateQuestionContentRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.topic.request.UpdateTopicNameRequest;
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.topic.FakeAuthorPort;
 import com.joutio.bff.topic.application.service.RequesterService;

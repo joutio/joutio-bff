@@ -1,11 +1,11 @@
 package com.joutio.bff.session.application.port.out;
 
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
-import org.jmolecules.event.types.DomainEvent;
 
-/** Les faits de domaine du contexte session, publiés aux autres contextes du BFF (player, room). */
+/** La publication des événements de session aux autres contextes du BFF (player, room). */
 @SecondaryPort
 public interface SessionEventPort {
 
-    void publish(DomainEvent fact);
+    void publish(PlayerSessionsEvent event);
 }

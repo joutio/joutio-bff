@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.domain.declaration;
 
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

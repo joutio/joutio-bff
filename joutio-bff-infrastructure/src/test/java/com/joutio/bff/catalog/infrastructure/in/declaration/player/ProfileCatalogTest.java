@@ -1,6 +1,6 @@
 package com.joutio.bff.catalog.infrastructure.in.declaration.player;
 
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.catalog.infrastructure.in.declaration.player.request.EquipTitleRequest;
 import com.joutio.bff.catalog.infrastructure.in.declaration.player.request.UpdateAvatarRequest;
 import com.joutio.bff.player.domain.command.EquipTitleCommand;

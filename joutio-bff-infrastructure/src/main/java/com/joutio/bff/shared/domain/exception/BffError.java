@@ -223,6 +223,17 @@ public enum BffError {
     COMMAND_TARGET_GONE("urn:joutio:bff:command:targetGone", ProblemCategory.BUSINESS_RESOURCE_MISSING,
             "Command target gone",
             "The resource targeted by the command no longer exists"),
+    /**
+     * Un agrégat enregistré a changé entre son chargement et son enregistrement ({@code 409}) : la boucle des services
+     * recommence depuis le chargement, un nombre borné de fois.
+     */
+    AGGREGATE_VERSION_CONFLICT("urn:joutio:bff:aggregate:versionConflict", ProblemCategory.BUSINESS_AGGREGATE, 409,
+            "Concurrent modification",
+            "The resource was modified concurrently. Try again"),
+    /** Canal de session qui n'est pas un canal de présence (nom terminé par {@code /presence}). */
+    INVALID_SESSION_CHANNEL("urn:joutio:bff:session:invalidChannel", ProblemCategory.VALIDATION,
+            "Invalid session channel",
+            "A session channel is the name of a presence channel"),
     /** Le bus n'a pas répondu dans son délai : un service est lent ou injoignable. */
     UPSTREAM_TIMEOUT("urn:joutio:bff:upstream:timeout", ProblemCategory.TECHNICAL, 503,
             "Upstream timeout",

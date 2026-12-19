@@ -8,4 +8,6 @@ import java.util.List;
 public interface PlayerSessionJpaRepository extends JpaRepository<PlayerSessionJpaEntity, String> {
 
     List<PlayerSessionJpaEntity> findByPlayerId(String playerId);
+
+    List<PlayerSessionJpaEntity> findByHost(String host);
 }

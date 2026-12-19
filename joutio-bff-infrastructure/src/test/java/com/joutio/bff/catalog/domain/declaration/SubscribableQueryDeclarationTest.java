@@ -3,7 +3,7 @@ package com.joutio.bff.catalog.domain.declaration;
 import com.joutio.bff.catalog.application.service.TestQueries;
 import com.joutio.bff.catalog.application.service.TestQueries.GetScoreQuery;
 import com.joutio.bff.catalog.application.service.TestQueries.ScoreResponse;
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

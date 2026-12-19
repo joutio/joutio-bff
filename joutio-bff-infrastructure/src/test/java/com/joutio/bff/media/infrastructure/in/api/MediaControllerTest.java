@@ -1,6 +1,6 @@
 package com.joutio.bff.media.infrastructure.in.api;
 
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.media.domain.command.UploadMediaCommand;
 import com.joutio.bff.media.application.port.in.UploadMediaUseCase;
 import com.joutio.bff.media.domain.query.UploadedMedia;

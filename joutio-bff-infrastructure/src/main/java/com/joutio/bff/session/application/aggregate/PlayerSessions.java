@@ -1,120 +1,126 @@
 package com.joutio.bff.session.application.aggregate;
 
 import com.joutio.bff.session.application.entity.SessionEntity;
-import com.joutio.bff.session.domain.event.ChannelSubscribed;
-import com.joutio.bff.session.domain.event.ChannelUnsubscribed;
-import com.joutio.bff.session.domain.event.SessionClosed;
-import com.joutio.bff.session.domain.event.SessionOpened;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.AbandonSessionsCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.CloseSessionCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.DisconnectSessionCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.OpenSessionCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.SubscribeChannelCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.UnsubscribeChannelCommand;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent.ChannelSubscribedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent.ChannelUnsubscribedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionClosedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionDisconnectedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionOpenedEvent;
 import com.joutio.bff.session.domain.identifier.SessionIdentifier;
 import com.joutio.bff.session.domain.model.SessionChannel;
+import com.joutio.bff.session.domain.model.SessionRules;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.jmolecules.ddd.types.AggregateRoot;
-import org.jmolecules.event.types.DomainEvent;
+import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Les sessions STOMP ouvertes d'un joueur, sur tous ses appareils. La racine décide des faits de session et de canal ;
- * ce qu'ils changent pour la présence du joueur ou d'une salle (en ligne, premier/dernier abonnement) est une
- * conséquence calculée par l'application à partir de l'état avant/après.
+ * Les sessions STOMP d'un joueur, sur tous ses appareils et toutes les instances du BFF. La racine décide de chaque
+ * commande ({@code handle}) sans muter : elle applique des événements, que seul {@code on} fait passer dans l'état, et
+ * les garde pour la publication ({@link #pendingEvents()}). Une commande sans effet (session inconnue, abonnement déjà
+ * connu, grâce non échue) ne produit aucun événement : des trames STOMP peuvent arriver après une fermeture.
  */
 public final class PlayerSessions implements AggregateRoot<PlayerSessions, PlayerIdentifier> {
 
     private final PlayerIdentifier id;
+    private final @Nullable Long version;
     private final List<SessionEntity> sessions;
+    private final List<PlayerSessionsEvent> pendingEvents = new ArrayList<>();
 
-    private PlayerSessions(PlayerIdentifier id, List<SessionEntity> sessions) {
-        this.id = Objects.requireNonNull(id, "id");
-        this.sessions = new ArrayList<>(Objects.requireNonNull(sessions, "sessions"));
+    private PlayerSessions(PlayerIdentifier id, @Nullable Long version, List<SessionEntity> sessions) {
+        this.id = id;
+        this.version = version;
+        this.sessions = new ArrayList<>(sessions);
     }
 
-    /** Un joueur sans session ouverte. */
+    /** Un joueur dont les sessions n'ont jamais été enregistrées. */
     public static PlayerSessions empty(PlayerIdentifier id) {
-        return new PlayerSessions(id, List.of());
+        return new PlayerSessions(id, null, List.of());
     }
 
-    /** Les sessions telles qu'enregistrées. */
-    public static PlayerSessions restore(PlayerIdentifier id, List<SessionEntity> sessions) {
-        return new PlayerSessions(id, sessions);
+    /** Les sessions telles qu'enregistrées, à la version lue. */
+    public static PlayerSessions restore(PlayerIdentifier id, long version, List<SessionEntity> sessions) {
+        return new PlayerSessions(id, version, sessions);
     }
 
-    /** Ouvre une session ; une session déjà ouverte ne produit aucun fait. */
-    public List<DomainEvent> open(SessionIdentifier sessionId) {
-        Objects.requireNonNull(sessionId, "sessionId");
-        if (find(sessionId).isPresent()) {
-            return List.of();
+    public void handle(OpenSessionCommand command) {
+        if (find(command.sessionId()).isPresent()) {
+            return;
         }
-        sessions.add(new SessionEntity(sessionId));
-        return List.of(new SessionOpened(id, sessionId));
+        apply(new SessionOpenedEvent(id, command.sessionId(), command.host(), command.openedAt(),
+                sessions.size() + 1));
     }
 
-    /**
-     * Abonne une session à un canal ; une session inconnue ou un canal déjà tenu par cette session ne produit aucun
-     * fait.
-     */
-    public List<DomainEvent> subscribe(SessionIdentifier sessionId, SessionChannel channel) {
-        Objects.requireNonNull(sessionId, "sessionId");
-        Objects.requireNonNull(channel, "channel");
-        Optional<SessionEntity> session = find(sessionId);
-        if (session.isEmpty() || session.get().holds(channel)) {
-            return List.of();
+    public void handle(SubscribeChannelCommand command) {
+        Optional<SessionEntity> session = find(command.sessionId());
+        if (session.isEmpty() || session.get().isDisconnected() || session.get().holds(command.subscriptionId())) {
+            return;
         }
-        session.get().subscribe(channel);
-        return List.of(new ChannelSubscribed(id, sessionId, channel));
+        apply(new ChannelSubscribedEvent(id, command.sessionId(), command.subscriptionId(), command.channel(),
+                holds(command.channel())));
     }
 
-    /**
-     * Désabonne une session d'un canal ; une session inconnue ou un canal non tenu par cette session ne produit aucun
-     * fait.
-     */
-    public List<DomainEvent> unsubscribe(SessionIdentifier sessionId, SessionChannel channel) {
-        Objects.requireNonNull(sessionId, "sessionId");
-        Objects.requireNonNull(channel, "channel");
-        Optional<SessionEntity> session = find(sessionId);
-        if (session.isEmpty() || !session.get().unsubscribe(channel)) {
-            return List.of();
+    public void handle(UnsubscribeChannelCommand command) {
+        find(command.sessionId())
+                .flatMap(session -> session.channelOf(command.subscriptionId()))
+                .ifPresent(channel -> apply(new ChannelUnsubscribedEvent(id, command.sessionId(),
+                        command.subscriptionId(), channel, subscriptionsTo(channel) > 1)));
+    }
+
+    public void handle(DisconnectSessionCommand command) {
+        Optional<SessionEntity> session = find(command.sessionId());
+        if (session.isEmpty() || session.get().isDisconnected()) {
+            return;
         }
-        return List.of(new ChannelUnsubscribed(id, sessionId, channel));
+        apply(new SessionDisconnectedEvent(id, command.sessionId(), command.disconnectedAt()));
     }
 
-    /** Ferme une session et libère ses canaux ; une session inconnue ne produit aucun fait. */
-    public List<DomainEvent> close(SessionIdentifier sessionId) {
-        Objects.requireNonNull(sessionId, "sessionId");
-        Optional<SessionEntity> session = find(sessionId);
-        if (session.isEmpty()) {
-            return List.of();
-        }
-        SessionEntity closed = session.get();
-        sessions.remove(closed);
-        return List.of(new SessionClosed(id, closed.getId(), closed.channels()));
+    public void handle(CloseSessionCommand command) {
+        find(command.sessionId())
+                .filter(session -> session.disconnectedAt()
+                        .filter(disconnectedAt -> SessionRules.graceElapsed(disconnectedAt, command.at()))
+                        .isPresent())
+                .ifPresent(session -> close(session, command.at()));
     }
 
-    /** Le joueur a-t-il au moins une session ouverte ? */
-    public boolean hasSessions() {
-        return !sessions.isEmpty();
+    public void handle(AbandonSessionsCommand command) {
+        sessions.stream()
+                .filter(session -> session.host().equals(command.host()))
+                .toList()
+                .forEach(session -> close(session, command.at()));
     }
 
-    /** Le joueur tient-il ce canal dans au moins une de ses sessions ? */
+    /** Une session du joueur tient-elle ce canal ? */
     public boolean holds(SessionChannel channel) {
-        Objects.requireNonNull(channel, "channel");
-        return sessions.stream().anyMatch(session -> session.holds(channel));
+        return subscriptionsTo(channel) > 0;
     }
 
-    /** Les canaux tenus par le joueur, toutes sessions confondues. */
-    public Set<SessionChannel> channels() {
-        return sessions.stream()
-                .flatMap(session -> session.channels().stream())
-                .collect(Collectors.toUnmodifiableSet());
-    }
-
-    /** Les sessions ouvertes du joueur, en lecture seule. */
+    /** Ses sessions, en lecture seule. */
     public List<SessionEntity> sessions() {
         return List.copyOf(sessions);
+    }
+
+    /** La version lue, absente pour un joueur jamais enregistré. */
+    public Optional<Long> version() {
+        return Optional.ofNullable(version);
+    }
+
+    /** Les événements produits depuis le chargement, à publier une fois l'agrégat enregistré. */
+    public List<PlayerSessionsEvent> pendingEvents() {
+        return List.copyOf(pendingEvents);
     }
 
     @Override
@@ -122,9 +128,42 @@ public final class PlayerSessions implements AggregateRoot<PlayerSessions, Playe
         return id;
     }
 
+    private void close(SessionEntity session, Instant at) {
+        Set<SessionChannel> released = session.channels().stream()
+                .filter(channel -> subscriptionsTo(channel) == session.subscriptionsTo(channel))
+                .collect(Collectors.toUnmodifiableSet());
+        apply(new SessionClosedEvent(id, session.getId(), at, sessions.size() - 1, released));
+    }
+
+    private void apply(PlayerSessionsEvent event) {
+        on(event);
+        pendingEvents.add(event);
+    }
+
+    /** Seul endroit où l'état change : un cas par événement. */
+    private void on(PlayerSessionsEvent event) {
+        switch (event) {
+            case SessionOpenedEvent opened -> sessions.add(SessionEntity.opened(opened.sessionId(), opened.host()));
+            case ChannelSubscribedEvent subscribed ->
+                    require(subscribed.sessionId()).subscribe(subscribed.subscriptionId(), subscribed.channel());
+            case ChannelUnsubscribedEvent unsubscribed ->
+                    require(unsubscribed.sessionId()).unsubscribe(unsubscribed.subscriptionId());
+            case SessionDisconnectedEvent disconnected ->
+                    require(disconnected.sessionId()).disconnect(disconnected.disconnectedAt());
+            case SessionClosedEvent closed -> sessions.remove(require(closed.sessionId()));
+        }
+    }
+
+    private long subscriptionsTo(SessionChannel channel) {
+        return sessions.stream().mapToLong(session -> session.subscriptionsTo(channel)).sum();
+    }
+
     private Optional<SessionEntity> find(SessionIdentifier sessionId) {
-        return sessions.stream()
-                .filter(session -> session.getId().equals(sessionId))
-                .findFirst();
+        return sessions.stream().filter(session -> session.getId().equals(sessionId)).findFirst();
+    }
+
+    /** La session d'un événement déjà décidé : elle existe, la décision l'a vérifié. */
+    private SessionEntity require(SessionIdentifier sessionId) {
+        return find(sessionId).orElseThrow();
     }
 }

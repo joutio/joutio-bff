@@ -37,9 +37,6 @@ joutio:
     # Cadence de renouvellement du bail d'une instance et délai avant de considérer un pod mort.
     renew-interval: ${JOUTIO_SESSION_RENEW_INTERVAL:30s}
     lease-expiry: ${JOUTIO_SESSION_LEASE_EXPIRY:90s}
-  room-presence:
-    # Sortie d'un salon après une connexion fermée (une reconnexion pendant la grâce garde la présence).
-    disconnect-grace: ${JOUTIO_ROOM_PRESENCE_DISCONNECT_GRACE:10s}
   identity:
     # Appels serveur-à-serveur limités aux OTP de suppression de compte.
     url: ${JOUTIO_IDENTITY_URL:http://joutio-identity}

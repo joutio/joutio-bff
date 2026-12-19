@@ -3,7 +3,7 @@ package com.joutio.bff.catalog.application.service;
 import com.joutio.bff.catalog.domain.declaration.QueryDeclaration;
 import com.joutio.bff.catalog.application.port.out.CatalogBusPort;
 import com.joutio.bff.shared.domain.exception.BffError;
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import org.junit.jupiter.api.Test;
 

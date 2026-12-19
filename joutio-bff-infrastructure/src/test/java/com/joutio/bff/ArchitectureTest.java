@@ -19,6 +19,7 @@ import com.joutio.bff.report.application.service.UserReportService;
 import com.joutio.bff.room.application.service.MatchmakingService;
 import com.joutio.bff.room.application.service.RoomPresenceService;
 import com.joutio.bff.room.infrastructure.out.matchmaking.MatchmakingCommandAdapter;
+import com.joutio.bff.session.infrastructure.out.persistence.adapter.PlayerSessionsRepositoryAdapter;
 import com.joutio.bff.shared.infrastructure.in.api.BffProblemExceptionHandler;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.shared.domain.exception.BffProblem;
@@ -53,7 +54,9 @@ import org.jmolecules.ddd.types.Entity;
 import org.jmolecules.ddd.types.Identifier;
 import org.jmolecules.ddd.types.ValueObject;
 import org.jmolecules.event.types.DomainEvent;
+import org.jspecify.annotations.Nullable;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.RecordComponent;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -125,7 +128,9 @@ class ArchitectureTest {
             Map.entry(ImageIoMediaImageNormalizerAdapter.class,
                     "décodage de l'image (format non pris en charge, image illisible)"),
             Map.entry(S3MediaStorageAdapter.class,
-                    "stockage S3 indisponible (503)"));
+                    "stockage S3 indisponible (503)"),
+            Map.entry(PlayerSessionsRepositoryAdapter.class,
+                    "conflit de version d'un agrégat enregistré (409), rejoué par la boucle des services"));
 
     // Règles jMolecules et règles communes qui ne dépendent pas de la profondeur des packages.
 
@@ -247,15 +252,27 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule domainEvents = classes().that().resideInAPackage("com.joutio.bff.*.domain.event..")
             .and().areTopLevelClasses()
-            .should().beRecords()
-            .andShould().beAssignableTo(DomainEvent.class)
-            .allowEmptyShould(true);
+            .should().beAssignableTo(DomainEvent.class)
+            .andShould(beARecordOrASealedInterfaceOfRecords(null))
+            .allowEmptyShould(true)
+            .because("un événement est un record DomainEvent ; ceux d'un agrégat enregistré sont les variantes d'une "
+                    + "interface scellée <Concept>Event");
 
     @ArchTest
     static final ArchRule commands = classes().that().resideInAPackage("com.joutio.bff.*.domain.command..")
             .and().areTopLevelClasses()
-            .should().beAnnotatedWith(Command.class)
-            .andShould().beRecords();
+            .should(beARecordOrASealedInterfaceOfRecords(Command.class))
+            .because("une commande est un record @Command ; celles d'un agrégat enregistré sont les variantes d'une "
+                    + "interface scellée <Concept>Command");
+
+    @ArchTest
+    static final ArchRule eventHandlers = classes().that().resideInAPackage("com.joutio.bff.*.application.handler..")
+            .and().areTopLevelClasses()
+            .should().resideInAPackage("com.joutio.bff.*.application.handler.event..")
+            .andShould().haveSimpleNameEndingWith("EventHandler")
+            .allowEmptyShould(true)
+            .because("la réaction d'un contexte aux événements d'un autre vit dans application/handler/event, nommée "
+                    + "d'après le contexte émetteur (<Source>EventHandler)");
 
     // Ports et adaptateurs.
 
@@ -365,10 +382,10 @@ class ArchitectureTest {
                     + "jamais le bus directement");
 
     @ArchTest
-    static final ArchRule securityHelperOnlyInSession = noClasses()
-            .that().resideOutsideOfPackage("com.joutio.bff.session.infrastructure.in..")
+    static final ArchRule securityHelperOnlyInAccount = noClasses()
+            .that().resideOutsideOfPackage("com.joutio.bff.account.infrastructure.in..")
             .should().dependOnClassesThat().belongToAnyOf(SecurityHelper.class)
-            .because("le joueur connecté se lit par ResolveSessionPlayerUseCase : seul l'adaptateur entrant de session "
+            .because("le joueur connecté se lit par ResolveSessionPlayerUseCase : seul l'adaptateur entrant d'account "
                     + "lit le jeton");
 
     @ArchTest
@@ -460,6 +477,31 @@ class ArchitectureTest {
                 && owner.isAssignableTo(RuntimeException.class)
                 && owner.getSimpleName().endsWith("Problem");
         return bffError || problem;
+    }
+
+    /**
+     * Un record (annoté {@code annotation} si elle est donnée), ou une interface scellée dont toutes les variantes sont
+     * de tels records.
+     */
+    private static ArchCondition<JavaClass> beARecordOrASealedInterfaceOfRecords(
+            @Nullable Class<? extends Annotation> annotation) {
+        String annotated = annotation == null ? "" : " @" + annotation.getSimpleName();
+        return new ArchCondition<>("be a" + annotated + " record or a sealed interface of" + annotated + " records") {
+            @Override
+            public void check(JavaClass type, ConditionEvents events) {
+                Class<?> reflected = type.reflect();
+                List<Class<?>> records = reflected.isInterface() && reflected.isSealed()
+                        ? List.of(reflected.getPermittedSubclasses())
+                        : List.of(reflected);
+                for (Class<?> variant : records) {
+                    boolean annotationPresent = annotation == null || variant.isAnnotationPresent(annotation);
+                    if (!variant.isRecord() || !annotationPresent) {
+                        events.add(SimpleConditionEvent.violated(type, variant.getName() + " is not a" + annotated
+                                + " record"));
+                    }
+                }
+            }
+        };
     }
 
     private static ArchCondition<JavaClass> beValueObjectEnumOrRules() {

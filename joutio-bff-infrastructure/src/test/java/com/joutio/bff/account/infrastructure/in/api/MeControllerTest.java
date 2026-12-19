@@ -1,6 +1,6 @@
 package com.joutio.bff.account.infrastructure.in.api;
 
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.account.application.port.in.RequestAccountDeletionCodeUseCase;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.microservice.core.domain.model.security.JoutioPrincipal;

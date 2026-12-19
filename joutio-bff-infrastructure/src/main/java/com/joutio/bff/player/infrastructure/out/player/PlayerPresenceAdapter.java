@@ -3,7 +3,6 @@ package com.joutio.bff.player.infrastructure.out.player;
 import com.joutio.bff.player.application.port.out.PlayerPresencePort;
 import com.joutio.player.domain.command.PlayerPresenceCommand.MarkPlayerOfflineCommand;
 import com.joutio.player.domain.command.PlayerPresenceCommand.MarkPlayerOnlineCommand;
-import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.axonframework.commandhandling.NoHandlerForCommandException;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
@@ -11,7 +10,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -34,13 +32,13 @@ public class PlayerPresenceAdapter implements PlayerPresencePort {
     }
 
     @Override
-    public void markOnline(PlayerIdentifier playerId, Instant at) {
-        send(MarkPlayerOnlineCommand.of(playerId, at), "online " + playerId.value(), 1);
+    public void markOnline(MarkPlayerOnlineCommand command) {
+        send(command, "online " + command.playerId().value(), 1);
     }
 
     @Override
-    public void markOffline(PlayerIdentifier playerId, Instant at) {
-        send(MarkPlayerOfflineCommand.of(playerId, at), "offline " + playerId.value(), 1);
+    public void markOffline(MarkPlayerOfflineCommand command) {
+        send(command, "offline " + command.playerId().value(), 1);
     }
 
     private void send(Object command, String description, int attempt) {

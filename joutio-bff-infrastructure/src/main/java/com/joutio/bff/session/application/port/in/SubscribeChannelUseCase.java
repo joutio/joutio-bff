@@ -1,12 +1,13 @@
 package com.joutio.bff.session.application.port.in;
 
-import com.joutio.bff.session.domain.command.SubscribeChannelCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.SubscribeChannelCommand;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
-/** Ouvrir un canal dans une session (écran affiché). */
+/** Abonner une session à un canal de présence (écran affiché). */
 @PrimaryPort
 public interface SubscribeChannelUseCase {
 
-    /** Abonne la session au canal ; une session inconnue ou un canal déjà tenu ne produit aucun effet. */
-    void subscribe(SubscribeChannelCommand command);
+    /** Abonne la session ; une session inconnue ou déconnectée, ou un abonnement déjà connu, ne change rien. */
+    PlayerIdentifier subscribe(SubscribeChannelCommand command);
 }

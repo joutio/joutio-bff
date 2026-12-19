@@ -1,180 +1,203 @@
 package com.joutio.bff.session.application.aggregate;
 
 import com.joutio.bff.session.application.entity.SessionEntity;
-import com.joutio.bff.session.domain.event.ChannelSubscribed;
-import com.joutio.bff.session.domain.event.ChannelUnsubscribed;
-import com.joutio.bff.session.domain.event.SessionClosed;
-import com.joutio.bff.session.domain.event.SessionOpened;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.AbandonSessionsCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.CloseSessionCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.DisconnectSessionCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.OpenSessionCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.SubscribeChannelCommand;
+import com.joutio.bff.session.domain.command.PlayerSessionsCommand.UnsubscribeChannelCommand;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent.ChannelSubscribedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent.ChannelUnsubscribedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionClosedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionDisconnectedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionOpenedEvent;
+import com.joutio.bff.session.domain.identifier.HostIdentifier;
 import com.joutio.bff.session.domain.identifier.SessionIdentifier;
-import com.joutio.bff.session.domain.model.MatchmakingChannel;
-import com.joutio.bff.session.domain.model.RoomChannel;
+import com.joutio.bff.session.domain.identifier.SubscriptionIdentifier;
 import com.joutio.bff.session.domain.model.SessionChannel;
-import com.joutio.matchmaking.domain.identifier.MatchmakingIdentifier;
-import com.joutio.matchmaking.domain.identifier.RoomIdentifier;
+import com.joutio.bff.session.domain.model.SessionRules;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
-import org.jmolecules.event.types.DomainEvent;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Les faits d'un joueur et de ses sessions : ouverture, abonnement, désabonnement, fermeture. */
+/**
+ * L'agrégat décide de chaque commande en événements, que seule leur application fait passer dans l'état ; les
+ * éléments factuels des événements (sessions restantes, canal déjà tenu ou encore tenu, canaux libérés) sont ceux de
+ * l'agrégat au moment de la décision.
+ */
 class PlayerSessionsTest {
 
     private static final PlayerIdentifier PLAYER = new PlayerIdentifier("u1");
     private static final SessionIdentifier S1 = new SessionIdentifier("s1");
     private static final SessionIdentifier S2 = new SessionIdentifier("s2");
-    private static final SessionChannel ROOM = new RoomChannel(new RoomIdentifier("r1"));
-    private static final SessionChannel TICKET = new MatchmakingChannel(new MatchmakingIdentifier("k1"));
+    private static final SubscriptionIdentifier SUB1 = new SubscriptionIdentifier("sub-1");
+    private static final SubscriptionIdentifier SUB2 = new SubscriptionIdentifier("sub-2");
+    private static final HostIdentifier POD1 = new HostIdentifier("joutio-bff:pod-1");
+    private static final HostIdentifier POD2 = new HostIdentifier("joutio-bff:pod-2");
+    private static final SessionChannel ROOM = new SessionChannel("/topic/rooms/r1/presence");
+    private static final SessionChannel TICKET = new SessionChannel("/topic/matchmaking/tickets/k1/presence");
+    private static final Instant T0 = Instant.parse("2026-12-19T10:00:00Z");
+    private static final Instant AFTER_GRACE = T0.plus(SessionRules.DISCONNECT_GRACE);
 
     private final PlayerSessions sessions = PlayerSessions.empty(PLAYER);
 
     @Test
-    void a_new_player_has_no_session() {
-        assertThat(sessions.hasSessions()).isFalse();
-        assertThat(sessions.sessions()).isEmpty();
-        assertThat(sessions.holds(ROOM)).isFalse();
+    void opening_sessions_counts_the_player_s_sessions() {
+        sessions.handle(open(S1, POD1));
+        sessions.handle(open(S2, POD2));
+
+        assertThat(sessions.pendingEvents()).containsExactly(
+                new SessionOpenedEvent(PLAYER, S1, POD1, T0, 1),
+                new SessionOpenedEvent(PLAYER, S2, POD2, T0, 2));
+        assertThat(sessions.sessions()).extracting(SessionEntity::getId).containsExactly(S1, S2);
     }
 
     @Test
-    void opening_the_first_session_emits_session_opened() {
-        List<DomainEvent> facts = sessions.open(S1);
+    void opening_an_open_session_again_produces_nothing() {
+        sessions.handle(open(S1, POD1));
+        sessions.handle(open(S1, POD1));
 
-        assertThat(facts).containsExactly(new SessionOpened(PLAYER, S1));
-        assertThat(sessions.hasSessions()).isTrue();
-        assertThat(sessions.sessions()).extracting(SessionEntity::getId).containsExactly(S1);
+        assertThat(sessions.pendingEvents()).hasSize(1);
     }
 
     @Test
-    void opening_the_same_session_twice_is_idempotent() {
-        sessions.open(S1);
+    void a_subscription_says_whether_the_player_already_held_the_channel() {
+        sessions.handle(open(S1, POD1));
+        sessions.handle(open(S2, POD1));
+        sessions.handle(subscribe(S1, SUB1, ROOM));
+        sessions.handle(subscribe(S2, SUB1, ROOM));
 
-        assertThat(sessions.open(S1)).isEmpty();
-        assertThat(sessions.sessions()).hasSize(1);
-    }
-
-    @Test
-    void opening_a_second_session_emits_a_fact_for_each() {
-        sessions.open(S1);
-
-        assertThat(sessions.open(S2)).containsExactly(new SessionOpened(PLAYER, S2));
-        assertThat(sessions.sessions()).hasSize(2);
-    }
-
-    @Test
-    void subscribing_emits_channel_subscribed_and_holds_the_channel() {
-        sessions.open(S1);
-
-        assertThat(sessions.subscribe(S1, ROOM))
-                .containsExactly(new ChannelSubscribed(PLAYER, S1, ROOM));
+        assertThat(events(ChannelSubscribedEvent.class)).containsExactly(
+                new ChannelSubscribedEvent(PLAYER, S1, SUB1, ROOM, false),
+                new ChannelSubscribedEvent(PLAYER, S2, SUB1, ROOM, true));
         assertThat(sessions.holds(ROOM)).isTrue();
     }
 
     @Test
-    void subscribing_the_same_channel_twice_in_a_session_is_idempotent() {
-        sessions.open(S1);
-        sessions.subscribe(S1, ROOM);
+    void a_known_subscription_an_unknown_session_or_a_disconnected_one_subscribes_nothing() {
+        sessions.handle(open(S1, POD1));
+        sessions.handle(subscribe(S1, SUB1, ROOM));
+        sessions.handle(subscribe(S1, SUB1, TICKET));
+        sessions.handle(subscribe(S2, SUB1, ROOM));
+        sessions.handle(new DisconnectSessionCommand(PLAYER, S1, T0));
+        sessions.handle(subscribe(S1, SUB2, TICKET));
 
-        assertThat(sessions.subscribe(S1, ROOM)).isEmpty();
-        assertThat(sessions.holds(ROOM)).isTrue();
-    }
-
-    @Test
-    void subscribing_an_unknown_session_is_a_no_op() {
-        assertThat(sessions.subscribe(S1, ROOM)).isEmpty();
-        assertThat(sessions.holds(ROOM)).isFalse();
-    }
-
-    @Test
-    void two_sessions_can_hold_the_same_channel() {
-        sessions.open(S1);
-        sessions.open(S2);
-
-        assertThat(sessions.subscribe(S1, ROOM))
-                .containsExactly(new ChannelSubscribed(PLAYER, S1, ROOM));
-        assertThat(sessions.subscribe(S2, ROOM))
-                .containsExactly(new ChannelSubscribed(PLAYER, S2, ROOM));
-
-        assertThat(sessions.holds(ROOM)).isTrue();
-    }
-
-    @Test
-    void unsubscribing_releases_only_the_sessions_channel() {
-        sessions.open(S1);
-        sessions.open(S2);
-        sessions.subscribe(S1, ROOM);
-        sessions.subscribe(S2, ROOM);
-
-        assertThat(sessions.unsubscribe(S1, ROOM))
-                .containsExactly(new ChannelUnsubscribed(PLAYER, S1, ROOM));
-        assertThat(sessions.holds(ROOM)).isTrue();
-
-        assertThat(sessions.unsubscribe(S2, ROOM))
-                .containsExactly(new ChannelUnsubscribed(PLAYER, S2, ROOM));
-        assertThat(sessions.holds(ROOM)).isFalse();
-    }
-
-    @Test
-    void unsubscribing_an_unknown_session_or_channel_is_a_no_op() {
-        sessions.open(S1);
-
-        assertThat(sessions.unsubscribe(S2, ROOM)).isEmpty();
-        assertThat(sessions.unsubscribe(S1, ROOM)).isEmpty();
-    }
-
-    @Test
-    void closing_a_session_releases_the_channels_it_holds() {
-        sessions.open(S1);
-        sessions.subscribe(S1, ROOM);
-        sessions.subscribe(S1, TICKET);
-
-        assertThat(sessions.close(S1))
-                .containsExactly(new SessionClosed(PLAYER, S1, Set.of(ROOM, TICKET)));
-        assertThat(sessions.hasSessions()).isFalse();
-        assertThat(sessions.holds(ROOM)).isFalse();
+        assertThat(events(ChannelSubscribedEvent.class)).hasSize(1);
         assertThat(sessions.holds(TICKET)).isFalse();
     }
 
     @Test
-    void closing_one_of_two_sessions_keeps_the_channel_held_by_the_other() {
-        sessions.open(S1);
-        sessions.open(S2);
-        sessions.subscribe(S1, ROOM);
-        sessions.subscribe(S2, ROOM);
+    void removing_a_subscription_says_whether_the_player_still_holds_the_channel() {
+        sessions.handle(open(S1, POD1));
+        sessions.handle(subscribe(S1, SUB1, ROOM));
+        sessions.handle(subscribe(S1, SUB2, ROOM));
+        sessions.handle(unsubscribe(S1, SUB1));
+        sessions.handle(unsubscribe(S1, SUB2));
 
-        assertThat(sessions.close(S1))
-                .containsExactly(new SessionClosed(PLAYER, S1, Set.of(ROOM)));
-        assertThat(sessions.hasSessions()).isTrue();
+        assertThat(events(ChannelUnsubscribedEvent.class)).containsExactly(
+                new ChannelUnsubscribedEvent(PLAYER, S1, SUB1, ROOM, true),
+                new ChannelUnsubscribedEvent(PLAYER, S1, SUB2, ROOM, false));
+        assertThat(sessions.holds(ROOM)).isFalse();
+    }
+
+    @Test
+    void removing_an_unknown_subscription_produces_nothing() {
+        sessions.handle(open(S1, POD1));
+        sessions.handle(unsubscribe(S1, SUB1));
+        sessions.handle(unsubscribe(S2, SUB1));
+
+        assertThat(events(ChannelUnsubscribedEvent.class)).isEmpty();
+    }
+
+    @Test
+    void a_disconnected_session_stays_open_until_its_grace_has_elapsed() {
+        sessions.handle(open(S1, POD1));
+        sessions.handle(subscribe(S1, SUB1, ROOM));
+        sessions.handle(new DisconnectSessionCommand(PLAYER, S1, T0));
+        sessions.handle(new DisconnectSessionCommand(PLAYER, S1, T0.plusSeconds(1)));
+        sessions.handle(new CloseSessionCommand(PLAYER, S1, AFTER_GRACE.minusMillis(1)));
+
+        assertThat(events(SessionDisconnectedEvent.class))
+                .containsExactly(new SessionDisconnectedEvent(PLAYER, S1, T0));
+        assertThat(events(SessionClosedEvent.class)).isEmpty();
         assertThat(sessions.holds(ROOM)).isTrue();
+
+        sessions.handle(new CloseSessionCommand(PLAYER, S1, AFTER_GRACE));
+
+        assertThat(events(SessionClosedEvent.class))
+                .containsExactly(new SessionClosedEvent(PLAYER, S1, AFTER_GRACE, 0, Set.of(ROOM)));
+        assertThat(sessions.sessions()).isEmpty();
     }
 
     @Test
-    void closing_an_unknown_session_is_a_no_op() {
-        assertThat(sessions.close(S1)).isEmpty();
+    void a_connected_session_is_not_closed() {
+        sessions.handle(open(S1, POD1));
+        sessions.handle(new CloseSessionCommand(PLAYER, S1, AFTER_GRACE));
+
+        assertThat(events(SessionClosedEvent.class)).isEmpty();
     }
 
     @Test
-    void restore_rebuilds_the_sessions_and_their_channels() {
-        PlayerSessions restored = PlayerSessions.restore(PLAYER,
-                List.of(new SessionEntity(S1, Set.of(ROOM))));
+    void a_closed_session_releases_only_the_channels_no_other_session_holds() {
+        sessions.handle(open(S1, POD1));
+        sessions.handle(open(S2, POD1));
+        sessions.handle(subscribe(S1, SUB1, ROOM));
+        sessions.handle(subscribe(S1, SUB2, TICKET));
+        sessions.handle(subscribe(S2, SUB1, ROOM));
+        sessions.handle(new DisconnectSessionCommand(PLAYER, S1, T0));
+        sessions.handle(new CloseSessionCommand(PLAYER, S1, AFTER_GRACE));
 
-        assertThat(restored.hasSessions()).isTrue();
-        assertThat(restored.holds(ROOM)).isTrue();
-        assertThat(restored.holds(TICKET)).isFalse();
-        assertThat(restored.open(S1)).isEmpty();
-    }
-
-    @Test
-    void channels_are_typed_by_their_business_resource() {
-        sessions.open(S1);
-
-        sessions.subscribe(S1, ROOM);
-        sessions.subscribe(S1, TICKET);
-
+        assertThat(events(SessionClosedEvent.class))
+                .containsExactly(new SessionClosedEvent(PLAYER, S1, AFTER_GRACE, 1, Set.of(TICKET)));
         assertThat(sessions.holds(ROOM)).isTrue();
-        assertThat(sessions.holds(TICKET)).isTrue();
-        assertThat(sessions.holds(new RoomChannel(new RoomIdentifier("r2")))).isFalse();
+        assertThat(sessions.holds(TICKET)).isFalse();
+    }
+
+    @Test
+    void abandoning_a_host_closes_its_sessions_without_grace() {
+        sessions.handle(open(S1, POD1));
+        sessions.handle(open(S2, POD2));
+        sessions.handle(subscribe(S1, SUB1, ROOM));
+        sessions.handle(new AbandonSessionsCommand(PLAYER, POD1, T0));
+
+        assertThat(events(SessionClosedEvent.class))
+                .containsExactly(new SessionClosedEvent(PLAYER, S1, T0, 1, Set.of(ROOM)));
+        assertThat(sessions.sessions()).extracting(SessionEntity::getId).containsExactly(S2);
+    }
+
+    @Test
+    void the_aggregate_is_restored_with_its_version_and_without_pending_events() {
+        SessionEntity session = SessionEntity.opened(S1, POD1);
+        PlayerSessions restored = PlayerSessions.restore(PLAYER, 4, List.of(session));
+
+        assertThat(restored.version()).contains(4L);
+        assertThat(restored.pendingEvents()).isEmpty();
+        assertThat(PlayerSessions.empty(PLAYER).version()).isEmpty();
+    }
+
+    private static OpenSessionCommand open(SessionIdentifier sessionId, HostIdentifier host) {
+        return new OpenSessionCommand(PLAYER, sessionId, host, T0);
+    }
+
+    private static SubscribeChannelCommand subscribe(SessionIdentifier sessionId,
+                                                     SubscriptionIdentifier subscriptionId,
+                                                     SessionChannel channel) {
+        return new SubscribeChannelCommand(PLAYER, sessionId, subscriptionId, channel);
+    }
+
+    private static UnsubscribeChannelCommand unsubscribe(SessionIdentifier sessionId,
+                                                         SubscriptionIdentifier subscriptionId) {
+        return new UnsubscribeChannelCommand(PLAYER, sessionId, subscriptionId);
+    }
+
+    private <E extends PlayerSessionsEvent> List<E> events(Class<E> type) {
+        return sessions.pendingEvents().stream().filter(type::isInstance).map(type::cast).toList();
     }
 }

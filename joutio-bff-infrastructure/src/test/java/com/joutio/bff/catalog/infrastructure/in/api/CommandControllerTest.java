@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.bff.catalog.domain.declaration.CommandDeclaration;
 import com.joutio.bff.catalog.application.port.in.SendCommandUseCase;
 import com.joutio.bff.catalog.domain.query.CommandResult;
-import com.joutio.bff.session.TestSessions;
+import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.account.domain.model.SessionPlayer;
 import com.joutio.bff.shared.infrastructure.in.api.TestSecurity;
 import jakarta.validation.Validation;
