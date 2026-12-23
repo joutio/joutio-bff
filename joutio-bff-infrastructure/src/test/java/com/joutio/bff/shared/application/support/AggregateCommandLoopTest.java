@@ -75,7 +75,7 @@ class AggregateCommandLoopTest {
         AggregateCommandLoop<Counter, Counter.Id, Counter.Incremented> failing = new AggregateCommandLoop<>(
                 Counter::new,
                 counter -> {
-                    throw BffError.PLAYER_NOT_FOUND.problem();
+                    throw BffError.MEDIA_NOT_FOUND.problem();
                 },
                 Counter::pendingEvents,
                 published::add);

@@ -8,8 +8,14 @@ import java.time.Instant;
 /** Les règles des sessions : ce qu'est un canal de présence et la grâce d'une session déconnectée. */
 public final class SessionRules {
 
-    /** Le nom d'un canal de présence se termine ainsi ({@code /topic/rooms/{id}/presence}). */
-    public static final String PRESENCE_SUFFIX = "/presence";
+    /** Le canal de l'écran d'un salon, suivi de l'identifiant de la salle : s'y abonner, c'est entrer dans le salon. */
+    public static final String ROOM_CHANNEL_PREFIX = "/user/queue/rooms/";
+
+    /**
+     * Le canal de l'écran d'une recherche d'adversaire, suivi de l'identifiant de la recherche : le quitter, c'est
+     * l'annuler.
+     */
+    public static final String MATCHMAKING_CHANNEL_PREFIX = "/user/queue/matchmakings/";
 
     /**
      * Une session déconnectée reste ouverte pendant cette grâce : une connexion perdue un instant (réseau, mise en
@@ -20,9 +26,18 @@ public final class SessionRules {
     private SessionRules() {
     }
 
-    /** Ce nom désigne-t-il un canal de présence ? */
+    /** Ce nom désigne-t-il un canal de présence : l'écran d'un salon ou celui d'une recherche ? */
     public static boolean isPresenceChannel(@Nullable String name) {
-        return name != null && name.length() > PRESENCE_SUFFIX.length() && name.endsWith(PRESENCE_SUFFIX);
+        return name != null && (designates(name, ROOM_CHANNEL_PREFIX) || designates(name, MATCHMAKING_CHANNEL_PREFIX));
+    }
+
+    /** Le nom est-il ce préfixe suivi d'un seul segment non vide ? */
+    private static boolean designates(String name, String prefix) {
+        if (!name.startsWith(prefix)) {
+            return false;
+        }
+        String id = name.substring(prefix.length());
+        return !id.isEmpty() && id.indexOf('/') < 0;
     }
 
     /** La grâce d'une session déconnectée à {@code disconnectedAt} est-elle échue à {@code at} ? */

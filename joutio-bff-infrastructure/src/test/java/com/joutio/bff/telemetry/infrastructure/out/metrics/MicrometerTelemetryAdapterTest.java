@@ -1,8 +1,6 @@
 package com.joutio.bff.telemetry.infrastructure.out.metrics;
 
 import com.joutio.bff.telemetry.domain.model.ClientErrorReport;
-import com.joutio.bff.telemetry.domain.model.ProductEventName;
-import com.joutio.bff.telemetry.domain.model.ProductEventTags;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
@@ -12,23 +10,6 @@ class MicrometerTelemetryAdapterTest {
 
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final MicrometerTelemetryAdapter adapter = new MicrometerTelemetryAdapter(registry);
-
-    @Test
-    void counts_a_product_event_with_its_tags() {
-        adapter.productEvent(new ProductEventTags(
-                new ProductEventName("duel_start_requested"), "public", "true", "", "", ""));
-
-        assertThat(registry.get("joutio.product.events")
-                .tags(
-                        "event", "duel_start_requested",
-                        "mode", "public",
-                        "first", "true",
-                        "outcome", "",
-                        "bot", "",
-                        "auto", "")
-                .counter()
-                .count()).isEqualTo(1.0);
-    }
 
     @Test
     void counts_a_client_error_by_type_and_route() {

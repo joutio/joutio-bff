@@ -1,11 +1,9 @@
 package com.joutio.bff.telemetry.infrastructure.in.api;
 
 import com.joutio.bff.account.domain.model.SessionPlayer;
-import com.joutio.bff.telemetry.domain.model.TelemetryOutcome;
 import com.joutio.bff.telemetry.application.port.in.RecordClientErrorUseCase;
-import com.joutio.bff.telemetry.application.port.in.RecordProductEventUseCase;
+import com.joutio.bff.telemetry.domain.model.TelemetryOutcome;
 import com.joutio.bff.telemetry.infrastructure.in.api.request.RecordClientErrorRequest;
-import com.joutio.bff.telemetry.infrastructure.in.api.request.RecordProductEventRequest;
 import jakarta.validation.Valid;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.http.HttpStatus;
@@ -13,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -24,22 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
 @PrimaryAdapter
 public class TelemetryController {
 
-    private final RecordProductEventUseCase recordProductEvent;
     private final RecordClientErrorUseCase recordClientError;
 
-    public TelemetryController(RecordProductEventUseCase recordProductEvent,
-                               RecordClientErrorUseCase recordClientError) {
-        this.recordProductEvent = recordProductEvent;
+    public TelemetryController(RecordClientErrorUseCase recordClientError) {
         this.recordClientError = recordClientError;
     }
 
-    @PostMapping("/events")
-    public ResponseEntity<Void> event(@Valid @RequestBody RecordProductEventRequest request, SessionPlayer player) {
-        TelemetryOutcome outcome = recordProductEvent.recordProductEvent(request.toCommand(player.userId()));
-        return respond(outcome);
-    }
-
     @PostMapping("/client-errors")
+    @ResponseStatus(HttpStatus.ACCEPTED)
     public ResponseEntity<Void> clientError(@Valid @RequestBody RecordClientErrorRequest request,
                                             SessionPlayer player) {
         TelemetryOutcome outcome = recordClientError.recordClientError(request.toCommand(player.userId()));
@@ -49,7 +40,6 @@ public class TelemetryController {
     private static ResponseEntity<Void> respond(TelemetryOutcome outcome) {
         return switch (outcome) {
             case ACCEPTED -> ResponseEntity.accepted().build();
-            case INVALID -> ResponseEntity.badRequest().build();
             case RATE_LIMITED -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         };
     }

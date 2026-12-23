@@ -3,31 +3,33 @@ package com.joutio.bff;
 import com.joutio.axon.test.JoutioArchitectureRules;
 import com.joutio.bff.account.application.service.AccountDeletionService;
 import com.joutio.bff.account.infrastructure.out.identity.IdentityAuthAdapter;
-import com.joutio.bff.catalog.application.service.CommandService;
-import com.joutio.bff.catalog.application.service.QueryService;
-import com.joutio.bff.catalog.application.service.ReadService;
-import com.joutio.bff.catalog.infrastructure.in.api.CommandBodyReader;
-import com.joutio.bff.catalog.infrastructure.in.api.ReadParamsBinder;
-import com.joutio.bff.catalog.infrastructure.in.websocket.QueryChannelConfiguration;
 import com.joutio.bff.media.application.service.MediaAssetService;
-import com.joutio.bff.media.infrastructure.out.persistence.adapter.MediaAssetRepositoryAdapter;
 import com.joutio.bff.media.infrastructure.in.api.MediaController;
 import com.joutio.bff.media.infrastructure.out.image.ImageIoMediaImageNormalizerAdapter;
+import com.joutio.bff.media.infrastructure.out.persistence.adapter.MediaAssetRepositoryAdapter;
 import com.joutio.bff.media.infrastructure.out.storage.S3MediaStorageAdapter;
 import com.joutio.bff.notice.application.service.ContentNoticeService;
 import com.joutio.bff.notice.infrastructure.out.persistence.adapter.ContentNoticeRepositoryAdapter;
-import com.joutio.bff.report.application.service.QuestionReportService;
-import com.joutio.bff.room.application.service.RoomPresenceService;
-import com.joutio.bff.room.infrastructure.out.matchmaking.MatchmakingCommandAdapter;
+import com.joutio.bff.screen.matchmaking.MatchmakingService;
+import com.joutio.bff.screen.player.PlayerService;
+import com.joutio.bff.screen.profile.ProfileService;
+import com.joutio.bff.screen.room.RoomService;
+import com.joutio.bff.screen.settings.SettingsService;
+import com.joutio.bff.screen.shared.GameSeats;
+import com.joutio.bff.screen.streak.ActivityWindow;
+import com.joutio.bff.screen.topic.TopicService;
+import com.joutio.bff.screen.workshop.QuestionReportsService;
 import com.joutio.bff.session.infrastructure.out.persistence.adapter.PlayerSessionsRepositoryAdapter;
-import com.joutio.bff.shared.infrastructure.in.api.BffProblemExceptionHandler;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.shared.domain.exception.BffProblem;
+import com.joutio.bff.shared.infrastructure.in.api.BffProblemExceptionHandler;
+import com.joutio.bff.upstream.TopicReads;
 import com.joutio.microservice.security.SecurityHelper;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -35,9 +37,10 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
-import com.tngtech.archunit.lang.CompositeArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import jakarta.validation.constraints.AssertFalse;
+import jakarta.validation.constraints.AssertTrue;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.queryhandling.QueryBus;
 import org.axonframework.queryhandling.QueryGateway;
@@ -58,12 +61,14 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.RecordComponent;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
@@ -71,10 +76,14 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 /**
- * Le BFF est découpé par contexte : {@code com.joutio.bff.<contexte>.{domain,application,infrastructure}}, chacun
- * hexagonal et typé jMolecules, sans agrégat Axon ; ses ports vivent dans {@code application/port}. Les contextes forment
- * un graphe sans cycle et ne se parlent que par le domaine ou les cas d'usage de l'autre (ports entrants, modèles,
- * identifiants) : chacun possède ses ports sortants ; le noyau {@code shared} ne dépend d'aucun autre.
+ * Le BFF a deux familles de paquets. <b>Hexagonal quand il possède une donnée</b> : un contexte
+ * {@code com.joutio.bff.<contexte>.{domain,application,infrastructure}}, typé jMolecules, sans agrégat Axon, ses ports
+ * dans {@code application/port}. <b>À plat quand il compose</b> ({@link #COMPOSITION} : écrans, actions, canal de
+ * jeu, fil, présence, lectures chez les services) : un dossier par fonctionnalité, sans port ni cas d'usage. Les paquets forment un graphe
+ * sans cycle ; on n'atteint un contexte hexagonal que par son domaine ou ses cas d'usage (ports entrants, modèles,
+ * identifiants), la composition partage ses lectures par {@code upstream}, et le canal de jeu ({@code channel})
+ * pousse les états des écrans ({@code screen}) ; le noyau {@code shared} ne dépend
+ * d'aucun autre.
  */
 @AnalyzeClasses(packages = "com.joutio.bff", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
@@ -84,35 +93,54 @@ class ArchitectureTest {
     private static final String INFRASTRUCTURE = "com.joutio.bff.*.infrastructure..";
     private static final String REQUEST = "com.joutio.bff.*.infrastructure.in..request..";
 
+    /** Les paquets de composition, à plat : ils assemblent des lectures et relaient des commandes, sans rien juger. */
+    private static final String[] COMPOSITION = {
+            "com.joutio.bff.action..",
+            "com.joutio.bff.admin..",
+            "com.joutio.bff.channel..",
+            "com.joutio.bff.feed..",
+            "com.joutio.bff.presence..",
+            "com.joutio.bff.screen..",
+            "com.joutio.bff.upstream.."};
+    /** Ce qui pousse un état d'écran : le canal d'un écran, et les toasts du fil (un {@code NotificationItem}). */
+    private static final Set<String> PUSHED_SCREEN_STATES = Set.of("channel", "feed");
+    /** Les briques communes des écrans (cartes de joueur, pages), que les écrans de la console composent aussi. */
+    private static final String SHARED_SCREEN_PARTS = "com.joutio.bff.screen.shared";
+
+    private static final Set<String> COMPOSITION_ROOTS = Set.of("action", "admin", "channel", "feed", "presence", "screen",
+            "upstream");
+
     /**
      * Les classes hors domaine et agrégat autorisées à lever une erreur, chacune pour une raison technique : 404 de
-     * relais (ressource absente chez son propriétaire), mécanique du catalogue (inconnu, 403), lecture de l'entrée,
+     * relais (ressource absente chez son propriétaire), lecture de l'entrée,
      * dépendance indisponible, traduction d'une erreur technique. Une règle métier n'y entre jamais : elle vit dans un
      * value object ou un agrégat.
      */
     private static final Map<Class<?>, String> TECHNICAL_RAISERS = Map.ofEntries(
-            Map.entry(QueryService.class,
-                    "mécanique du catalogue : requête inconnue (404), accès refusé (403), valeur absente (404)"),
-            Map.entry(ReadService.class,
-                    "mécanique du catalogue : lecture inconnue (404), lecture admin sans le rôle (403)"),
-            Map.entry(CommandService.class,
-                    "mécanique du catalogue : commande inconnue (404), commande admin sans le rôle (403)"),
-            Map.entry(ReadParamsBinder.class,
-                    "lecture des paramètres d'URL (400)"),
-            Map.entry(CommandBodyReader.class,
-                    "lecture du corps d'une commande (400)"),
-            Map.entry(QueryChannelConfiguration.class,
-                    "accès STOMP à une requête : inconnue ou refusée"),
             Map.entry(BffProblemExceptionHandler.class,
                     "traduction des erreurs techniques : corps trop gros, cible supprimée, délai du bus"),
-            Map.entry(RoomPresenceService.class,
-                    "404 de relais : salle ou ticket de recherche absents chez matchmaking (sortie, annulation)"),
-            Map.entry(QuestionReportService.class,
-                    "404 de relais : signalement absent"),
+            Map.entry(RoomService.class,
+                    "404 de relais : salle absente"),
+            Map.entry(MatchmakingService.class,
+                    "404 de relais : recherche absente, ou d'un autre joueur"),
+            Map.entry(GameSeats.class,
+                    "404 de relais : partie absente, ou que le lecteur ne joue pas"),
+            Map.entry(PlayerService.class,
+                    "404 de relais : joueur sans profil"),
+            Map.entry(SettingsService.class,
+                    "404 de relais : compte absent chez identity"),
+            Map.entry(TopicService.class,
+                    "404 de relais : sujet absent ou non publié"),
+            Map.entry(QuestionReportsService.class,
+                    "404 de relais : signalement absent (lien d'une notification)"),
+            Map.entry(ProfileService.class,
+                    "404 de relais : profil pas encore écrit, à l'édition"),
+            Map.entry(ActivityWindow.class,
+                    "lecture des paramètres d'URL : fenêtre du calendrier inversée ou de plus d'un an (400)"),
+            Map.entry(TopicReads.class,
+                    "404 de relais : sujet absent"),
             Map.entry(AccountDeletionService.class,
                     "404 de relais (compte absent) et refus d'identity relayé (sans e-mail, aucun code à vérifier)"),
-            Map.entry(MatchmakingCommandAdapter.class,
-                    "refus de matchmaking relayé : le problème du service rétabli depuis les détails du bus"),
             Map.entry(IdentityAuthAdapter.class,
                     "refus du code par identity (4xx) relayé"),
             Map.entry(ContentNoticeService.class,
@@ -202,7 +230,7 @@ class ArchitectureTest {
     static final ArchRule aggregatesAreNamedAfterTheirConcept = noClasses().that().resideInAPackage("com.joutio.bff..")
             .should().haveSimpleNameEndingWith("Aggregate")
             .orShould().haveSimpleNameEndingWith("Snapshot")
-            .because("un agrégat porte le nom de son concept (ContentNotice, Duelist, Session), sans suffixe ; il est "
+            .because("un agrégat porte le nom de son concept (ContentNotice, Reporter, Session), sans suffixe ; il est "
                     + "enregistré et relu tel quel (restore), sans snapshot intermédiaire");
 
     @ArchTest
@@ -336,10 +364,11 @@ class ArchitectureTest {
     static final ArchRule requestsLiveInRequestPackages = classes().that().resideInAPackage("com.joutio.bff..")
             .and().areTopLevelClasses()
             .and().haveSimpleNameEndingWith("Request")
-            .should().resideInAPackage(REQUEST)
+            .should().resideInAnyPackage(withRequest(COMPOSITION))
             .andShould().beRecords()
             .because("tout ce qui entre (corps ou paramètres d'une lecture) est un record XxxRequest de premier "
-                    + "niveau, dans le sous-package request/ de son adaptateur entrant");
+                    + "niveau : dans le sous-package request/ de son adaptateur entrant, ou à côté de son contrôleur "
+                    + "dans un paquet de composition");
 
     @ArchTest
     static final ArchRule noParams = noClasses().that().resideInAPackage("com.joutio.bff..")
@@ -356,30 +385,41 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule requestNamesMatchWhatTheyProduce = classes().that().resideInAPackage("com.joutio.bff..")
+            .and().resideOutsideOfPackage("com.joutio.bff.screen..")
             .and().areTopLevelClasses()
             .and().haveSimpleNameEndingWith("Request")
+            .and().haveSimpleNameNotEndingWith("ScreenRequest")
             .should(produceWhatTheirNameSays())
             .because("un XxxRequest a une seule méthode, toCommand (XxxCommand) ou toQuery (XxxQuery) : un Request "
-                    + "par commande ou requête, nommé d'après elle");
+                    + "par commande ou requête, nommé d'après elle ; une route dont le corps porte la variante "
+                    + "(POST /api/rooms {type}) rend la famille scellée de ses commandes, et ses règles de forme "
+                    + "croisées sont des @AssertTrue/@AssertFalse");
 
     @ArchTest
-    static final ArchRule requestNamesAreUnique = classes().that().resideInAPackage(REQUEST)
+    static final ArchRule screenRequestsAreNamedAfterTheirScreen = classes().that().resideInAPackage("com.joutio.bff.screen..")
+            .and().areTopLevelClasses()
+            .and().haveSimpleNameEndingWith("Request")
+            .should().haveSimpleNameEndingWith("ScreenRequest")
+            .because("les paramètres d'un écran (filtres, page) se nomment d'après lui : <Écran>ScreenRequest");
+
+    @ArchTest
+    static final ArchRule screenRequestsDeclareNoMethod = classes().that().haveSimpleNameEndingWith("ScreenRequest")
+            .should().resideInAnyPackage("com.joutio.bff.screen..", "com.joutio.bff.admin..")
+            .andShould(declareNoMethod())
+            .because("les paramètres d'un écran, des apps ou de la console, ne produisent aucune requête d'un "
+                    + "service : un <Écran>ScreenRequest ne porte que sa forme, son service les lit");
+
+    @ArchTest
+    static final ArchRule requestNamesAreUnique = classes().that(areRequestsOrTheirParts())
             .and().areTopLevelClasses()
             .should(haveASimpleNameUniqueInTheBff())
             .because("le nom simple d'un corps est le nom de son schéma dans le contrat");
 
     @ArchTest
-    static final ArchRule requestsHaveNoLogic = noClasses().that().resideInAPackage(REQUEST)
+    static final ArchRule requestsHaveNoLogic = noClasses().that(areRequestsOrTheirParts())
             .should().dependOnClassesThat().belongToAnyOf(BffError.class, BffProblem.class, Optional.class)
             .because("un Request ne porte que sa forme (Bean Validation) et construit identifiants et value objects ; "
                     + "un format se valide dans un value object, une valeur par défaut dans le domaine");
-
-    @ArchTest
-    static final ArchRule declarationsUseNoBus = noClasses()
-            .that().resideInAPackage("com.joutio.bff.*.infrastructure.in.declaration..")
-            .should().dependOnClassesThat().belongToAnyOf(QueryGateway.class, CommandGateway.class, QueryBus.class)
-            .because("une déclaration du catalogue (catalog, report, moderation) relaie ou appelle un cas d'usage, "
-                    + "jamais le bus directement");
 
     @ArchTest
     static final ArchRule securityHelperOnlyInAccount = noClasses()
@@ -389,13 +429,12 @@ class ArchitectureTest {
                     + "lit le jeton");
 
     @ArchTest
-    static final ArchRule declarationsAndControllersNestNoType = classes()
-            .that(DescribedPredicate.describe("are nested in a catalog declaration or a REST controller",
-                    ArchitectureTest::nestedInDeclarationOrController))
+    static final ArchRule controllersNestNoType = classes()
+            .that(DescribedPredicate.describe("are nested in a REST controller", ArchitectureTest::nestedInController))
             .should(notExist())
             .allowEmptyShould(true)
-            .because("une déclaration du catalogue ou un contrôleur ne déclare aucun type : ses corps et paramètres "
-                    + "vivent dans request/, ses réponses dans response/");
+            .because("un contrôleur ne déclare aucun type : ses corps et paramètres sont des records de premier "
+                    + "niveau (request/ d'un contexte, *Request de la composition), ses réponses aussi");
 
     // Contextes.
 
@@ -405,26 +444,6 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule contextsMeetThroughTheirDomainOrUseCases = classes().that().resideInAPackage("com.joutio.bff.*..")
             .should(reachOtherContextsThroughTheirDomainOrUseCases());
-
-    // Le catalogue relaie et valide l'entrée, sans règle métier : celles-ci vivent dans les contextes de fonctionnalité.
-
-    @ArchTest
-    static final ArchRule catalogForwardsOnly = CompositeArchRule
-            .of(noClasses().should().resideInAnyPackage(
-                            "com.joutio.bff.catalog.application.policy..",
-                            "com.joutio.bff.catalog.application.config..",
-                            "com.joutio.bff.catalog.application.aggregate..")
-                    .allowEmptyShould(true)
-                    .because("le catalogue ne porte ni politique, ni configuration métier, ni agrégat"))
-            .and(classes().that().resideInAPackage("com.joutio.bff.catalog.application.port.out..")
-                    .should().haveSimpleName("CatalogBusPort")
-                    .because("le catalogue ne parle aux services que par son bus"))
-            .and(classes().that().resideInAPackage("com.joutio.bff.catalog.application.service..")
-                    .and().areTopLevelClasses()
-                    .should().haveSimpleName("QueryService")
-                    .orShould().haveSimpleName("ReadService")
-                    .orShould().haveSimpleName("CommandService")
-                    .because("le catalogue n'a que ses relais de requêtes, de lectures et de commandes"));
 
     @ArchTest
     static final ArchRule noPolicyPackage = noClasses().should().resideInAPackage("com.joutio.bff..policy..")
@@ -439,6 +458,31 @@ class ArchitectureTest {
             .because("une erreur métier (BffError, *Problem d'un service) se lève dans un value object ou un "
                     + "agrégat ; hors d'eux, seules les exceptions techniques de TECHNICAL_RAISERS");
 
+    // Composition : à plat, sans jugement, lectures partagées par upstream.
+
+    @ArchTest
+    static final ArchRule compositionIsFlat = noClasses().that().resideInAnyPackage(COMPOSITION)
+            .should().resideInAnyPackage("..domain..", "..application..", "..infrastructure..")
+            .because("un paquet de composition se range par fonctionnalité (contrôleur, service, records), sans "
+                    + "couches : il ne possède aucune donnée à protéger");
+
+    @ArchTest
+    static final ArchRule onlyUpstreamReadsTheServices = noClasses().that().resideInAnyPackage(COMPOSITION)
+            .and().resideOutsideOfPackage("com.joutio.bff.upstream..")
+            .should().dependOnClassesThat().belongToAnyOf(QueryGateway.class, QueryBus.class)
+            .because("une lecture chez un service n'existe qu'une fois, dans upstream, partagée par ceux qui composent");
+
+    @ArchTest
+    static final ArchRule screensSendNoCommand = noClasses().that().resideInAPackage("com.joutio.bff.screen..")
+            .should().dependOnClassesThat().belongToAnyOf(CommandGateway.class)
+            .allowEmptyShould(true)
+            .because("un écran ne fait que lire");
+
+    @ArchTest
+    static final ArchRule upstreamOnlyReads = noClasses().that().resideInAPackage("com.joutio.bff.upstream..")
+            .should().dependOnClassesThat().belongToAnyOf(CommandGateway.class)
+            .because("upstream ne porte que les lectures ; une commande part de l'action ou de la présence qui l'émet");
+
     @ArchTest
     static final ArchRule sharedStandsAlone = noClasses().that().resideInAPackage("com.joutio.bff.shared..")
             .should().dependOnClassesThat(DescribedPredicate.describe("another BFF context",
@@ -448,6 +492,44 @@ class ArchitectureTest {
      * Ni {@code BffError.X.problem(…)} ni {@code new XxxProblem(…)} (une exception d'un service), sauf pour une classe
      * de {@link #TECHNICAL_RAISERS} (ou un type imbriqué dans l'une d'elles).
      */
+    /** Les paquets de composition, suivis du sous-package request/ des adaptateurs entrants hexagonaux. */
+    private static String[] withRequest(String[] composition) {
+        String[] packages = Arrays.copyOf(composition, composition.length + 1);
+        packages[composition.length] = REQUEST;
+        return packages;
+    }
+
+    /** Les entrées : tout le sous-package request/ d'un adaptateur hexagonal, les *Request de la composition. */
+    private static DescribedPredicate<JavaClass> areRequestsOrTheirParts() {
+        return DescribedPredicate.describe("are requests or their parts", type -> {
+            String packageName = type.getPackageName();
+            boolean hexagonalRequest = packageName.startsWith("com.joutio.bff.")
+                    && packageName.contains(".infrastructure.in.")
+                    && (packageName.endsWith(".request") || packageName.contains(".request."));
+            boolean compositionRequest = context(type).filter(COMPOSITION_ROOTS::contains).isPresent()
+                    && type.getSimpleName().endsWith("Request");
+            return hexagonalRequest || compositionRequest;
+        });
+    }
+
+    private static ArchCondition<JavaClass> declareNoMethod() {
+        return new ArchCondition<>("declare no method besides its record accessors") {
+            @Override
+            public void check(JavaClass type, ConditionEvents events) {
+                Set<String> components = type.getAllFields().stream()
+                        .filter(field -> !field.getModifiers().contains(JavaModifier.STATIC))
+                        .map(JavaField::getName)
+                        .collect(Collectors.toSet());
+                type.getMethods().stream()
+                        .filter(method -> !method.getModifiers().contains(JavaModifier.SYNTHETIC))
+                        .filter(method -> !components.contains(method.getName()))
+                        .filter(method -> !Set.of("equals", "hashCode", "toString").contains(method.getName()))
+                        .forEach(method -> events.add(SimpleConditionEvent.violated(method,
+                                method.getFullName() + " is logic in a screen request")));
+            }
+        };
+    }
+
     private static ArchCondition<JavaClass> raiseNoErrorUnlessTechnical() {
         return new ArchCondition<>("raise no business error unless listed as technical") {
             @Override
@@ -549,6 +631,8 @@ class ArchitectureTest {
                         .filter(method -> method.getModifiers().contains(JavaModifier.PUBLIC))
                         .filter(method -> !method.getModifiers().contains(JavaModifier.STATIC))
                         .filter(method -> !ignored.contains(method.getName()))
+                        .filter(method -> !method.isAnnotatedWith(AssertTrue.class)
+                                && !method.isAnnotatedWith(AssertFalse.class))
                         .toList();
                 if (methods.size() != 1) {
                     events.add(SimpleConditionEvent.violated(type, type.getName() + " has " + methods.size()
@@ -562,8 +646,11 @@ class ArchitectureTest {
                     case "toQuery" -> subject + "Query";
                     default -> null;
                 };
-                String produced = method.getRawReturnType().getSimpleName();
-                if (!produced.equals(expected)) {
+                JavaClass returned = method.getRawReturnType();
+                String produced = returned.getSimpleName();
+                boolean variant = returned.reflect().isSealed() && expected != null
+                        && produced.endsWith(method.getName().equals("toCommand") ? "Command" : "Query");
+                if (!produced.equals(expected) && !variant) {
                     events.add(SimpleConditionEvent.violated(method, method.getFullName() + " returns " + produced
                             + " ; " + type.getSimpleName() + " should produce " + subject + "Command or "
                             + subject + "Query"));
@@ -588,10 +675,10 @@ class ArchitectureTest {
     }
 
     /**
-     * Un type imbriqué, à quelque profondeur que ce soit, dans une déclaration du catalogue ou un contrôleur REST ; les
-     * classes générées par le compilateur (table d'un {@code switch} sur une enum) n'en sont pas.
+     * Un type imbriqué, à quelque profondeur que ce soit, dans un contrôleur REST ; les classes générées par le
+     * compilateur (table d'un {@code switch} sur une enum) n'en sont pas.
      */
-    private static boolean nestedInDeclarationOrController(JavaClass type) {
+    private static boolean nestedInController(JavaClass type) {
         boolean generated = type.getModifiers().contains(JavaModifier.SYNTHETIC);
         if (type.getEnclosingClass().isEmpty() || generated) {
             return false;
@@ -600,13 +687,7 @@ class ArchitectureTest {
         while (outer.getEnclosingClass().isPresent()) {
             outer = outer.getEnclosingClass().get();
         }
-        String packageName = outer.getPackageName();
-        boolean inboundAdapter = packageName.contains(".infrastructure.in")
-                && !packageName.contains(".request")
-                && !packageName.contains(".response");
-        boolean declaration = packageName.contains(".declaration");
-        boolean controller = outer.isAnnotatedWith(org.springframework.web.bind.annotation.RestController.class);
-        return inboundAdapter && (declaration || controller);
+        return outer.isAnnotatedWith(org.springframework.web.bind.annotation.RestController.class);
     }
 
     private static ArchCondition<JavaClass> notExist() {
@@ -632,7 +713,8 @@ class ArchitectureTest {
     }
 
     private static ArchCondition<JavaClass> reachOtherContextsThroughTheirDomainOrUseCases() {
-        return new ArchCondition<>("reach another context through its domain or its use cases only") {
+        return new ArchCondition<>("reach another context through its domain or its use cases only, upstream from "
+                + "composition, screen states from channel and feed, or shared screen parts from admin") {
             @Override
             public void check(JavaClass type, ConditionEvents events) {
                 Optional<String> own = context(type);
@@ -640,10 +722,16 @@ class ArchitectureTest {
                     JavaClass target = dependency.getTargetClass();
                     Optional<String> other = context(target);
                     boolean foreign = other.isPresent() && !other.equals(own) && !other.get().equals("shared");
+                    boolean sharedRead = other.filter("upstream"::equals).isPresent()
+                            && own.filter(COMPOSITION_ROOTS::contains).isPresent();
+                    boolean screenState = other.filter("screen"::equals).isPresent()
+                            && own.filter(PUSHED_SCREEN_STATES::contains).isPresent();
                     String targetPackage = target.getPackageName();
+                    boolean sharedScreenPart = targetPackage.equals(SHARED_SCREEN_PARTS)
+                            && own.filter("admin"::equals).isPresent();
                     boolean domain = targetPackage.contains(".domain");
                     boolean useCase = targetPackage.contains(".application.port.in");
-                    if (foreign && !domain && !useCase) {
+                    if (foreign && !domain && !useCase && !sharedRead && !screenState && !sharedScreenPart) {
                         events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
                     }
                 }

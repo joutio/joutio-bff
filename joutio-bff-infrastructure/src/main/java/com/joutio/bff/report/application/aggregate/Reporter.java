@@ -1,14 +1,10 @@
 package com.joutio.bff.report.application.aggregate;
 
-import com.joutio.bff.report.domain.command.ReporterCommand.ReportPlayerCommand;
-import com.joutio.bff.report.domain.command.ReporterCommand.ReportQuestionCommand;
+import com.joutio.bff.report.domain.command.ReportPlayerCommand;
 import com.joutio.bff.report.domain.model.PlayedGame;
-import com.joutio.bff.report.domain.model.PlayedRound;
 import com.joutio.bff.report.domain.model.ReportTargets;
 import com.joutio.bff.report.domain.model.ReportedPlayer;
-import com.joutio.bff.report.domain.model.ReportedQuestion;
 import com.joutio.bff.shared.domain.exception.BffError;
-import com.joutio.bff.shared.domain.exception.BffProblem;
 import com.joutio.game.domain.exception.GameProblems;
 import com.joutio.game.domain.identifier.GameIdentifier;
 import com.joutio.identity.domain.command.UserReportCommand;
@@ -18,21 +14,15 @@ import com.joutio.identity.domain.identifier.UserReportIdentifier;
 import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
 import com.joutio.identity.domain.model.UserReportContext;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
-import com.joutio.theme.domain.command.QuestionReportCommand;
-import com.joutio.theme.domain.exception.QuestionProblems;
-import com.joutio.theme.domain.identifier.PlayerIdentifier;
-import com.joutio.theme.domain.identifier.QuestionReportThreadIdentifier;
 import org.jmolecules.ddd.types.AggregateRoot;
 
-import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Un joueur qui signale une question ou un autre joueur. Agrégat de préparation, non enregistré : il juge chaque
- * commande ({@code handle}) — la cible existe, le signalement est permis (la partie d'où il part est terminée et il y a
- * joué, avec la question ou contre le joueur signalé) — et rédige la commande du service propriétaire (theme pour une
- * question, identity pour un joueur), datée de l'instant de la commande. Son état est chargé pour la commande : son
- * identité et ce que vise le signalement ({@link ReportTargets}).
+ * Un joueur qui en signale un autre. Agrégat de préparation, non enregistré : il juge la commande ({@code handle}) — le
+ * joueur signalé existe, le signalement est permis (la partie d'où il part est terminée et les opposait) — et rédige la
+ * commande d'identity, datée de l'instant de la commande. Son état est chargé pour la commande : son identité et ce
+ * que vise le signalement ({@link ReportTargets}). Un signalement de question ne passe pas par lui : theme le juge.
  */
 public final class Reporter implements AggregateRoot<Reporter, UserIdentifier> {
 
@@ -47,38 +37,6 @@ public final class Reporter implements AggregateRoot<Reporter, UserIdentifier> {
     /** Le joueur connecté qui signale, et ce que vise son signalement, lu chez ses propriétaires. */
     public static Reporter restore(UserIdentifier reporterId, ReportTargets targets) {
         return new Reporter(reporterId, targets);
-    }
-
-    /**
-     * Signale une question : la question et la partie existent, la partie est terminée, le signalant y a participé, et
-     * la question du sujet y a été jouée. Le signalement porte la question telle qu'elle a été jouée.
-     */
-    public QuestionReportCommand.ReportQuestionCommand handle(ReportQuestionCommand command) {
-        ReportedQuestion question = targets.question(command.questionId()).orElseThrow(
-                () -> new QuestionProblems.QuestionNotFoundProblem(command.questionId().value()));
-        PlayedGame game = requireGame(command.gameId());
-        if (!game.finished()) {
-            throw questionNotAllowed("La partie n'est pas terminée", question, game);
-        }
-        if (!game.played(id)) {
-            throw questionNotAllowed("Le joueur n'a pas participé à cette partie", question, game);
-        }
-        Optional<PlayedRound> round = game.round(question.questionId());
-        if (round.isEmpty() || !game.on(question.topicId())) {
-            throw questionNotAllowed("La question n'a pas été jouée dans cette partie", question, game);
-        }
-        return new QuestionReportCommand.ReportQuestionCommand(
-                QuestionReportThreadIdentifier.of(question.questionId()),
-                question.questionId(),
-                question.topicId(),
-                question.topicCreatorId(),
-                new PlayerIdentifier(id.value()),
-                new com.joutio.theme.domain.identifier.GameIdentifier(game.gameId().value()),
-                command.reasons(),
-                command.comment(),
-                command.language(),
-                round.get().question(),
-                command.at());
     }
 
     /** On ne se signale pas soi-même, et le compte système est protégé. */
@@ -124,8 +82,7 @@ public final class Reporter implements AggregateRoot<Reporter, UserIdentifier> {
                 command.comment(),
                 context,
                 gameId,
-                target.profile(),
-                command.at());
+                target.profile());
     }
 
     @Override
@@ -152,11 +109,5 @@ public final class Reporter implements AggregateRoot<Reporter, UserIdentifier> {
             throw BffError.USER_REPORT_NOT_ALLOWED.problem("Le joueur signalé n'est pas l'adversaire de cette partie")
                     .with("targetUserId", targetUserId);
         }
-    }
-
-    private static BffProblem questionNotAllowed(String detail, ReportedQuestion question, PlayedGame game) {
-        return BffError.QUESTION_REPORT_NOT_ALLOWED.problem(detail)
-                .with("questionId", question.questionId().value())
-                .with("gameId", game.gameId().value());
     }
 }

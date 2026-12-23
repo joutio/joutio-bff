@@ -4,9 +4,9 @@ import com.joutio.bff.shared.domain.exception.BffError;
 import org.jmolecules.ddd.types.ValueObject;
 
 /**
- * Un canal de présence tenu par une session : l'écran qu'un joueur a ouvert, désigné par son nom publié (terminé par
- * {@value SessionRules#PRESENCE_SUFFIX}). Le contexte session ne l'interprète pas : le contexte qui publie le canal
- * (room pour une salle ou une recherche d'adversaire) y reconnaît sa ressource.
+ * Un canal de présence tenu par une session : l'écran d'un salon ou d'une recherche d'adversaire qu'un joueur a ouvert,
+ * désigné par sa destination STOMP ({@link SessionRules#isPresenceChannel}). Le contexte session ne l'interprète pas :
+ * la présence y reconnaît sa salle ou sa recherche.
  */
 public record SessionChannel(String value) implements ValueObject {
 

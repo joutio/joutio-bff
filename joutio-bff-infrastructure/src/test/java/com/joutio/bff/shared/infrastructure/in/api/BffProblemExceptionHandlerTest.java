@@ -24,12 +24,17 @@ class BffProblemExceptionHandlerTest {
 
         @GetMapping("/quota")
         void quota() {
-            throw BffError.CHALLENGE_QUOTA_EXCEEDED.problem().with("limit", 3);
+            throw BffError.MEDIA_QUOTA_EXCEEDED.problem("Quota atteint").with("limit", 3);
+        }
+
+        @GetMapping("/too-large")
+        void tooLarge() {
+            throw BffError.MEDIA_TOO_LARGE.problem("Fichier trop gros");
         }
 
         @GetMapping("/forbidden")
         CompletableFuture<Void> forbidden() {
-            return CompletableFuture.failedFuture(BffError.QUERY_FORBIDDEN.problem().with("query", "score"));
+            return CompletableFuture.failedFuture(BffError.PROTECTED_ACCOUNT.problem().with("userId", "system"));
         }
 
         @GetMapping("/slow")
@@ -44,12 +49,19 @@ class BffProblemExceptionHandlerTest {
             .build();
 
     @Test
-    void answers_with_the_status_and_the_contract_of_the_catalog_entry() throws Exception {
+    void answers_with_the_status_of_the_category_and_the_contract_of_the_catalog_entry() throws Exception {
         mockMvc.perform(get("/quota"))
                 .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.type").value("urn:joutio:bff:challenge:quotaExceeded"))
-                .andExpect(jsonPath("$.title").value("Challenge quota exceeded"))
+                .andExpect(jsonPath("$.type").value("urn:joutio:bff:media:quotaExceeded"))
+                .andExpect(jsonPath("$.title").value("Media quota exceeded"))
                 .andExpect(jsonPath("$.context.limit").value(3));
+    }
+
+    @Test
+    void answers_with_the_status_of_the_entry_when_its_category_does_not_say_it() throws Exception {
+        mockMvc.perform(get("/too-large"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.type").value("urn:joutio:bff:media:tooLarge"));
     }
 
     @Test
@@ -58,8 +70,8 @@ class BffProblemExceptionHandlerTest {
 
         mockMvc.perform(asyncDispatch(result))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.type").value("urn:joutio:bff:query:forbidden"))
-                .andExpect(jsonPath("$.context.query").value("score"));
+                .andExpect(jsonPath("$.type").value("urn:joutio:bff:user:protectedAccount"))
+                .andExpect(jsonPath("$.context.userId").value("system"));
     }
 
     @Test

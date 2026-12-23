@@ -59,7 +59,7 @@ class AccountChannelConfigurationTest {
     private static Message<byte[]> frame(StompCommand command, Principal user) {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
         accessor.setSessionId("s1");
-        accessor.setDestination("/topic/rooms/r1/presence");
+        accessor.setDestination("/user/queue/rooms/r1");
         accessor.setUser(user);
         return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
     }

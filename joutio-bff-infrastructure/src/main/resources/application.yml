@@ -30,8 +30,12 @@ microservice:
     # manche au lieu de passer une manche entière inaperçue. Le client négocie le plus grand des deux délais.
     heartbeat-outgoing: 4s
     heartbeat-incoming: 4s
+    # Destinations personnelles seulement (fil, toasts, canaux de jeu) : aucun flux partagé sur /topic.
+    broker-destinations:
+      - /queue
 
-# Le BFF ne consomme qu'un groupe global, `account-deletion-bff`. Le temps réel passe par les abonnements de requêtes.
+# Le BFF ne consomme qu'un groupe global, `account-deletion-bff`. Le temps réel passe par les abonnements de requêtes
+# des écrans (fil personnel, canaux de jeu, toasts).
 joutio:
   session:
     # Cadence de renouvellement du bail d'une instance et délai avant de considérer un pod mort.
@@ -40,22 +44,6 @@ joutio:
   identity:
     # Appels serveur-à-serveur limités aux OTP de suppression de compte.
     url: ${JOUTIO_IDENTITY_URL:http://joutio-identity}
-  # Quotas de création de duels, gratuit / Premium (`DuelLimits`, appliqués par `Duelist`) ; salons bot identiques
-  # pour tous. 0 = illimité.
-  duel:
-    limits:
-      pending-challenges: ${JOUTIO_DUEL_MAX_PENDING_CHALLENGES:5}
-      open-rooms: ${JOUTIO_DUEL_MAX_OPEN_ROOMS:5}
-      premium-pending-challenges: ${JOUTIO_DUEL_PREMIUM_MAX_PENDING_CHALLENGES:20}
-      premium-open-rooms: ${JOUTIO_DUEL_PREMIUM_MAX_OPEN_ROOMS:20}
-      bot-rooms: ${JOUTIO_DUEL_MAX_BOT_ROOMS:5}
-  # Plafonds de création, gratuit / Premium (`CreationLimits`, appliqués par `Author`). 0 = illimité.
-  creation:
-    limits:
-      published-topics: ${JOUTIO_CREATION_MAX_PUBLISHED_TOPICS:1}
-      premium-published-topics: ${JOUTIO_CREATION_PREMIUM_MAX_PUBLISHED_TOPICS:10}
-      questions-per-topic: ${JOUTIO_CREATION_MAX_QUESTIONS_PER_TOPIC:30}
-      premium-questions-per-topic: ${JOUTIO_CREATION_PREMIUM_MAX_QUESTIONS_PER_TOPIC:150}
   # Liens universels go.joutio.com (design/specs/screens/partage.md).
   share:
     web-url: ${JOUTIO_SHARE_WEB_URL:https://app.joutio.com}

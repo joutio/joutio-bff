@@ -18,6 +18,10 @@ joutio:
       # Port du bus gRPC en local (8124 en prod), aligné sur la découverte de joutio-local.yml.
       port: 18092
 
+  # identity en local (codes OTP de suppression de compte).
+  identity:
+    url: ${JOUTIO_IDENTITY_URL:http://localhost:8085}
+
   # MinIO local (docker compose : service `minio`, bucket initialisé par `minio-init`).
   # Envoyer les images du seed : `make seed-images ACTION=publish ARGS="--endpoint http://localhost:9000 --bucket joutio-media"`.
   media:

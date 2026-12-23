@@ -33,10 +33,13 @@ public final class TestSessions {
         return new SessionPlayer(new UserIdentifier(userId), admin, SessionStanding.ACTIVE, null, premium);
     }
 
-    /** Le joueur connecté d'un contrôleur de test : celui du jeton posé, actif, sans Premium. */
+    /** Les joueurs connectés des tests : celui du jeton posé, actif, sans Premium. */
+    public static ReadCurrentSessionPlayerUseCase players() {
+        return query -> session(query.credentials().userId().value(), query.credentials().admin(), false);
+    }
+
+    /** Le joueur connecté d'un contrôleur de test monté seul ({@link #players()}). */
     public static SessionPlayerArgumentResolver resolver() {
-        ReadCurrentSessionPlayerUseCase players = query ->
-                session(query.credentials().userId().value(), query.credentials().admin(), false);
-        return new SessionPlayerArgumentResolver(players, Clock.systemUTC());
+        return new SessionPlayerArgumentResolver(players(), Clock.systemUTC());
     }
 }

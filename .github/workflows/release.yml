@@ -14,10 +14,13 @@ jobs:
       java-version: "25"
       github-username: ${{ vars.JOUTIO_GITHUB_USERNAME }}
       service-name: bff
-      # OpenAPI du catalogue (ADR 0002), lue par @joutio/client (npm run contract).
+      # Contrats OpenAPI (ADR 0005) : apps joueur, lu par @joutio/client (npm run contract) ; console, lu par
+      # joutio-web-console.
       release-assets-command: >-
-        mvn -B -pl joutio-bff-infrastructure test -Dtest=CatalogContractTest
-        -Dsurefire.failIfNoSpecifiedTests=false -Dbff.version="$RELEASE_VERSION"
-      release-assets: joutio-bff-infrastructure/target/openapi.json
+        mvn -B -pl joutio-bff-infrastructure test -Dtest='ApiContractTest,AdminApiContractTest'
+        -Dsurefire.failIfNoSpecifiedTests=false
+      release-assets: >-
+        joutio-bff-infrastructure/target/openapi.json
+        joutio-bff-infrastructure/target/openapi-admin.json
     secrets:
       GITHUB_PASSWORD: ${{ secrets.JOUTIO_GITHUB_TOKEN }}

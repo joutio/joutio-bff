@@ -3,13 +3,9 @@ package com.joutio.bff.telemetry.infrastructure.in.api;
 import com.joutio.bff.account.TestSessions;
 import com.joutio.bff.shared.infrastructure.in.api.TestSecurity;
 import com.joutio.bff.telemetry.domain.command.RecordClientErrorCommand;
-import com.joutio.bff.telemetry.domain.command.RecordProductEventCommand;
 import com.joutio.bff.telemetry.domain.model.ClientErrorReport;
-import com.joutio.bff.telemetry.domain.model.ProductEventName;
-import com.joutio.bff.telemetry.domain.model.ProductEventProperties;
 import com.joutio.bff.telemetry.domain.model.TelemetryOutcome;
 import com.joutio.bff.telemetry.application.port.in.RecordClientErrorUseCase;
-import com.joutio.bff.telemetry.application.port.in.RecordProductEventUseCase;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,8 +14,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.Map;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,13 +28,12 @@ class TelemetryControllerTest {
     private static final String USER_ID = "user-1";
     private static final UserIdentifier PLAYER = new UserIdentifier(USER_ID);
 
-    private final RecordProductEventUseCase recordProductEvent = mock(RecordProductEventUseCase.class);
     private final RecordClientErrorUseCase recordClientError = mock(RecordClientErrorUseCase.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        TelemetryController controller = new TelemetryController(recordProductEvent, recordClientError);
+        TelemetryController controller = new TelemetryController(recordClientError);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(TestSessions.resolver()).build();
         TestSecurity.authenticate(USER_ID);
@@ -50,42 +45,13 @@ class TelemetryControllerTest {
     }
 
     @Test
-    void accepts_product_event_without_echoing_the_user() throws Exception {
-        RecordProductEventCommand command = event("duel_start_requested", Map.of("mode", "public", "first", "true"));
-        when(recordProductEvent.recordProductEvent(command)).thenReturn(TelemetryOutcome.ACCEPTED);
-
-        mockMvc.perform(post("/api/telemetry/events")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"name":"duel_start_requested","properties":{"mode":"public","first":"true"}}
-                                """))
-                .andExpect(status().isAccepted())
-                .andExpect(content().string(""));
-
-        verify(recordProductEvent).recordProductEvent(command);
-    }
-
-    @Test
-    void rejects_unknown_product_event() throws Exception {
-        when(recordProductEvent.recordProductEvent(event("unknown", Map.of()))).thenReturn(TelemetryOutcome.INVALID);
-
-        mockMvc.perform(post("/api/telemetry/events")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"name":"unknown"}
-                                """))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
     void returns_429_when_rate_limited() throws Exception {
-        when(recordProductEvent.recordProductEvent(event("play_mode_opened", Map.of())))
-                .thenReturn(TelemetryOutcome.RATE_LIMITED);
+        when(recordClientError.recordClientError(any())).thenReturn(TelemetryOutcome.RATE_LIMITED);
 
-        mockMvc.perform(post("/api/telemetry/events")
+        mockMvc.perform(post("/api/telemetry/client-errors")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"play_mode_opened"}
+                                {"type":"JS_ERROR","message":"boom"}
                                 """))
                 .andExpect(status().isTooManyRequests());
     }
@@ -116,12 +82,5 @@ class TelemetryControllerTest {
                                 {"type":"JS_ERROR","message":""}
                                 """))
                 .andExpect(status().isBadRequest());
-    }
-
-    private static RecordProductEventCommand event(String name, Map<String, String> properties) {
-        return new RecordProductEventCommand(
-                PLAYER,
-                new ProductEventName(name),
-                new ProductEventProperties(properties));
     }
 }

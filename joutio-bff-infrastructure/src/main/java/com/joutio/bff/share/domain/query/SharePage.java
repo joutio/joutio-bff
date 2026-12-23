@@ -68,9 +68,6 @@ public record SharePage(SharePageKind kind, String title, String description, St
             descriptionText = description.value();
         }
         MediaUrl picture = topic.bannerUrl();
-        if (picture == null) {
-            picture = topic.imageUrl();
-        }
         String pictureUrl = null;
         if (picture != null) {
             pictureUrl = picture.value();

@@ -7,12 +7,12 @@ import com.joutio.bff.session.domain.command.PlayerSessionsCommand.DisconnectSes
 import com.joutio.bff.session.domain.command.PlayerSessionsCommand.OpenSessionCommand;
 import com.joutio.bff.session.domain.command.PlayerSessionsCommand.SubscribeChannelCommand;
 import com.joutio.bff.session.domain.command.PlayerSessionsCommand.UnsubscribeChannelCommand;
-import com.joutio.bff.session.domain.event.PlayerSessionsEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.ChannelSubscribedEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.ChannelUnsubscribedEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionClosedEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionDisconnectedEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionOpenedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent;
 import com.joutio.bff.session.domain.identifier.HostIdentifier;
 import com.joutio.bff.session.domain.identifier.SessionIdentifier;
 import com.joutio.bff.session.domain.identifier.SubscriptionIdentifier;
@@ -41,8 +41,8 @@ class PlayerSessionsTest {
     private static final SubscriptionIdentifier SUB2 = new SubscriptionIdentifier("sub-2");
     private static final HostIdentifier POD1 = new HostIdentifier("joutio-bff:pod-1");
     private static final HostIdentifier POD2 = new HostIdentifier("joutio-bff:pod-2");
-    private static final SessionChannel ROOM = new SessionChannel("/topic/rooms/r1/presence");
-    private static final SessionChannel TICKET = new SessionChannel("/topic/matchmaking/tickets/k1/presence");
+    private static final SessionChannel ROOM = new SessionChannel("/user/queue/rooms/r1");
+    private static final SessionChannel MATCHMAKING = new SessionChannel("/user/queue/matchmakings/k1");
     private static final Instant T0 = Instant.parse("2026-12-19T10:00:00Z");
     private static final Instant AFTER_GRACE = T0.plus(SessionRules.DISCONNECT_GRACE);
 
@@ -84,13 +84,13 @@ class PlayerSessionsTest {
     void a_known_subscription_an_unknown_session_or_a_disconnected_one_subscribes_nothing() {
         sessions.handle(open(S1, POD1));
         sessions.handle(subscribe(S1, SUB1, ROOM));
-        sessions.handle(subscribe(S1, SUB1, TICKET));
+        sessions.handle(subscribe(S1, SUB1, MATCHMAKING));
         sessions.handle(subscribe(S2, SUB1, ROOM));
         sessions.handle(new DisconnectSessionCommand(PLAYER, S1, T0));
-        sessions.handle(subscribe(S1, SUB2, TICKET));
+        sessions.handle(subscribe(S1, SUB2, MATCHMAKING));
 
         assertThat(events(ChannelSubscribedEvent.class)).hasSize(1);
-        assertThat(sessions.holds(TICKET)).isFalse();
+        assertThat(sessions.holds(MATCHMAKING)).isFalse();
     }
 
     @Test
@@ -149,15 +149,15 @@ class PlayerSessionsTest {
         sessions.handle(open(S1, POD1));
         sessions.handle(open(S2, POD1));
         sessions.handle(subscribe(S1, SUB1, ROOM));
-        sessions.handle(subscribe(S1, SUB2, TICKET));
+        sessions.handle(subscribe(S1, SUB2, MATCHMAKING));
         sessions.handle(subscribe(S2, SUB1, ROOM));
         sessions.handle(new DisconnectSessionCommand(PLAYER, S1, T0));
         sessions.handle(new CloseSessionCommand(PLAYER, S1, AFTER_GRACE));
 
         assertThat(events(SessionClosedEvent.class))
-                .containsExactly(new SessionClosedEvent(PLAYER, S1, AFTER_GRACE, 1, Set.of(TICKET)));
+                .containsExactly(new SessionClosedEvent(PLAYER, S1, AFTER_GRACE, 1, Set.of(MATCHMAKING)));
         assertThat(sessions.holds(ROOM)).isTrue();
-        assertThat(sessions.holds(TICKET)).isFalse();
+        assertThat(sessions.holds(MATCHMAKING)).isFalse();
     }
 
     @Test

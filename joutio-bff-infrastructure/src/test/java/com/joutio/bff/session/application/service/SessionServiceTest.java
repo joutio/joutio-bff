@@ -11,10 +11,10 @@ import com.joutio.bff.session.domain.command.PlayerSessionsCommand.OpenSessionCo
 import com.joutio.bff.session.domain.command.PlayerSessionsCommand.SubscribeChannelCommand;
 import com.joutio.bff.session.domain.command.PlayerSessionsCommand.UnsubscribeChannelCommand;
 import com.joutio.bff.session.domain.command.RenewHostLeaseCommand;
-import com.joutio.bff.session.domain.event.PlayerSessionsEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.ChannelSubscribedEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionClosedEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionOpenedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent;
 import com.joutio.bff.session.domain.identifier.HostIdentifier;
 import com.joutio.bff.session.domain.identifier.SessionIdentifier;
 import com.joutio.bff.session.domain.identifier.SubscriptionIdentifier;
@@ -50,7 +50,7 @@ class SessionServiceTest {
     private static final SubscriptionIdentifier SUB = new SubscriptionIdentifier("sub-1");
     private static final HostIdentifier POD1 = new HostIdentifier("joutio-bff:pod-1");
     private static final HostIdentifier POD2 = new HostIdentifier("joutio-bff:pod-2");
-    private static final SessionChannel ROOM = new SessionChannel("/topic/rooms/r1/presence");
+    private static final SessionChannel ROOM = new SessionChannel("/user/queue/rooms/r1");
     private static final Instant NOW = Instant.parse("2026-12-19T10:00:00Z");
 
     private final InMemorySessions sessions = new InMemorySessions();

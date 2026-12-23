@@ -1,33 +1,7 @@
--- Joutio bff — schéma complet (pg_dump, PostgreSQL 16).
--- V1 unique avant l'ouverture publique : toute évolution modifie ce fichier et impose une remise à zéro
--- de la base (docs/backend/conventions.md, section Base de données).
+-- Schéma de joutio-bff : migrations compressées à la remise à zéro de la prod (2026-12-23).
+-- Tables Axon (V0) fournies par le SDK. Une évolution ajoute une migration V2, V3…
 
---
--- PostgreSQL database dump
---
-
-
-
-SET statement_timeout = 0;
-SET lock_timeout = 0;
-SET idle_in_transaction_session_timeout = 0;
-SET client_encoding = 'UTF8';
-SET standard_conforming_strings = on;
-SELECT pg_catalog.set_config('search_path', '', false);
-SET check_function_bodies = false;
-SET xmloption = content;
-SET client_min_messages = warning;
-SET row_security = off;
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
---
--- Name: content_notice; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.content_notice (
+CREATE TABLE content_notice (
     id uuid NOT NULL,
     status character varying(16) NOT NULL,
     notifier_name character varying(160) NOT NULL,
@@ -43,58 +17,11 @@ CREATE TABLE public.content_notice (
     decided_at timestamp without time zone,
     decided_by character varying(64),
     decision character varying(32),
-    decision_reason character varying(1000)
+    decision_reason character varying(1000),
+    version bigint DEFAULT 0 NOT NULL
 );
 
-
---
--- Name: TABLE content_notice; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.content_notice IS 'Notifications de contenu illicite (LCEN/DSA) et décisions de la modération';
-
-
---
--- Name: expo_push_delivery; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.expo_push_delivery (
-    id character varying(36) NOT NULL,
-    notification_id character varying(64) NOT NULL,
-    installation_id character varying(64) NOT NULL,
-    user_id character varying(64) NOT NULL,
-    token character varying(255) NOT NULL,
-    type character varying(40) NOT NULL,
-    source_id character varying(64),
-    game_id character varying(64),
-    expires_at timestamp with time zone NOT NULL,
-    ticket character varying(255),
-    attempts integer DEFAULT 0 NOT NULL,
-    next_at timestamp with time zone DEFAULT now() NOT NULL,
-    done boolean DEFAULT false NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: expo_push_subscription; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.expo_push_subscription (
-    installation_id character varying(64) NOT NULL,
-    user_id character varying(64) NOT NULL,
-    token character varying(255) NOT NULL,
-    platform character varying(10) NOT NULL,
-    registered_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: media_asset; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.media_asset (
+CREATE TABLE media_asset (
     id uuid NOT NULL,
     object_key character varying(512) NOT NULL,
     url character varying(1024) NOT NULL,
@@ -107,139 +34,66 @@ CREATE TABLE public.media_asset (
     created_at timestamp without time zone NOT NULL,
     rights_declared_at timestamp without time zone,
     terms_version character varying(32),
-    source_note character varying(255)
+    source_note character varying(255),
+    version bigint DEFAULT 0 NOT NULL
 );
 
-
---
--- Name: COLUMN media_asset.rights_declared_at; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.media_asset.rights_declared_at IS 'Déclaration de droits de l''auteur (CGU)';
-
-
---
--- Name: push_subscription; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.push_subscription (
-    endpoint character varying(1024) NOT NULL,
-    user_id character varying(64) NOT NULL,
-    p256dh character varying(255) NOT NULL,
-    auth character varying(255) NOT NULL,
-    user_agent character varying(255),
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL
+CREATE TABLE player_session (
+    session_id character varying(128) NOT NULL,
+    player_id character varying(64) NOT NULL,
+    host character varying(255) NOT NULL,
+    disconnected_at timestamp with time zone
 );
 
+CREATE TABLE player_sessions (
+    player_id character varying(64) NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone NOT NULL
+);
 
---
--- Name: content_notice content_notice_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
+CREATE TABLE pod_lease (
+    pod character varying(255) NOT NULL,
+    last_seen_at timestamp with time zone NOT NULL
+);
 
-ALTER TABLE ONLY public.content_notice
+CREATE TABLE session_subscription (
+    session_id character varying(128) NOT NULL,
+    subscription_id character varying(128) NOT NULL,
+    channel character varying(255) NOT NULL
+);
+
+ALTER TABLE content_notice
     ADD CONSTRAINT content_notice_pkey PRIMARY KEY (id);
 
-
---
--- Name: expo_push_delivery expo_push_delivery_notification_id_installation_id_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.expo_push_delivery
-    ADD CONSTRAINT expo_push_delivery_notification_id_installation_id_key UNIQUE (notification_id, installation_id);
-
-
---
--- Name: expo_push_delivery expo_push_delivery_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.expo_push_delivery
-    ADD CONSTRAINT expo_push_delivery_pkey PRIMARY KEY (id);
-
-
---
--- Name: expo_push_subscription expo_push_subscription_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.expo_push_subscription
-    ADD CONSTRAINT expo_push_subscription_pkey PRIMARY KEY (installation_id);
-
-
---
--- Name: expo_push_subscription expo_push_subscription_token_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.expo_push_subscription
-    ADD CONSTRAINT expo_push_subscription_token_key UNIQUE (token);
-
-
---
--- Name: media_asset media_asset_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.media_asset
+ALTER TABLE media_asset
     ADD CONSTRAINT media_asset_pkey PRIMARY KEY (id);
 
+ALTER TABLE player_session
+    ADD CONSTRAINT player_session_pkey PRIMARY KEY (session_id);
 
---
--- Name: push_subscription push_subscription_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
+ALTER TABLE player_sessions
+    ADD CONSTRAINT player_sessions_pkey PRIMARY KEY (player_id);
 
-ALTER TABLE ONLY public.push_subscription
-    ADD CONSTRAINT push_subscription_pkey PRIMARY KEY (endpoint);
+ALTER TABLE pod_lease
+    ADD CONSTRAINT pod_lease_pkey PRIMARY KEY (pod);
 
+ALTER TABLE session_subscription
+    ADD CONSTRAINT session_subscription_pkey PRIMARY KEY (session_id, subscription_id);
 
---
--- Name: idx_content_notice_status; Type: INDEX; Schema: public; Owner: -
---
+CREATE INDEX idx_content_notice_status ON content_notice USING btree (status, received_at DESC);
 
-CREATE INDEX idx_content_notice_status ON public.content_notice USING btree (status, received_at DESC);
+CREATE INDEX idx_media_asset_object_key ON media_asset USING btree (object_key);
 
+CREATE INDEX idx_media_asset_sha256 ON media_asset USING btree (sha256);
 
---
--- Name: idx_expo_push_due; Type: INDEX; Schema: public; Owner: -
---
+CREATE INDEX idx_media_asset_uploaded_by ON media_asset USING btree (uploaded_by);
 
-CREATE INDEX idx_expo_push_due ON public.expo_push_delivery USING btree (next_at) WHERE (done = false);
+CREATE INDEX player_session_host_idx ON player_session USING btree (host);
 
+CREATE INDEX player_session_player_idx ON player_session USING btree (player_id);
 
---
--- Name: idx_expo_push_user; Type: INDEX; Schema: public; Owner: -
---
+ALTER TABLE player_session
+    ADD CONSTRAINT player_session_player_fk FOREIGN KEY (player_id) REFERENCES player_sessions(player_id) ON DELETE CASCADE;
 
-CREATE INDEX idx_expo_push_user ON public.expo_push_subscription USING btree (user_id);
-
-
---
--- Name: idx_media_asset_object_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_media_asset_object_key ON public.media_asset USING btree (object_key);
-
-
---
--- Name: idx_media_asset_sha256; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_media_asset_sha256 ON public.media_asset USING btree (sha256);
-
-
---
--- Name: idx_media_asset_uploaded_by; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_media_asset_uploaded_by ON public.media_asset USING btree (uploaded_by);
-
-
---
--- Name: idx_push_subscription_user; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_push_subscription_user ON public.push_subscription USING btree (user_id);
-
-
---
--- PostgreSQL database dump complete
---
-
-
+ALTER TABLE session_subscription
+    ADD CONSTRAINT session_subscription_session_id_fkey FOREIGN KEY (session_id) REFERENCES player_session(session_id) ON DELETE CASCADE;

@@ -102,15 +102,12 @@ class SharePageProfileTest {
         if (bio != null) {
             playerBio = new PlayerBio(bio);
         }
-        return new PlayerProfile(
-                new PlayerIdentifier("u1"),
-                new Pseudonym(pseudonym),
-                null,
-                playerBio,
-                null,
-                null,
-                null,
-                3);
+        return PlayerProfile.builder()
+                .playerId(new PlayerIdentifier("u1"))
+                .pseudonym(new Pseudonym(pseudonym))
+                .bio(playerBio)
+                .version(3)
+                .build();
     }
 
     private static Topic topic(TopicStatus status) {

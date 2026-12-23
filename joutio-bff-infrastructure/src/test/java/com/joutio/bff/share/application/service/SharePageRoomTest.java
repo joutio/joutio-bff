@@ -62,7 +62,6 @@ class SharePageRoomTest {
                 AT,
                 AT.plusSeconds(600),
                 null,
-                null,
                 AT,
                 1);
     }

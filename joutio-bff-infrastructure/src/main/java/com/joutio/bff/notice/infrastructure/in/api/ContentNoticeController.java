@@ -11,10 +11,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
@@ -40,13 +40,14 @@ public class ContentNoticeController {
     }
 
     @PostMapping
-    public ResponseEntity<ContentNoticeReceipt> submit(@Valid @RequestBody SubmitContentNoticeRequest request,
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ContentNoticeReceipt submit(@Valid @RequestBody SubmitContentNoticeRequest request,
                                                    HttpServletRequest http,
                                                    Optional<SessionPlayer> player) {
         UserIdentifier reporter = player.map(SessionPlayer::userId).orElse(null);
         ContentNoticeIdentifier id = submitContentNotice.submit(request.toCommand(ContentNoticeIdentifier.random(), reporter,
                 clientAddress(http), Instant.now(clock)));
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ContentNoticeReceipt.of(id));
+        return ContentNoticeReceipt.of(id);
     }
 
     /** IP du client derrière l'ingress ({@code X-Forwarded-For}), sinon l'adresse de la connexion. */

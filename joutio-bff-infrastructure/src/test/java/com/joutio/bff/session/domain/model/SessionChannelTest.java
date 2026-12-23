@@ -9,12 +9,13 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Un canal de session est le nom d'un canal de présence ; la grâce d'une session déconnectée est de 10 s. */
+/** Un canal de session est l'écran d'un salon ou d'une recherche ; la grâce d'une session déconnectée est de 10 s. */
 class SessionChannelTest {
 
     @Test
-    void a_session_channel_is_a_presence_channel() {
-        assertThat(new SessionChannel("/topic/rooms/r1/presence").value()).isEqualTo("/topic/rooms/r1/presence");
+    void a_session_channel_is_the_screen_of_a_room_or_of_a_matchmaking() {
+        assertThat(new SessionChannel("/user/queue/rooms/r1").value()).isEqualTo("/user/queue/rooms/r1");
+        assertThat(new SessionChannel("/user/queue/matchmakings/k1").value()).isEqualTo("/user/queue/matchmakings/k1");
     }
 
     @Test
@@ -22,7 +23,9 @@ class SessionChannelTest {
         assertThatThrownBy(() -> new SessionChannel("/topic/queries/topic/t1"))
                 .isInstanceOfSatisfying(BffProblem.class,
                         problem -> assertThat(problem.error()).isEqualTo(BffError.INVALID_SESSION_CHANNEL));
-        assertThatThrownBy(() -> new SessionChannel("/presence")).isInstanceOf(BffProblem.class);
+        assertThatThrownBy(() -> new SessionChannel("/user/queue/games/g1")).isInstanceOf(BffProblem.class);
+        assertThatThrownBy(() -> new SessionChannel("/user/queue/rooms/")).isInstanceOf(BffProblem.class);
+        assertThatThrownBy(() -> new SessionChannel("/user/queue/rooms/r1/extra")).isInstanceOf(BffProblem.class);
         assertThatThrownBy(() -> new SessionChannel(null)).isInstanceOf(BffProblem.class);
     }
 

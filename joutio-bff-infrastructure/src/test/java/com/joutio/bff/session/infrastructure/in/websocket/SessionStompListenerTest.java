@@ -69,10 +69,10 @@ class SessionStompListenerTest {
     @Test
     void a_subscription_to_a_presence_channel_subscribes_the_session() {
         listener.onSubscribe(new SessionSubscribeEvent(this,
-                frame(StompCommand.SUBSCRIBE, "sub-1", "/topic/rooms/r1/presence"), USER));
+                frame(StompCommand.SUBSCRIBE, "sub-1", "/user/queue/rooms/r1"), USER));
 
         verify(subscribeChannel).subscribe(new SubscribeChannelCommand(PLAYER, S1, new SubscriptionIdentifier("sub-1"),
-                new SessionChannel("/topic/rooms/r1/presence"), NOW));
+                new SessionChannel("/user/queue/rooms/r1"), NOW));
     }
 
     @Test

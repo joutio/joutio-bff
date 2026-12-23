@@ -3,8 +3,8 @@ package com.joutio.bff.shared.infrastructure.in.api;
 import com.joutio.bff.shared.domain.exception.BffError;
 import com.joutio.bff.shared.domain.exception.BffProblem;
 import com.joutio.microservice.core.domain.exception.BaseProblem;
-import com.joutio.microservice.core.domain.exception.ProblemCategory;
 import com.joutio.microservice.core.infrastructure.in.api.response.ExceptionResponse;
+import com.joutio.microservice.exception.ProblemHttpStatus;
 import jakarta.servlet.http.HttpServletRequest;
 import org.axonframework.modelling.command.AggregateNotFoundException;
 import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
@@ -23,11 +23,11 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Contrat d'erreur RFC 7807 du BFF.
+ * Ce que le contrat d'erreur RFC 7807 du BFF ajoute à celui du SDK ({@code GlobalExceptionHandler}, qui répond à tout
+ * autre {@link BaseProblem}, refus d'un service compris, au statut de sa catégorie par {@link ProblemHttpStatus}) :
  *
  * <ul>
- *   <li>{@link BffProblem} : statut de son entrée du catalogue {@link BffError} ;</li>
- *   <li>autre {@link BaseProblem} (refus d'un service, remonté par le bus) : statut de sa catégorie ;</li>
+ *   <li>{@link BffProblem} : statut propre de son entrée du catalogue {@link BffError}, sinon celui de sa catégorie ;</li>
  *   <li>agrégat purgé ou inconnu ({@code AggregateNotFoundException}) : {@link BffError#COMMAND_TARGET_GONE} ;</li>
  *   <li>délai du bus dépassé ({@link TimeoutException} dans la chaîne de causes, requête asynchrone expirée) :
  *   {@link BffError#UPSTREAM_TIMEOUT}, et non une erreur interne.</li>
@@ -45,12 +45,12 @@ public class BffProblemExceptionHandler {
 
     @ExceptionHandler(BffProblem.class)
     public ResponseEntity<ExceptionResponse> handle(BffProblem problem, HttpServletRequest request) {
-        return respond(problem, request, HttpStatus.valueOf(problem.error().status()));
-    }
-
-    @ExceptionHandler(BaseProblem.class)
-    public ResponseEntity<ExceptionResponse> handle(BaseProblem problem, HttpServletRequest request) {
-        return respond(problem, request, statusFor(problem.getCategory()));
+        BffError error = problem.error();
+        HttpStatus status = error.status().stream()
+                .mapToObj(HttpStatus::valueOf)
+                .findFirst()
+                .orElseGet(() -> ProblemHttpStatus.of(error.category()));
+        return respond(problem, request, status);
     }
 
     /** Fichier refusé par le conteneur/Spring avant d'atteindre le contrôleur (limite multipart). */
@@ -73,7 +73,7 @@ public class BffProblemExceptionHandler {
         return handle(BffError.UPSTREAM_TIMEOUT.problem(), request);
     }
 
-    private static ResponseEntity<ExceptionResponse> respond(BaseProblem problem, HttpServletRequest request,
+    private static ResponseEntity<ExceptionResponse> respond(BffProblem problem, HttpServletRequest request,
                                                              HttpStatus status) {
         ExceptionResponse response = new ExceptionResponse(
                 problem.getType(),
@@ -86,14 +86,5 @@ public class BffProblemExceptionHandler {
         return ResponseEntity.status(status)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(response);
-    }
-
-    private static HttpStatus statusFor(ProblemCategory category) {
-        return switch (category) {
-            case BUSINESS_INVALID_COMMAND, VALIDATION -> HttpStatus.BAD_REQUEST;
-            case PERMISSION -> HttpStatus.FORBIDDEN;
-            case BUSINESS_RESOURCE_MISSING -> HttpStatus.NOT_FOUND;
-            case BUSINESS_AGGREGATE, TECHNICAL -> HttpStatus.INTERNAL_SERVER_ERROR;
-        };
     }
 }

@@ -7,12 +7,12 @@ import com.joutio.bff.session.domain.command.PlayerSessionsCommand.DisconnectSes
 import com.joutio.bff.session.domain.command.PlayerSessionsCommand.OpenSessionCommand;
 import com.joutio.bff.session.domain.command.PlayerSessionsCommand.SubscribeChannelCommand;
 import com.joutio.bff.session.domain.command.PlayerSessionsCommand.UnsubscribeChannelCommand;
-import com.joutio.bff.session.domain.event.PlayerSessionsEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.ChannelSubscribedEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.ChannelUnsubscribedEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionClosedEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionDisconnectedEvent;
 import com.joutio.bff.session.domain.event.PlayerSessionsEvent.SessionOpenedEvent;
+import com.joutio.bff.session.domain.event.PlayerSessionsEvent;
 import com.joutio.bff.session.domain.identifier.SessionIdentifier;
 import com.joutio.bff.session.domain.model.SessionChannel;
 import com.joutio.bff.session.domain.model.SessionRules;

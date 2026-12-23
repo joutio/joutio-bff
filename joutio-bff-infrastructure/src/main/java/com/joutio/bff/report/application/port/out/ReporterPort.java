@@ -1,7 +1,7 @@
 package com.joutio.bff.report.application.port.out;
 
 import com.joutio.bff.report.application.aggregate.Reporter;
-import com.joutio.bff.report.domain.command.ReporterCommand;
+import com.joutio.bff.report.domain.command.ReportPlayerCommand;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 
 import java.util.concurrent.CompletableFuture;
@@ -11,9 +11,8 @@ import java.util.concurrent.CompletableFuture;
 public interface ReporterPort {
 
     /**
-     * Le signalant de la commande et ses cibles, lues en parallèle : la question et le créateur de son sujet, le compte
-     * et le profil du joueur signalé, la partie d'où part le signalement. Une cible inconnue de son propriétaire est
-     * absente.
+     * Le signalant de la commande et ses cibles, lues en parallèle : le compte et le profil du joueur signalé, la partie
+     * d'où part le signalement. Une cible inconnue de son propriétaire est absente.
      */
-    CompletableFuture<Reporter> reporter(ReporterCommand command);
+    CompletableFuture<Reporter> reporter(ReportPlayerCommand command);
 }

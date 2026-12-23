@@ -19,15 +19,28 @@ public final class SearchRules {
     }
 
     public static SearchRequest of(List<FilterRequest> filters, SortRequest sort, int page, int size) {
-        return new SearchRequest(filters, List.of(sort), new PageRequest(page, size));
+        return of(filters, sort, new PageRequest(page, size));
+    }
+
+    public static SearchRequest of(List<FilterRequest> filters, SortRequest sort, PageRequest page) {
+        return SearchRequest.of(filters, List.of(sort), page);
     }
 
     public static FilterRequest equalTo(String property, Object value) {
         return new FilterRequest(property, FilterOperator.EQUALS, value, null, null);
     }
 
+    public static FilterRequest notEqualTo(String property, Object value) {
+        return new FilterRequest(property, FilterOperator.NOT_EQUALS, value, null, null);
+    }
+
     public static FilterRequest in(String property, List<?> values) {
         return new FilterRequest(property, FilterOperator.IN, null, null, List.copyOf(values));
+    }
+
+    /** La propriété est renseignée : ni nulle, ni vide pour un texte. */
+    public static FilterRequest notBlank(String property) {
+        return new FilterRequest(property, FilterOperator.NOT_BLANK, null, null, null);
     }
 
     public static FilterRequest contains(String property, String value) {

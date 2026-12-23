@@ -45,7 +45,7 @@ class PlayerSessionsRepositoryAdapterTest {
     private static final PlayerIdentifier PLAYER = new PlayerIdentifier("u1");
     private static final SessionIdentifier S1 = new SessionIdentifier("s1");
     private static final HostIdentifier POD1 = new HostIdentifier("joutio-bff:pod-1");
-    private static final SessionChannel ROOM = new SessionChannel("/topic/rooms/r1/presence");
+    private static final SessionChannel ROOM = new SessionChannel("/user/queue/rooms/r1");
 
     private final PlayerSessionsJpaRepository roots = mock(PlayerSessionsJpaRepository.class);
     private final PlayerSessionJpaRepository sessions = mock(PlayerSessionJpaRepository.class);

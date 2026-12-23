@@ -2,9 +2,9 @@ package com.joutio.bff.media.application.aggregate;
 
 import com.joutio.bff.media.domain.command.MediaAssetCommand.DeleteMediaAssetCommand;
 import com.joutio.bff.media.domain.command.MediaAssetCommand.UploadMediaCommand;
-import com.joutio.bff.media.domain.event.MediaAssetEvent;
 import com.joutio.bff.media.domain.event.MediaAssetEvent.MediaAssetDeletedEvent;
 import com.joutio.bff.media.domain.event.MediaAssetEvent.MediaUploadedEvent;
+import com.joutio.bff.media.domain.event.MediaAssetEvent;
 import com.joutio.bff.media.domain.identifier.MediaAssetIdentifier;
 import com.joutio.bff.media.domain.model.ImageDimensions;
 import com.joutio.bff.media.domain.model.MediaDigest;

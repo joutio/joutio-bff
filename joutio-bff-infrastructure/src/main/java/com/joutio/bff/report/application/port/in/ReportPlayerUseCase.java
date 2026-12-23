@@ -1,6 +1,6 @@
 package com.joutio.bff.report.application.port.in;
 
-import com.joutio.bff.report.domain.command.ReporterCommand.ReportPlayerCommand;
+import com.joutio.bff.report.domain.command.ReportPlayerCommand;
 import com.joutio.identity.domain.command.UserReportCommand;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
