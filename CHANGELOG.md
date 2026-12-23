@@ -1,3 +1,16 @@
+## [0.14.0](https://github.com/joutio/joutio-bff/compare/v0.13.0...v0.14.0) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+* the player API is replaced by screens, feed signals and actions (docs/api); schema reset (V1 only).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SY4koa9iWd37JKs7uutTNQ
+
+### Features
+
+* assemble screens, push a personal feed and leave every ruling to the services ([327b44d](https://github.com/joutio/joutio-bff/commit/327b44dd65dc958314d4be0ee3f5ae21c3c643e5))
+
 ## [0.13.0](https://github.com/joutio/joutio-bff/compare/v0.12.0...v0.13.0) (2026-12-16)
 
 ### ⚠ BREAKING CHANGES
